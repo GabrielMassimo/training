@@ -18,16 +18,20 @@ Web-App (PWA) fürs iPhone: Workouts starten, Gewichte pro Übung festhalten, Ve
 | Speicher auf dem Gerät | IndexedDB über Dexie (`src/db.ts`) |
 | Icons | lucide-react, Strichstärke 1,5 |
 | Schrift | Source Serif 4 (mitgeliefert, funktioniert offline) + Systemschrift |
-| Online stellen (geplant) | GitHub Pages |
+| Offline und Homescreen | vite-plugin-pwa (Einstellungen in `vite.config.ts`) |
+| Online stellen | GitHub Pages über `.github/workflows/deploy.yml`, läuft bei jedem Push auf `main` |
 | Sync (geplant) | Supabase |
 
-Befehle: `npm run dev` (Vorschau auf http://localhost:5173), `npm run build` (prüft Typen und baut).
+Befehle: `npm run dev` (Vorschau auf http://localhost:5173), `npm run build` (prüft Typen und baut), `npm run preview` (zeigt die fertig gebaute App auf http://localhost:4173, nur dort ist der Offline-Betrieb aktiv), `npm run icons` (erzeugt die PNG-Icons neu aus `public/icon.svg`).
+
+GitHub Pages gibt es im kostenlosen Tarif nur für öffentliche Repos. Deshalb gehört nichts Persönliches in den Code: keine Namen, keine Zugangsdaten. Die Trainingsdaten selbst liegen nur auf dem Gerät.
 
 ## Aufbau
 
 - `src/db.ts` – Datenbank und Datentypen
 - `src/seed.ts` – Startübungen mit Gewichten und Tipps
 - `src/actions.ts` – alles, was Daten verändert (Workout starten, Gewicht setzen, beenden)
+- `src/backup.ts` – Sicherungsdatei erstellen („Daten sichern")
 - `src/format.ts` – Zahlen, Zeiten, Datum in deutscher Schreibweise
 - `src/screens/` – die Bildschirme (Start, Workout, Zusammenfassung)
 - `src/styles.css` – das gesamte Design
@@ -70,7 +74,7 @@ Ruhig, schlicht, hochwertig. Im Zweifel weniger.
 
 1. ✅ Grundgerüst: Repo, Projektregeln, Changelog
 2. ✅ Minimalversion: zwei Workouts, Stoppuhr, Gewichte, Tipps, Speichern
-3. Aufs iPhone: GitHub-Konto, online stellen, Homescreen, Offline-Test, Export-Knopf
+3. Aufs iPhone – vorbereitet: Offline-Betrieb, Icon, Homescreen-Angaben, Sicherungs-Knopf, Deploy-Workflow. Offen: GitHub-Konto und Repo anlegen, hochladen, Pages einschalten, auf dem iPhone testen (Statusleiste, Teilen-Menü der Sicherung, Offline-Start)
 4. Verlauf aller Trainings, alte Werte aus den Notizen
 5. Statistiken: Gewichtsverlauf pro Übung, Trainings pro Woche, Trainingsdauer
 6. Übungen in der App verwalten

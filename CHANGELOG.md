@@ -4,6 +4,13 @@ Alle spürbaren Änderungen an der App, die neuesten oben.
 
 ## 2026-12-19
 
+### Vorbereitung fürs iPhone
+
+- Die App startet jetzt auch ohne Empfang, sobald sie einmal mit Netz geöffnet wurde.
+- Sie lässt sich auf den Homescreen legen und öffnet dann ohne Browser-Leiste, mit eigenem Icon.
+- Neuer Knopf „Daten sichern" auf der Startseite: erstellt eine Sicherungsdatei mit allen Übungen und Trainings.
+- Automatisches Online-Stellen über GitHub ist vorbereitet. Es fehlt noch das GitHub-Konto.
+
 ### Minimalversion
 
 - Startseite mit Wochenziel (3 Trainings), Vorschlag für das nächste Workout und den letzten Trainings.

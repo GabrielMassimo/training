@@ -1,7 +1,9 @@
+import { useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { Dumbbell } from 'lucide-react'
+import { Download, Dumbbell } from 'lucide-react'
 import { db, WORKOUT_NAMES, type WorkoutId } from '../db'
 import { startWorkout } from '../actions'
+import { saveBackup } from '../backup'
 import {
   formatLastTime,
   formatLongDate,
@@ -19,6 +21,19 @@ export function Home() {
     const count = (w: WorkoutId) => all.filter((e) => e.workout === w).length
     return { upper: count('upper'), lower: count('lower') }
   }, [])
+
+  const [backupNote, setBackupNote] = useState('')
+
+  const backup = async () => {
+    try {
+      const result = await saveBackup()
+      if (result === 'shared') setBackupNote('Sicherung erstellt.')
+      if (result === 'downloaded') setBackupNote('Sicherung liegt im Download-Ordner.')
+    } catch (error) {
+      console.error(error)
+      setBackupNote('Sicherung hat nicht geklappt. Versuch es noch einmal.')
+    }
+  }
 
   if (!sessions || !counts) return null
 
@@ -98,6 +113,16 @@ export function Home() {
           </ul>
         </section>
       )}
+
+      <footer className="home-foot">
+        <button className="btn btn--text" onClick={backup}>
+          <Download size={16} strokeWidth={1.5} aria-hidden="true" />
+          Daten sichern
+        </button>
+        <p className="sub" role="status">
+          {backupNote}
+        </p>
+      </footer>
     </main>
   )
 }
