@@ -4,6 +4,13 @@ Alle spürbaren Änderungen an der App, die neuesten oben.
 
 ## 2026-12-19
 
+### Figuren zu den Übungen
+
+- Jede der 31 Übungen aus dem Grundrepertoire hat ein kleines Strichmännchen, das die Übung zeigt.
+- Im Workout führt die Figur auf der aufgeklappten Übungskarte die Bewegung langsam aus. Ist am iPhone „Bewegung reduzieren" eingeschaltet, steht sie still.
+- In der Liste der Übungen und beim Hinzufügen steht die Figur als kleines Standbild vor dem Namen. Eigene Übungen haben dort ein neutrales Zeichen.
+- Auf der Übungskarte steht die Schrittweite jetzt unter dem Namen, neben „Zuletzt …". So bleibt oben rechts Platz für die Figur.
+
 ### Übungen verwalten
 
 - Vierter Reiter „Übungen" in der Leiste am unteren Rand. Er zeigt alle Übungen beider Workouts in ihrer Reihenfolge.

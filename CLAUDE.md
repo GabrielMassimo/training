@@ -41,6 +41,8 @@ GitHub Pages gibt es im kostenlosen Tarif nur für öffentliche Repos. Deshalb g
 - `src/WeightInput.tsx` – Eingabefeld für ein Gewicht, gemeinsam für Workout und Körpergewicht
 - `src/TabBar.tsx` – Leiste am unteren Rand (Start, Verlauf, Statistik, Übungen). Während eines Workouts und in der Zusammenfassung ist sie ausgeblendet.
 - `src/charts.tsx` – Diagramme (Balken, Linie, kleine Verlaufslinie), selbst gebaut ohne Zusatzbibliothek
+- `src/figures.ts` – Strichfiguren zu den 31 Übungen des Repertoires: pro Übung eine Funktion, die aus dem Stand der Bewegung (0 bis 1) die Linien berechnet
+- `src/ExerciseFigure.tsx` – zeichnet eine Figur, still oder bewegt
 - `src/screens/` – die Bildschirme (Start, Verlauf, Statistik, Übungen, Workout, Zusammenfassung)
 - `src/styles.css` – das gesamte Design
 
@@ -86,6 +88,13 @@ Ruhig, schlicht, hochwertig. Im Zweifel weniger.
 - Texte kurz, ohne Ausrufezeichen, Knöpfe beginnen mit einem Verb.
 - Diagramme: eine Datenfarbe (Bernstein). Der gewählte Balken oder Punkt ist kräftig, der Rest zurückgenommen. Darunter steht in Worten, was gewählt ist; Antippen wählt einen anderen. Bernstein und Grün nie als zwei Datenfarben nebeneinander, sie sind sich zu ähnlich (nachgemessen). Hilfslinien dünn und durchgezogen, nur die Ziellinie gestrichelt.
 
+### Figuren zu den Übungen
+
+- Die Figur gehört zur Kennung der Übung (`id`). Eine neue Übung im Repertoire (`src/catalog.ts`) bekommt auch eine Figur in `src/figures.ts`. Eigene Übungen haben keine.
+- Drei Farben: Körper in Textfarbe, Gerät (Bank, Sitz, Seil) dünn und gedämpft, das, was Hände oder Füße bewegen (Stange, Griff, Hantel, Polster), in Bernstein.
+- Bewegt ist nur die Figur auf der aufgeklappten Übungskarte im Workout. Überall sonst steht sie still. Bei „Bewegung reduzieren" steht sie immer still.
+- Neue Figuren vor dem Hochladen am Anfang, in der Mitte und am Ende der Bewegung ansehen, groß und klein.
+
 ## Plan
 
 1. ✅ Grundgerüst: Repo, Projektregeln, Changelog
@@ -95,6 +104,7 @@ Ruhig, schlicht, hochwertig. Im Zweifel weniger.
 5. ✅ Statistiken: Trainings pro Woche (8 Wochen, Ziellinie), Trainingsdauer (letzte 12 Trainings), Gewichtsverlauf pro Übung mit Detailansicht. Die alten Werte aus den Notizen sind als Startpunkte „vor der App" drin.
    - ✅ Zusatz: Körpergewicht eintragen (Startbildschirm, Hinweis einmal pro Woche) und Verlauf in der Statistik
 6. ✅ Übungen in der App verwalten: Reiter „Übungen" mit Reihenfolge, Bearbeiten, Entfernen, Grundrepertoire (31 Übungen mit je drei Tipps) und eigener Übung. Übungen mit dem eigenen Körpergewicht zählen Wiederholungen statt kg. Übungen nach Zeit (zum Beispiel Unterarmstütz) gibt es noch nicht.
+   - ✅ Zusatz: Strichfiguren zu allen 31 Übungen des Repertoires, bewegt auf der Übungskarte im Workout, als Standbild in den Listen
 7. Sync mit Supabase
 
 ## GitHub

@@ -11,6 +11,7 @@ import {
   updateExercise,
 } from '../actions'
 import { AREA_NAMES, AREA_ORDER, CATALOG } from '../catalog'
+import { ExerciseFigure } from '../ExerciseFigure'
 import { formatAmount } from '../format'
 
 /** Was im Bereich "Übungen" geöffnet ist. null = die Übersicht. */
@@ -92,8 +93,11 @@ function Overview({ onSelect }: { onSelect: (detail: ExercisesDetail) => void })
                     onClick={() => onSelect({ kind: 'edit', id: exercise.id })}
                     aria-label={`${exercise.name} bearbeiten`}
                   >
-                    <span className="hrow__title">{exercise.name}</span>
-                    <span className="sub num">{lastValue(exercise)}</span>
+                    <ExerciseFigure id={exercise.id} size={40} placeholder />
+                    <span className="xrow__text">
+                      <span className="hrow__title">{exercise.name}</span>
+                      <span className="sub num">{lastValue(exercise)}</span>
+                    </span>
                   </button>
                   <button
                     className="xrow__move"
@@ -176,8 +180,11 @@ function AddExercise({ workout, onBack, onNew }: AddProps) {
             {removed.map((exercise) => (
               <li key={exercise.id} className="xrow">
                 <div className="xrow__main">
-                  <span className="hrow__title">{exercise.name}</span>
-                  <span className="sub num">{lastValue(exercise)}</span>
+                  <ExerciseFigure id={exercise.id} size={40} placeholder />
+                  <span className="xrow__text">
+                    <span className="hrow__title">{exercise.name}</span>
+                    <span className="sub num">{lastValue(exercise)}</span>
+                  </span>
                 </div>
                 <button
                   className="btn btn--quiet"
@@ -201,12 +208,15 @@ function AddExercise({ workout, onBack, onNew }: AddProps) {
               return (
                 <li key={item.id} className="xrow">
                   <div className="xrow__main">
-                    <span className="hrow__title">{item.name}</span>
-                    {existing ? (
-                      <span className="sub">Schon dabei · {WORKOUT_NAMES[existing.workout]}</span>
-                    ) : (
-                      item.unit === 'reps' && <span className="sub">mit Wiederholungen</span>
-                    )}
+                    <ExerciseFigure id={item.id} size={40} placeholder />
+                    <span className="xrow__text">
+                      <span className="hrow__title">{item.name}</span>
+                      {existing ? (
+                        <span className="sub">Schon dabei · {WORKOUT_NAMES[existing.workout]}</span>
+                      ) : (
+                        item.unit === 'reps' && <span className="sub">mit Wiederholungen</span>
+                      )}
+                    </span>
                   </div>
                   {!existing && (
                     <button

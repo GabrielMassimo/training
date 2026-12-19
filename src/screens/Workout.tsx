@@ -4,6 +4,7 @@ import { Check, Minus, Plus } from 'lucide-react'
 import { db, WORKOUT_NAMES, type Entry, type Exercise, type Session } from '../db'
 import { adjustWeight, cycleStep, discardWorkout, setDone, setWeight } from '../actions'
 import { loadExercises } from '../queries'
+import { ExerciseFigure } from '../ExerciseFigure'
 import { formatAmount, formatClock, formatKg, parseAmount, unitLabel } from '../format'
 import { WeightInput } from '../WeightInput'
 
@@ -188,6 +189,17 @@ function ExerciseCard({
             {exercise.name}
           </button>
         </h2>
+        <ExerciseFigure id={exercise.id} size={64} animated />
+      </div>
+
+      <div className="exercise__meta">
+        <p className="sub num">
+          {exercise.weight !== null
+            ? `Zuletzt ${formatAmount(exercise.weight, exercise.unit)}`
+            : reps
+              ? 'Noch keine Wiederholungen eingetragen'
+              : 'Noch kein Gewicht eingetragen'}
+        </p>
         {!reps && (
           <button
             className="chip num"
@@ -198,14 +210,6 @@ function ExerciseCard({
           </button>
         )}
       </div>
-
-      <p className="sub num">
-        {exercise.weight !== null
-          ? `Zuletzt ${formatAmount(exercise.weight, exercise.unit)}`
-          : reps
-            ? 'Noch keine Wiederholungen eingetragen'
-            : 'Noch kein Gewicht eingetragen'}
-      </p>
 
       <div className="stepper">
         <button

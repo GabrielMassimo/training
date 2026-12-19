@@ -823,8 +823,61 @@ input:focus-visible {
   min-height: 36px;
 }
 
-.exercise__head + .sub {
-  margin-top: -10px;
+/* Zeile unter dem Namen: letzter Wert links, Schrittweite rechts */
+.exercise__meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 32px;
+  margin-top: -8px;
+}
+
+.exercise__meta .sub {
+  min-width: 0;
+}
+
+/* Strichfiguren zu den Übungen */
+
+.figure {
+  display: block;
+  flex: none;
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.figure__floor {
+  stroke: var(--line);
+}
+
+.figure__gear {
+  stroke: var(--muted);
+}
+
+.figure__load {
+  stroke: var(--accent);
+}
+
+.figure__body,
+.figure__head {
+  stroke: var(--text);
+}
+
+.figure__dot {
+  fill: var(--accent);
+  stroke: none;
+}
+
+/* Übung ohne Figur: neutrales Zeichen, damit die Liste bündig bleibt */
+.figure--none {
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+}
+
+.exercise__head .figure {
+  margin: -6px -4px -6px 0;
 }
 
 .chip {
@@ -1061,10 +1114,23 @@ input:focus-visible {
   min-height: 64px;
   padding: 10px 2px;
   display: flex;
-  flex-direction: column;
-  justify-content: center;
-  gap: 2px;
+  align-items: center;
+  gap: 12px;
   text-align: left;
+}
+
+.xrow__text {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+/* Lange Namen wie „Schrägbankdrücken" dürfen neben dem Knopf getrennt werden */
+.xrow__text .hrow__title {
+  -webkit-hyphens: auto;
+  hyphens: auto;
+  overflow-wrap: break-word;
 }
 
 .xrow__move {
