@@ -3,6 +3,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { WORKOUT_NAMES } from '../db'
 import { deleteSession } from '../actions'
+import { Calendar } from '../Calendar'
 import { loadHistory, loadSession, type HistoryItem } from '../queries'
 import {
   formatAmount,
@@ -11,6 +12,7 @@ import {
   formatMonth,
   formatShortDate,
   formatTime,
+  startOfMonth,
 } from '../format'
 
 interface Props {
@@ -20,14 +22,24 @@ interface Props {
 }
 
 export function History({ sessionId, onSelect }: Props) {
+  // Der Monat im Kalender bleibt stehen, auch wenn man ein Training öffnet und zurückkommt.
+  const [month, setMonth] = useState(() => startOfMonth(Date.now()))
   return sessionId ? (
     <SessionDetail sessionId={sessionId} onBack={() => onSelect(null)} />
   ) : (
-    <SessionList onSelect={onSelect} />
+    <SessionList month={month} onMonth={setMonth} onSelect={onSelect} />
   )
 }
 
-function SessionList({ onSelect }: { onSelect: (sessionId: string) => void }) {
+function SessionList({
+  month,
+  onMonth,
+  onSelect,
+}: {
+  month: number
+  onMonth: (month: number) => void
+  onSelect: (sessionId: string) => void
+}) {
   const items = useLiveQuery(loadHistory, [])
   if (!items) return null
 
@@ -56,11 +68,20 @@ function SessionList({ onSelect }: { onSelect: (sessionId: string) => void }) {
         </section>
       )}
 
-      {months.map((month) => (
-        <section key={month.title}>
-          <h2 className="section-title">{month.title}</h2>
+      {items.length > 0 && (
+        <Calendar
+          month={month}
+          sessions={items.map((item) => item.session)}
+          onMonth={onMonth}
+          onOpen={onSelect}
+        />
+      )}
+
+      {months.map((group) => (
+        <section key={group.title}>
+          <h2 className="section-title">{group.title}</h2>
           <ul>
-            {month.items.map(({ session, count }) => (
+            {group.items.map(({ session, count }) => (
               <li key={session.id}>
                 <button className="hrow" onClick={() => onSelect(session.id)}>
                   <span className="hrow__main">

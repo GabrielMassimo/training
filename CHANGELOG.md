@@ -4,6 +4,12 @@ Alle spürbaren Änderungen an der App, die neuesten oben.
 
 ## 2026-12-19
 
+### Kalender im Verlauf
+
+- Im Verlauf steht oben ein Kalender des Monats. Jeder Trainingstag hat einen Punkt: gefüllt für Oberkörper, als Ring für Unterkörper. Der heutige Tag ist eingekreist.
+- Ein Tipp auf einen Trainingstag öffnet das Training. Die Pfeile führen zu früheren Monaten, bis zum ersten Training.
+- Die Liste aller Trainings steht wie bisher darunter.
+
 ### Schrägbankdrücken und Hyperextensions
 
 - Das bisherige „Bankdrücken" heißt jetzt „Schrägbankdrücken". Alle Werte aus Verlauf und Statistik sind mit umgezogen. Bankdrücken auf der flachen Bank ist eine eigene Übung im Repertoire und lässt sich über „Übung hinzufügen" dazunehmen.

@@ -124,6 +124,20 @@ export function startOfWeek(t: number): number {
   return d.getTime()
 }
 
+/** Erster Tag des Monats, in dem t liegt, 0 Uhr */
+export function startOfMonth(t: number): number {
+  const d = new Date(startOfDay(t))
+  d.setDate(1)
+  return d.getTime()
+}
+
+/** Erster Tag eines Monats davor oder danach: 1 = der nächste, -1 = der vorige */
+export function addMonths(t: number, months: number): number {
+  const d = new Date(startOfMonth(t))
+  d.setMonth(d.getMonth() + months)
+  return d.getTime()
+}
+
 /** Wie viele Kalendertage t zurückliegt: 0 = heute, 1 = gestern */
 export function daysSince(t: number, now: number): number {
   return Math.round((startOfDay(now) - startOfDay(t)) / 86_400_000)

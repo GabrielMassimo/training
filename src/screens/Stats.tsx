@@ -163,8 +163,8 @@ function Weeks({ weeks, average }: { weeks: WeekCount[]; average: number | null 
   return (
     <section className="stat">
       <h2 className="section-title">Trainings pro Woche</h2>
-      <div className="figure">
-        <p className="figure__value">{formatDecimal(average ?? current.count)}</p>
+      <div className="bigfig">
+        <p className="bigfig__value">{formatDecimal(average ?? current.count)}</p>
         <p className="sub">
           {average === null ? 'diese Woche' : 'pro Woche im Schnitt'} · Ziel {WEEK_GOAL}
         </p>
@@ -193,10 +193,10 @@ function Durations({ items }: { items: DurationItem[] }) {
   return (
     <section className="stat">
       <h2 className="section-title">Trainingsdauer</h2>
-      <div className="figure">
-        <p className="figure__value">
+      <div className="bigfig">
+        <p className="bigfig__value">
           {toMinutes(average)}
-          <span className="figure__unit">Min.</span>
+          <span className="bigfig__unit">Min.</span>
         </p>
         <p className="sub">
           {items.length === 1
@@ -348,10 +348,10 @@ function ExerciseDetail({ exerciseId, onBack }: { exerciseId: string; onBack: ()
       </header>
 
       <section className="stat">
-        <div className="figure">
-          <p className="figure__value">
+        <div className="bigfig">
+          <p className="bigfig__value">
             {formatKg(last.weight)}
-            <span className="figure__unit">{unitLabel(unit)}</span>
+            <span className="bigfig__unit">{unitLabel(unit)}</span>
           </p>
           <p className="sub num">
             {curve.length === 1 ? (
@@ -457,10 +457,10 @@ function BodyDetail({ onBack }: { onBack: () => void }) {
       </header>
 
       <section className="stat">
-        <div className="figure">
-          <p className="figure__value">
+        <div className="bigfig">
+          <p className="bigfig__value">
             {formatKg(last.weight)}
-            <span className="figure__unit">kg</span>
+            <span className="bigfig__unit">kg</span>
           </p>
           <p className="sub num">
             {entries.length === 1

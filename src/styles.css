@@ -452,6 +452,128 @@ input:focus-visible {
   padding-top: 8px;
 }
 
+/* Kalender im Verlauf: ein Punkt je Training, gefüllt für Oberkörper, Ring für Unterkörper */
+
+.cal {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.cal__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.cal__title {
+  font-size: 20px;
+}
+
+.cal__nav {
+  display: flex;
+  gap: 4px;
+  margin-right: -10px;
+}
+
+.cal__arrow {
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  color: var(--muted);
+}
+
+.cal__arrow:active {
+  background: var(--chip);
+}
+
+.cal__arrow:disabled {
+  opacity: 0.3;
+}
+
+.cal__week,
+.cal__days {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+}
+
+.cal__week {
+  padding: 8px 0 2px;
+  font-size: 12px;
+  color: var(--muted);
+  text-align: center;
+}
+
+.cal__day {
+  min-height: 46px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  font-size: 15px;
+  color: var(--muted);
+}
+
+.cal__day.is-on {
+  color: var(--text);
+  font-weight: 500;
+}
+
+/* Der Rahmen ist immer da und nur heute sichtbar, so stehen alle Zahlen gleich. */
+.cal__num {
+  min-width: 30px;
+  height: 26px;
+  border: 1px solid transparent;
+  border-radius: 13px;
+  line-height: 24px;
+  text-align: center;
+}
+
+.cal__day.is-today .cal__num {
+  border-color: var(--muted);
+}
+
+button.cal__day:active .cal__num {
+  background: var(--chip);
+}
+
+.cal__dots {
+  display: flex;
+  gap: 3px;
+  height: 6px;
+}
+
+.cal__dot {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+.cal__dot.is-ring {
+  background: none;
+  border: 1.5px solid var(--accent);
+}
+
+.cal__legend {
+  display: flex;
+  gap: 18px;
+  padding-top: 8px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.cal__key {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
 /* Statistik */
 
 .stat {
@@ -460,20 +582,20 @@ input:focus-visible {
   gap: 14px;
 }
 
-.figure {
+.bigfig {
   display: flex;
   flex-direction: column;
   gap: 2px;
 }
 
-.figure__value {
+.bigfig__value {
   font-family: var(--serif);
   font-size: 38px;
   font-weight: 500;
   line-height: 1.15;
 }
 
-.figure__unit {
+.bigfig__unit {
   margin-left: 6px;
   font-family: var(--sans);
   font-size: 16px;
