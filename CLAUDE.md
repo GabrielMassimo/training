@@ -22,6 +22,8 @@ Web-App (PWA) fürs iPhone: Workouts starten, Gewichte pro Übung festhalten, Ve
 | Online stellen | GitHub Pages über `.github/workflows/deploy.yml`, läuft bei jedem Push auf `main` |
 | Sync (geplant) | Supabase |
 
+Läuft die Vorschau, während Dateien geschrieben werden, liest sie manchmal eine halb geschriebene Datei und zeigt eine leere Seite („does not provide an export"). Dann die Datei noch einmal speichern und neu laden.
+
 Befehle: `npm run dev` (Vorschau auf http://localhost:5173), `npm run build` (prüft Typen und baut), `npm run preview` (zeigt die fertig gebaute App auf http://localhost:4173, nur dort ist der Offline-Betrieb aktiv), `npm run icons` (erzeugt die PNG-Icons neu aus `public/icon.svg`).
 
 GitHub Pages gibt es im kostenlosen Tarif nur für öffentliche Repos. Deshalb gehört nichts Persönliches in den Code: keine Namen, keine Zugangsdaten. Die Trainingsdaten selbst liegen nur auf dem Gerät.
@@ -32,10 +34,11 @@ GitHub Pages gibt es im kostenlosen Tarif nur für öffentliche Repos. Deshalb g
 - `src/seed.ts` – Startübungen mit Gewichten und Tipps
 - `src/actions.ts` – alles, was Daten verändert (Workout starten, Gewicht setzen, beenden)
 - `src/backup.ts` – Sicherungsdatei erstellen („Daten sichern")
-- `src/queries.ts` – alles, was Daten nur liest (ein Training mit seinen Übungen, Liste aller Trainings)
+- `src/queries.ts` – alles, was Daten nur liest (ein Training mit seinen Übungen, Liste aller Trainings, Zahlen für die Statistik) und das Wochenziel `WEEK_GOAL`
 - `src/format.ts` – Zahlen, Zeiten, Datum in deutscher Schreibweise
-- `src/TabBar.tsx` – Leiste am unteren Rand (Start, Verlauf). Während eines Workouts und in der Zusammenfassung ist sie ausgeblendet.
-- `src/screens/` – die Bildschirme (Start, Verlauf, Workout, Zusammenfassung)
+- `src/TabBar.tsx` – Leiste am unteren Rand (Start, Verlauf, Statistik). Während eines Workouts und in der Zusammenfassung ist sie ausgeblendet.
+- `src/charts.tsx` – Diagramme (Balken, Linie, kleine Verlaufslinie), selbst gebaut ohne Zusatzbibliothek
+- `src/screens/` – die Bildschirme (Start, Verlauf, Statistik, Workout, Zusammenfassung)
 - `src/styles.css` – das gesamte Design
 
 ## Datenregeln
@@ -72,6 +75,7 @@ Ruhig, schlicht, hochwertig. Im Zweifel weniger.
 - Ein Hauptknopf pro Bildschirm. Keine Verläufe, keine Schatten, keine Emojis.
 - Tippflächen mindestens 44 px. Hell- und Dunkelmodus folgen dem iPhone.
 - Texte kurz, ohne Ausrufezeichen, Knöpfe beginnen mit einem Verb.
+- Diagramme: eine Datenfarbe (Bernstein). Der gewählte Balken oder Punkt ist kräftig, der Rest zurückgenommen. Darunter steht in Worten, was gewählt ist; Antippen wählt einen anderen. Bernstein und Grün nie als zwei Datenfarben nebeneinander, sie sind sich zu ähnlich (nachgemessen). Hilfslinien dünn und durchgezogen, nur die Ziellinie gestrichelt.
 
 ## Plan
 
@@ -79,7 +83,7 @@ Ruhig, schlicht, hochwertig. Im Zweifel weniger.
 2. ✅ Minimalversion: zwei Workouts, Stoppuhr, Gewichte, Tipps, Speichern
 3. ✅ Aufs iPhone – online seit 19.12.2026 unter https://gabrielmassimo.github.io/training/, läuft vom Homescreen (vom Besitzer bestätigt). Einzeln noch nicht rückgemeldet: Statusleiste, Teilen-Menü der Sicherung, Offline-Start im Flugmodus
 4. Verlauf aller Trainings – gebaut: Liste nach Monaten, Detailansicht, Löschen. Offen: alte Werte aus den Notizen (haben kein Datum, erst mit dem Besitzer klären)
-5. Statistiken: Gewichtsverlauf pro Übung, Trainings pro Woche, Trainingsdauer
+5. Statistiken – gebaut: Trainings pro Woche (8 Wochen, Ziellinie), Trainingsdauer (letzte 12 Trainings), Gewichtsverlauf pro Übung mit Detailansicht. Offen: alte Werte aus den Notizen als Startpunkte (siehe 4)
 6. Übungen in der App verwalten
 7. Sync mit Supabase
 

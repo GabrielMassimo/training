@@ -2,14 +2,28 @@ import { useEffect, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, type Session } from './db'
 import { finishWorkout } from './actions'
-import { TabBar } from './TabBar'
+import { TabBar, type Tab } from './TabBar'
 import { Home } from './screens/Home'
 import { History } from './screens/History'
+import { Stats } from './screens/Stats'
 import { Workout } from './screens/Workout'
 import { Summary } from './screens/Summary'
 
-/** Welcher Bereich gerade offen ist. Im Verlauf kann ein einzelnes Training geöffnet sein. */
-type View = { tab: 'home' } | { tab: 'history'; sessionId: string | null }
+/**
+ * Welcher Bereich gerade offen ist. Im Verlauf kann ein einzelnes Training geöffnet sein,
+ * in der Statistik der Gewichtsverlauf einer Übung.
+ */
+type View =
+  | { tab: 'home' }
+  | { tab: 'history'; sessionId: string | null }
+  | { tab: 'stats'; exerciseId: string | null }
+
+/** Der Bereich, wie er nach einem Tipp auf die Leiste aussieht: immer auf der obersten Ebene. */
+function topOf(tab: Tab): View {
+  if (tab === 'history') return { tab, sessionId: null }
+  if (tab === 'stats') return { tab, exerciseId: null }
+  return { tab }
+}
 
 export function App() {
   // undefined = wird noch geladen, null = kein Workout läuft
@@ -40,6 +54,7 @@ export function App() {
   }
 
   const openSession = (sessionId: string | null) => setView({ tab: 'history', sessionId })
+  const openExercise = (exerciseId: string | null) => setView({ tab: 'stats', exerciseId })
 
   if (summaryId) return <Summary sessionId={summaryId} onClose={() => setSummaryId(null)} />
   if (running === undefined) return null
@@ -47,15 +62,10 @@ export function App() {
 
   return (
     <>
-      {view.tab === 'home' ? (
-        <Home onOpenSession={openSession} />
-      ) : (
-        <History sessionId={view.sessionId} onSelect={openSession} />
-      )}
-      <TabBar
-        tab={view.tab}
-        onChange={(tab) => setView(tab === 'home' ? { tab } : { tab, sessionId: null })}
-      />
+      {view.tab === 'home' && <Home onOpenSession={openSession} />}
+      {view.tab === 'history' && <History sessionId={view.sessionId} onSelect={openSession} />}
+      {view.tab === 'stats' && <Stats exerciseId={view.exerciseId} onSelect={openExercise} />}
+      <TabBar tab={view.tab} onChange={(tab) => setView(topOf(tab))} />
     </>
   )
 }

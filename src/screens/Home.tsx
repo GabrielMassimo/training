@@ -11,8 +11,7 @@ import {
   formatShortDate,
   startOfWeek,
 } from '../format'
-
-const WEEK_GOAL = 3
+import { WEEK_GOAL } from '../queries'
 
 export function Home({ onOpenSession }: { onOpenSession: (sessionId: string) => void }) {
   const sessions = useLiveQuery(() => db.sessions.orderBy('startedAt').reverse().toArray(), [])

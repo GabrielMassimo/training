@@ -64,7 +64,7 @@ function SessionList({ onSelect }: { onSelect: (sessionId: string) => void }) {
               <li key={session.id}>
                 <button className="hrow" onClick={() => onSelect(session.id)}>
                   <span className="hrow__main">
-                    <span className="hrow__date">{formatShortDate(session.startedAt)}</span>
+                    <span className="hrow__title">{formatShortDate(session.startedAt)}</span>
                     <span className="sub">
                       {WORKOUT_NAMES[session.workout]} · {count === 1 ? '1 Übung' : `${count} Übungen`}
                     </span>

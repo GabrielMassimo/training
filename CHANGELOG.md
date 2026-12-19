@@ -4,6 +4,14 @@ Alle spürbaren Änderungen an der App, die neuesten oben.
 
 ## 2026-12-19
 
+### Statistik
+
+- Dritter Reiter „Statistik" in der Leiste am unteren Rand.
+- Trainings pro Woche: die letzten 8 Wochen als Balken mit Ziellinie bei 3, dazu der Schnitt pro Woche.
+- Trainingsdauer: die letzten 12 Trainings als Balken, dazu die durchschnittliche Dauer.
+- Gewichtsverlauf: jede trainierte Übung mit kleiner Verlaufslinie, aktuellem Gewicht und Veränderung seit dem ersten Training. Ein Tipp öffnet das Diagramm der Übung mit allen Werten.
+- In jedem Diagramm zeigt ein Tipp auf einen Balken oder Punkt, welcher Tag oder welche Woche das war.
+
 ### Verlauf
 
 - Neue Leiste am unteren Rand mit „Start" und „Verlauf". Während eines Workouts ist sie ausgeblendet.

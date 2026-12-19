@@ -1,4 +1,13 @@
-import { db, type Session } from './db'
+import { db, type Session, type WorkoutId } from './db'
+import { addDays, startOfWeek } from './format'
+
+/** Angestrebte Trainings pro Woche */
+export const WEEK_GOAL = 3
+
+/** So viele Wochen zeigt die Statistik, die laufende eingeschlossen. */
+const STAT_WEEKS = 8
+/** So viele Trainings zeigt das Diagramm der Trainingsdauer höchstens. */
+const STAT_DURATIONS = 12
 
 export interface SessionRow {
   id: string
@@ -47,4 +56,121 @@ export async function loadHistory(): Promise<HistoryItem[]> {
   return sessions
     .filter((s) => s.endedAt !== null)
     .map((session) => ({ session, count: counts.get(session.id) ?? 0 }))
+}
+
+/* Statistik */
+
+export interface WeekCount {
+  /** Montag, 0 Uhr */
+  start: number
+  /** Sonntag derselben Woche */
+  end: number
+  count: number
+}
+
+export interface DurationItem {
+  id: string
+  workout: WorkoutId
+  startedAt: number
+  ms: number
+}
+
+export interface TrendPoint {
+  sessionId: string
+  /** Beginn des Trainings */
+  t: number
+  weight: number
+}
+
+/** Gewichtsverlauf einer Übung, das älteste Training zuerst. */
+export interface ExerciseTrend {
+  id: string
+  name: string
+  workout: WorkoutId
+  points: TrendPoint[]
+}
+
+export interface Stats {
+  /** Anzahl aller beendeten Trainings */
+  total: number
+  /** Die letzten Wochen, die älteste zuerst, die laufende zuletzt */
+  weeks: WeekCount[]
+  /** Schnitt der abgeschlossenen Wochen seit dem ersten Training. null = noch keine abgeschlossen. */
+  weeklyAverage: number | null
+  /** Die letzten Trainings, das älteste zuerst */
+  durations: DurationItem[]
+  trends: ExerciseTrend[]
+}
+
+async function finishedSessions(): Promise<Session[]> {
+  return (await db.sessions.orderBy('startedAt').toArray()).filter((s) => s.endedAt !== null)
+}
+
+async function loadTrends(finished: Session[]): Promise<ExerciseTrend[]> {
+  const startOf = new Map(finished.map((s) => [s.id, s.startedAt]))
+  const points = new Map<string, TrendPoint[]>()
+  for (const entry of await db.entries.toArray()) {
+    const t = startOf.get(entry.sessionId)
+    if (!entry.done || t === undefined) continue
+    const list = points.get(entry.exerciseId) ?? []
+    list.push({ sessionId: entry.sessionId, t, weight: entry.weight })
+    points.set(entry.exerciseId, list)
+  }
+  const order: WorkoutId[] = ['upper', 'lower']
+  return (await db.exercises.toArray())
+    .filter((ex) => points.has(ex.id))
+    .sort(
+      (a, b) => order.indexOf(a.workout) - order.indexOf(b.workout) || a.position - b.position,
+    )
+    .map((ex) => ({
+      id: ex.id,
+      name: ex.name,
+      workout: ex.workout,
+      points: (points.get(ex.id) ?? []).sort((a, b) => a.t - b.t),
+    }))
+}
+
+/** Alle Zahlen für den Bereich "Statistik". */
+export async function loadStats(): Promise<Stats> {
+  const finished = await finishedSessions()
+  const thisWeek = startOfWeek(Date.now())
+
+  const weeks: WeekCount[] = []
+  for (let back = STAT_WEEKS - 1; back >= 0; back--) {
+    const start = addDays(thisWeek, -7 * back)
+    const next = addDays(start, 7)
+    weeks.push({
+      start,
+      end: addDays(start, 6),
+      count: finished.filter((s) => s.startedAt >= start && s.startedAt < next).length,
+    })
+  }
+
+  // Die laufende Woche zählt nicht in den Schnitt, sie ist noch nicht vorbei.
+  // Wochen vor dem ersten Training zählen auch nicht.
+  const firstWeek = finished.length > 0 ? startOfWeek(finished[0].startedAt) : Infinity
+  const complete = weeks.slice(0, -1).filter((w) => w.start >= firstWeek)
+  const weeklyAverage =
+    complete.length > 0 ? complete.reduce((sum, w) => sum + w.count, 0) / complete.length : null
+
+  const durations = finished.slice(-STAT_DURATIONS).map((s) => ({
+    id: s.id,
+    workout: s.workout,
+    startedAt: s.startedAt,
+    ms: (s.endedAt ?? s.startedAt) - s.startedAt,
+  }))
+
+  return {
+    total: finished.length,
+    weeks,
+    weeklyAverage,
+    durations,
+    trends: await loadTrends(finished),
+  }
+}
+
+/** Gewichtsverlauf einer einzelnen Übung. null = noch kein Training mit dieser Übung. */
+export async function loadTrend(exerciseId: string): Promise<ExerciseTrend | null> {
+  const trends = await loadTrends(await finishedSessions())
+  return trends.find((t) => t.id === exerciseId) ?? null
 }

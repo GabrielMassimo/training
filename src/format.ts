@@ -23,8 +23,23 @@ export function formatClock(ms: number): string {
   return h > 0 ? `${h}:${pad(m)}:${pad(s)}` : `${pad(m)}:${pad(s)}`
 }
 
+/** Dauer in ganzen Minuten, mindestens 1 */
+export const toMinutes = (ms: number) => Math.max(1, Math.round(ms / 60000))
+
 export function formatMinutes(ms: number): string {
-  return `${Math.max(1, Math.round(ms / 60000))} Min.`
+  return `${toMinutes(ms)} Min.`
+}
+
+const oneDecimal = new Intl.NumberFormat('de-DE', { maximumFractionDigits: 1 })
+
+/** Zahl mit höchstens einer Nachkommastelle: "2,3" */
+export const formatDecimal = (n: number) => oneDecimal.format(n)
+
+/** Veränderung eines Gewichts: "+5 kg", "−2,5 kg" oder "±0 kg" */
+export function formatDelta(kg: number): string {
+  const d = roundKg(kg)
+  if (d === 0) return '±0 kg'
+  return `${d > 0 ? '+' : '−'}${formatKg(Math.abs(d))} kg`
 }
 
 const longDate = new Intl.DateTimeFormat('de-DE', { weekday: 'long', day: 'numeric', month: 'long' })
@@ -50,9 +65,29 @@ export const formatMonth = (t: number) => monthYear.format(t)
 /** "17:42" */
 export const formatTime = (t: number) => clockTime.format(t)
 
+const dayShort = new Intl.DateTimeFormat('de-DE', { day: 'numeric', month: 'short' })
+const dayShortYear = new Intl.DateTimeFormat('de-DE', {
+  day: 'numeric',
+  month: 'short',
+  year: 'numeric',
+})
+
+/** "17. Dez.", in einem anderen Jahr als jetzt "17. Dez. 2025" */
+export function formatDay(t: number, now: number = Date.now()): string {
+  const sameYear = new Date(t).getFullYear() === new Date(now).getFullYear()
+  return (sameYear ? dayShort : dayShortYear).format(t)
+}
+
 function startOfDay(t: number): number {
   const d = new Date(t)
   d.setHours(0, 0, 0, 0)
+  return d.getTime()
+}
+
+/** Derselbe Zeitpunkt einige Tage später (oder früher), auch über die Zeitumstellung hinweg */
+export function addDays(t: number, days: number): number {
+  const d = new Date(t)
+  d.setDate(d.getDate() + days)
   return d.getTime()
 }
 
