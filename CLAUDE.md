@@ -80,7 +80,13 @@ Ruhig, schlicht, hochwertig. Im Zweifel weniger.
 6. Übungen in der App verwalten
 7. Sync mit Supabase
 
+## GitHub
+
+- Repo: https://github.com/GabrielMassimo/training (öffentlich)
+- App-Adresse nach dem Online-Stellen: https://gabrielmassimo.github.io/training/
+- Git-Autor ist das GitHub-Konto mit der anonymen noreply-Adresse von GitHub. Das ist nur in diesem Projekt eingestellt, nie die private E-Mail-Adresse verwenden.
+- Beim Hochladen (`git push`) öffnet sich bei Bedarf ein Anmeldefenster von GitHub. Dort meldet sich der Besitzer selbst an.
+
 ## Offene Punkte
 
-- Der Git-Autor ist vorläufig „Training App". Sobald das GitHub-Konto existiert, auf dessen Namen und noreply-Adresse umstellen.
 - Die App heißt vorläufig „Training".
