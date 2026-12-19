@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { Component, useEffect, useRef, useState, type ReactNode } from 'react'
 
 /*
  * Kleine Helfer für Bewegung. Die meisten Animationen stehen in src/styles.css,
@@ -36,6 +36,80 @@ export function useRoll<T extends HTMLElement>(value: number | null) {
     )
   }, [value])
   return ref
+}
+
+/** Dauer des Gleitens in Millisekunden, die Kurve entspricht --ease in src/styles.css */
+const GLIDE_MS = 320
+const GLIDE_EASE = 'cubic-bezier(0.2, 0.8, 0.2, 1)'
+const GLIDE_ID = 'glide'
+
+interface Places {
+  scroll: number
+  tops: Map<HTMLElement, number>
+}
+
+function measure(elements: (HTMLElement | null)[]): Places {
+  const tops = new Map<HTMLElement, number>()
+  for (const element of elements) {
+    if (element?.isConnected) tops.set(element, element.getBoundingClientRect().top)
+  }
+  return { scroll: window.scrollY, tops }
+}
+
+interface GlideProps {
+  /** Ändert sich dieser Wert, hat sich die Anordnung geändert. */
+  trigger: unknown
+  /** Die Elemente, die an ihren neuen Platz gleiten sollen. */
+  targets: () => (HTMLElement | null)[]
+  children: ReactNode
+}
+
+/**
+ * Lässt Elemente an ihren neuen Platz gleiten, statt zu springen.
+ *
+ * Die Anordnung selbst ändert sich sofort. Jedes Element wird nur für einen Moment
+ * an seinen alten Platz zurückgeschoben und gleitet von dort herüber. Das Verschieben
+ * (transform) rechnet das iPhone im Grafikchip. Eine Höhe, die Bild für Bild wächst,
+ * muss es jedes Mal neu ausmessen, und das ruckelt.
+ *
+ * Als Klasse geschrieben, weil nur dort der Moment direkt vor der Änderung zu fassen ist.
+ */
+export class Glide extends Component<GlideProps, object, Places | null> {
+  getSnapshotBeforeUpdate(previous: GlideProps): Places | null {
+    if (previous.trigger === this.props.trigger || reducedMotion()) return null
+    return measure(this.props.targets())
+  }
+
+  componentDidUpdate(_props: GlideProps, _state: object, before: Places | null) {
+    if (!before) return
+    const elements = [...before.tops.keys()].filter(
+      (element) => element.isConnected && typeof element.animate === 'function',
+    )
+    // Läuft noch ein Gleiten, wurde eben mitten in der Bewegung gemessen: von dort geht es weiter.
+    for (const element of elements) {
+      for (const running of element.getAnimations?.() ?? []) {
+        if (running.id === GLIDE_ID) running.cancel()
+      }
+    }
+    const after = measure(elements)
+    // Wird die Seite kürzer, rückt der Browser sie zurecht. Das zählt mit, sonst springt alles.
+    const page = document.scrollingElement ?? document.documentElement
+    const scroll = Math.min(after.scroll, Math.max(0, page.scrollHeight - page.clientHeight))
+    for (const element of elements) {
+      const now = (after.tops.get(element) ?? 0) + after.scroll - scroll
+      const delta = (before.tops.get(element) ?? now) - now
+      if (Math.abs(delta) < 0.5) continue
+      element.animate([{ transform: `translateY(${delta}px)` }, { transform: 'none' }], {
+        id: GLIDE_ID,
+        duration: GLIDE_MS,
+        easing: GLIDE_EASE,
+      })
+    }
+  }
+
+  render() {
+    return this.props.children
+  }
 }
 
 /** Zählt beim ersten Anzeigen von 0 bis zum Zielwert hoch, erst schnell, dann langsamer. */

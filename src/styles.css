@@ -978,8 +978,13 @@ button.cal__day:active .cal__num {
   flex-direction: column;
 }
 
-/* Eine Übung in der Liste: die Linie darunter gehört zur Zeile und verschwindet, wenn die Karte offen ist. */
+/*
+ * Eine Übung in der Liste: die Linie darunter gehört zur Zeile und verschwindet, wenn die Karte offen ist.
+ * Der deckende Hintergrund ist nötig: Beim Auf- und Zuklappen gleiten die Zeilen über die Karte darüber.
+ */
 .item {
+  position: relative;
+  background: var(--bg);
   border-bottom: 1px solid var(--line);
   transition: border-color 0.3s ease;
 }
@@ -995,33 +1000,73 @@ button.cal__day:active .cal__num {
 }
 
 /*
- * Auf- und Zuklappen. Die Höhe wächst weich, ohne dass sie bekannt sein muss:
- * eine Rasterzeile geht von 0 auf ihre natürliche Höhe.
+ * Auf- und Zuklappen. Jede Übung hat zwei Hälften, Zeile und Karte. Die offene bestimmt
+ * die Höhe, die zugeklappte liegt unsichtbar darüber und braucht keinen Platz.
+ *
+ * Die Höhe wächst dabei nicht Bild für Bild, das ruckelt auf dem iPhone. Die Liste springt
+ * sofort in die neue Anordnung, und Glide (src/motion.tsx) lässt die Zeilen von ihrem alten
+ * Platz herübergleiten. Weil jede Zeile deckt, sieht es aus, als ginge die Karte auf und zu.
+ * Bewegt werden nur transform und opacity.
  */
 .fold {
-  display: grid;
-  grid-template-rows: 0fr;
+  display: flow-root;
+  max-height: 9999px;
+}
+
+/*
+ * Zeile und Karte liegen beim Wechsel kurz übereinander. Damit sich die Schrift nicht
+ * doppelt zeigt, geht die eine erst, dann kommt die andere: Die Zeile verschwindet schnell,
+ * die Karte bleibt etwas länger stehen, weil die Zeilen darunter sie zudecken.
+ */
+.fold--row {
+  --out: 0.08s;
+  transition: opacity 0.22s ease 0.12s;
+}
+
+.fold--card {
+  --out: 0.16s;
+  transition: opacity 0.24s ease 0.06s;
+}
+
+.fold:not(.is-open) {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  max-height: 0;
+  overflow: hidden;
   opacity: 0;
   visibility: hidden;
+  pointer-events: none;
   transition:
-    grid-template-rows 0.34s var(--ease),
-    opacity 0.16s ease,
-    visibility 0s linear 0.34s;
+    opacity var(--out) ease,
+    visibility 0s linear var(--out),
+    max-height 0s linear var(--out);
 }
 
-.fold.is-open {
-  grid-template-rows: 1fr;
-  opacity: 1;
-  visibility: visible;
-  transition:
-    grid-template-rows 0.34s var(--ease),
-    opacity 0.26s ease 0.08s,
-    visibility 0s;
+/*
+ * Deckt alles unterhalb der Liste ab, solange Zeilen gleiten. Sonst schaut die Karte der
+ * letzten Übung beim Zuklappen unter dem Knopf hervor. Das Blatt schneidet den Überstand ab.
+ */
+.curtain {
+  position: relative;
+  height: 0;
 }
 
-.fold > * {
-  min-height: 0;
-  overflow: hidden;
+@supports (overflow: clip) {
+  .sheet {
+    overflow: clip;
+  }
+
+  .curtain::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 200vh;
+    background: var(--bg);
+  }
 }
 
 .row {
@@ -1068,22 +1113,6 @@ button.cal__day:active .cal__num {
   display: flex;
   flex-direction: column;
   gap: 14px;
-  transition:
-    margin 0.34s var(--ease),
-    padding 0.34s var(--ease),
-    border-width 0.34s var(--ease);
-}
-
-/* Zugeklappt hat die Karte oben und unten weder Abstand noch Rand, damit sie ganz verschwindet. */
-.fold:not(.is-open) > .exercise {
-  margin-block: 0;
-  padding-block: 0;
-  border-block-width: 0;
-}
-
-/* Der Inhalt wird beim Zuklappen abgeschnitten, nicht gestaucht. */
-.exercise > * {
-  flex-shrink: 0;
 }
 
 .exercise__head {
@@ -1301,6 +1330,8 @@ button.cal__day:active .cal__num {
 }
 
 .workout-foot {
+  /* liegt über dem Vorhang unter der Liste */
+  position: relative;
   margin-top: auto;
   padding-top: 24px;
 }

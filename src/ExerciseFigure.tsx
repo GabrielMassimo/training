@@ -5,6 +5,9 @@ import { figureFor, type Shape } from './figures'
 /** Dauer einer Wiederholung: vom Anfang zum Ende und zurück, in Millisekunden. */
 const PERIOD = 3000
 
+/** Die Figur wartet, bis die Karte aufgeklappt ist. Beides zugleich ist auf dem iPhone zu viel. */
+const START_DELAY = 400
+
 interface Props {
   /** Kennung der Übung */
   id: string
@@ -44,13 +47,18 @@ export function ExerciseFigure({ id, size, animated = false, placeholder = false
     // Beim Standbild einsteigen, damit die Figur am Anfang nicht springt.
     const offset = (Math.acos(1 - 2 * figure.still) / (2 * Math.PI)) * PERIOD
     let start: number | null = null
-    let frame = requestAnimationFrame(function tick(now) {
+    let frame = 0
+    const tick = (now: number) => {
       if (start === null) start = now
       const t = 0.5 - 0.5 * Math.cos(((now - start + offset) / PERIOD) * 2 * Math.PI)
       apply(svg, figure.shapes(t))
       frame = requestAnimationFrame(tick)
-    })
+    }
+    const timer = window.setTimeout(() => {
+      frame = requestAnimationFrame(tick)
+    }, START_DELAY)
     return () => {
+      window.clearTimeout(timer)
       cancelAnimationFrame(frame)
       apply(svg, figure.shapes(figure.still))
     }

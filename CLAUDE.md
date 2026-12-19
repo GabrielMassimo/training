@@ -40,7 +40,7 @@ GitHub Pages gibt es im kostenlosen Tarif nur für öffentliche Repos. Deshalb g
 - `src/Calendar.tsx` – Monatskalender im Verlauf: ein Punkt je Training (gefüllt für Oberkörper, Ring für Unterkörper), ein Tipp auf den Tag öffnet das Training
 - `src/BodyWeightCard.tsx` – Karte „Körpergewicht" auf dem Startbildschirm: letzter Wert, Eintragen, Hinweis nach einer Woche
 - `src/WeightInput.tsx` – Eingabefeld für ein Gewicht, gemeinsam für Workout und Körpergewicht
-- `src/motion.tsx` – Helfer für Bewegung: Zahl rollt bei einer Änderung (`useRoll`), Zahl zählt hoch (`useCountUp`), Haken zeichnet sich (`DrawnCheck`), Abfrage von „Bewegung reduzieren" (`reducedMotion`)
+- `src/motion.tsx` – Helfer für Bewegung: Zahl rollt bei einer Änderung (`useRoll`), Zahl zählt hoch (`useCountUp`), Haken zeichnet sich (`DrawnCheck`), Elemente gleiten an ihren neuen Platz (`Glide`), Abfrage von „Bewegung reduzieren" (`reducedMotion`)
 - `src/TabBar.tsx` – Leiste am unteren Rand (Start, Verlauf, Statistik, Übungen). Während eines Workouts und in der Zusammenfassung ist sie ausgeblendet.
 - `src/charts.tsx` – Diagramme (Balken, Linie, kleine Verlaufslinie), selbst gebaut ohne Zusatzbibliothek
 - `src/figures.ts` – Strichfiguren zu den 32 Übungen des Repertoires: pro Übung eine Funktion, die aus dem Stand der Bewegung (0 bis 1) die Linien berechnet
@@ -99,6 +99,8 @@ Ruhig, schlicht, hochwertig. Im Zweifel weniger.
 - Kein Ablauf wartet darauf, dass eine Animation endet. Das Verwerfen eines Workouts läuft über einen Zeitgeber (`SHEET_OUT_MS` in `src/App.tsx`).
 - Das Workout liegt als Blatt über den Bereichen: `src/App.tsx` hält den Zustand `sheet` (in, open, out). Solange das Blatt fährt, bleibt der Bildschirm darunter als `.underlay` stehen.
 - Im Workout sind Zeile und Karte jeder Übung immer beide da (`.fold`), die zugeklappte Hälfte ist `inert`. Nicht auf „entweder Zeile oder Karte" zurückbauen, sonst springt die Liste wieder.
+- Bewegt werden nur `transform` und `opacity`. Eine Höhe, die Bild für Bild wächst, ruckelt auf dem iPhone, auch mit dem Trick über `grid-template-rows` (vom Besitzer gemeldet, 19.12.2026). Ändert sich eine Höhe, springt die Anordnung sofort um, und `Glide` aus `src/motion.tsx` lässt alles Verschobene von seinem alten Platz herübergleiten. Damit das wie Auf- und Zuklappen aussieht, decken die Zeilen im Workout (`.item` mit Hintergrund und `position: relative`), und `.curtain` deckt ab, was unter der Liste liegt.
+- Animationen nur prüfen, wenn die Vorschau sichtbar ist. In der ausgeblendeten Vorschau bleiben sie stehen, und die Messwerte stimmen nicht.
 
 ### Figuren zu den Übungen
 

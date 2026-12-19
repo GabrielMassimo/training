@@ -7,7 +7,7 @@ import { loadExercises } from '../queries'
 import { ExerciseFigure } from '../ExerciseFigure'
 import { formatAmount, formatClock, formatKg, parseAmount, unitLabel } from '../format'
 import { WeightInput } from '../WeightInput'
-import { DrawnCheck, useRoll } from '../motion'
+import { DrawnCheck, Glide, useRoll } from '../motion'
 
 interface Props {
   session: Session
@@ -27,6 +27,9 @@ export function Workout({ session, fresh, onFinish, onDiscard }: Props) {
   const [picked, setPicked] = useState<string | null | undefined>(undefined)
   const [ending, setEnding] = useState(false)
   const endPanel = useRef<HTMLDivElement>(null)
+  const list = useRef<HTMLUListElement>(null)
+  const curtain = useRef<HTMLDivElement>(null)
+  const foot = useRef<HTMLElement>(null)
 
   // Die Abfrage klappt unterhalb des Knopfs auf: ins Bild holen, damit nichts verdeckt ist.
   useEffect(() => {
@@ -61,69 +64,80 @@ export function Workout({ session, fresh, onFinish, onDiscard }: Props) {
         Zeile und Karte jeder Übung sind beide da, eine von beiden ist zugeklappt.
         So kann die Karte weich aufgehen, statt umzuspringen. Die zugeklappte Hälfte
         ist mit inert für Finger, Tastatur und Vorlese-Funktionen nicht vorhanden.
+        Glide lässt alles, was dabei seinen Platz wechselt, herübergleiten.
       */}
-      <ul className={fresh ? 'exercise-list is-fresh' : 'exercise-list'}>
-        {exercises.map((ex, i) => {
-          const open = openId === ex.id
-          return (
-            <li
-              key={ex.id}
-              className={open ? 'item is-open' : 'item'}
-              style={{ '--i': Math.min(i, 8) } as CSSProperties}
-            >
-              <div className={open ? 'fold' : 'fold is-open'} inert={open}>
-                <div className="fold__in">
+      <Glide
+        trigger={openId}
+        targets={() => [
+          ...(Array.from(list.current?.children ?? []) as HTMLElement[]),
+          curtain.current,
+          foot.current,
+        ]}
+      >
+        <ul ref={list} className={fresh ? 'exercise-list is-fresh' : 'exercise-list'}>
+          {exercises.map((ex, i) => {
+            const open = openId === ex.id
+            return (
+              <li
+                key={ex.id}
+                className={open ? 'item is-open' : 'item'}
+                style={{ '--i': Math.min(i, 8) } as CSSProperties}
+              >
+                <div className={open ? 'fold fold--row' : 'fold fold--row is-open'} inert={open}>
                   <ExerciseRow
                     exercise={ex}
                     entry={entryOf.get(ex.id)}
                     onOpen={() => setPicked(ex.id)}
                   />
                 </div>
-              </div>
-              <div className={open ? 'fold is-open' : 'fold'} inert={!open}>
-                <ExerciseCard
-                  session={session}
-                  exercise={ex}
-                  entry={entryOf.get(ex.id)}
-                  active={open}
-                  onCollapse={() => setPicked(null)}
-                  onDone={() => setPicked(undefined)}
-                />
-              </div>
-            </li>
-          )
-        })}
-      </ul>
+                <div className={open ? 'fold fold--card is-open' : 'fold fold--card'} inert={!open}>
+                  <ExerciseCard
+                    session={session}
+                    exercise={ex}
+                    entry={entryOf.get(ex.id)}
+                    active={open}
+                    onCollapse={() => setPicked(null)}
+                    onDone={() => setPicked(undefined)}
+                  />
+                </div>
+              </li>
+            )
+          })}
+        </ul>
 
-      <footer className="workout-foot">
-        {ending ? (
-          <div className="panel" ref={endPanel} role="group" aria-label="Workout beenden">
-            <p className="panel__title">
-              {doneCount > 0 ? 'Workout beenden?' : 'Noch nichts erledigt'}
-            </p>
-            <p className="sub">
-              {doneCount > 0
-                ? `${doneCount} von ${exercises.length} Übungen werden gespeichert.`
-                : 'Ohne erledigte Übung wird nichts gespeichert.'}
-            </p>
-            {doneCount > 0 && (
-              <button className="btn btn--primary" onClick={() => onFinish(session)}>
-                Beenden und speichern
+        {/* Deckt beim Gleiten ab, was unter der Liste hervorschauen würde */}
+        <div className="curtain" ref={curtain} aria-hidden="true" />
+
+        <footer className="workout-foot" ref={foot}>
+          {ending ? (
+            <div className="panel" ref={endPanel} role="group" aria-label="Workout beenden">
+              <p className="panel__title">
+                {doneCount > 0 ? 'Workout beenden?' : 'Noch nichts erledigt'}
+              </p>
+              <p className="sub">
+                {doneCount > 0
+                  ? `${doneCount} von ${exercises.length} Übungen werden gespeichert.`
+                  : 'Ohne erledigte Übung wird nichts gespeichert.'}
+              </p>
+              {doneCount > 0 && (
+                <button className="btn btn--primary" onClick={() => onFinish(session)}>
+                  Beenden und speichern
+                </button>
+              )}
+              <button className="btn btn--outline" onClick={() => setEnding(false)}>
+                Weiter trainieren
               </button>
-            )}
-            <button className="btn btn--outline" onClick={() => setEnding(false)}>
-              Weiter trainieren
+              <button className="btn btn--text" onClick={() => onDiscard(session)}>
+                Workout verwerfen
+              </button>
+            </div>
+          ) : (
+            <button className="btn btn--outline" onClick={() => setEnding(true)}>
+              Workout beenden
             </button>
-            <button className="btn btn--text" onClick={() => onDiscard(session)}>
-              Workout verwerfen
-            </button>
-          </div>
-        ) : (
-          <button className="btn btn--outline" onClick={() => setEnding(true)}>
-            Workout beenden
-          </button>
-        )}
-      </footer>
+          )}
+        </footer>
+      </Glide>
     </main>
   )
 }

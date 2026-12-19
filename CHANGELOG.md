@@ -4,6 +4,12 @@ Alle spürbaren Änderungen an der App, die neuesten oben.
 
 ## 2026-12-19
 
+### Karten klappen flüssiger
+
+- Die Übungskarte im Workout klappt auf dem iPhone jetzt flüssig auf und zu. Vorher hat es geruckelt, weil das iPhone die Höhe der Karte für jedes einzelne Bild neu ausmessen musste. Jetzt steht die neue Anordnung sofort, und die Zeilen gleiten nur noch an ihren Platz.
+- Zeile und Karte blenden nacheinander um, die Schrift zeigt sich dabei nicht mehr doppelt.
+- Die Figur auf der Karte beginnt ihre Bewegung erst, wenn die Karte offen ist.
+
 ### Animationen
 
 - Workout starten: Der Workout-Bildschirm schiebt sich von unten über den Startbildschirm, die Übungen erscheinen nacheinander. Beim Verwerfen fährt er wieder nach unten weg.
