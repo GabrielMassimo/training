@@ -74,11 +74,13 @@ export function BarChart({ name, bars, max, ticks }: BarChartProps) {
 
 export interface LinePoint {
   key: string
-  /** Zeitpunkt */
-  t: number
+  /** Waagerechte Lage, 0 (links) bis 100 (rechts) */
+  x: number
   value: number
   /** Ausgeschriebene Bedeutung, z. B. "Do., 17. Dez. · 24 kg" */
   label: string
+  /** Als Ring statt als gefüllter Punkt zeichnen, z. B. für Werte ohne Datum */
+  hollow?: boolean
 }
 
 interface LineChartProps {
@@ -88,17 +90,19 @@ interface LineChartProps {
   min: number
   max: number
   ticks: Tick[]
+  /** Erklärt die Ringe, falls es welche gibt, z. B. "vor der App" */
+  hollowLabel?: string
 }
 
 /** Ab so vielen Punkten wird nur noch der gewählte als Punkt gezeichnet. */
 const MAX_DOTS = 24
 
-export function LineChart({ name, points, min, max, ticks }: LineChartProps) {
+export function LineChart({ name, points, min, max, ticks, hollowLabel }: LineChartProps) {
   const [pickedKey, setPickedKey] = useState<string | null>(null)
   const found = points.findIndex((p) => p.key === pickedKey)
   const picked = found >= 0 ? found : points.length - 1
 
-  const xs = scale(points.map((p) => p.t))
+  const xs = points.map((p) => p.x)
   const y = (value: number) => (max === min ? 50 : (1 - (value - min) / (max - min)) * 100)
 
   // Wählt den Punkt, der dem Finger waagerecht am nächsten liegt.
@@ -133,24 +137,32 @@ export function LineChart({ name, points, min, max, ticks }: LineChartProps) {
             i === picked || points.length <= MAX_DOTS ? (
               <span
                 key={p.key}
-                className={i === picked ? 'chart__dot is-picked' : 'chart__dot'}
+                className={`chart__dot${p.hollow ? ' is-hollow' : ''}${i === picked ? ' is-picked' : ''}`}
                 style={{ left: `${xs[i]}%`, top: `${y(p.value)}%` }}
               />
             ) : null,
           )}
         </div>
       </div>
-      <p className="chart__readout sub num" aria-live="polite">
-        {points[picked]?.label}
-      </p>
+      <div className="chart__foot">
+        <p className="chart__readout sub num" aria-live="polite">
+          {points[picked]?.label}
+        </p>
+        {hollowLabel && points.some((p) => p.hollow) && (
+          <p className="chart__legend">
+            <span className="chart__key" aria-hidden="true" />
+            {hollowLabel}
+          </p>
+        )}
+      </div>
     </div>
   )
 }
 
 /** Kleine Verlaufslinie ohne Beschriftung, für Listenzeilen. Braucht mindestens zwei Werte. */
-export function Sparkline({ points }: { points: { t: number; value: number }[] }) {
+export function Sparkline({ points }: { points: { x: number; value: number }[] }) {
   if (points.length < 2) return null
-  const xs = scale(points.map((p) => p.t))
+  const xs = points.map((p) => p.x)
   const ys = scale(points.map((p) => p.value)).map((v) => 100 - v)
   const last = points.length - 1
   return (

@@ -52,6 +52,7 @@ GitHub Pages gibt es im kostenlosen Tarif nur für öffentliche Repos. Deshalb g
 - Jede Übung hat ihre eigene Schrittweite für Plus/Minus (0,5 · 1 · 2,5 · 5 kg).
 - Änderungen an einem Eintrag immer in der Datenbank-Transaktion aus dem gespeicherten Stand berechnen (siehe `saveEntry` in `src/actions.ts`), nie aus dem Stand auf dem Bildschirm. Sonst gehen bei schnellem Tippen Schritte verloren.
 - Änderungen am Datenbank-Schema nur über eine neue `db.version(n)`, nie die alte Version umschreiben.
+- Gewichte von vor der App stehen als `earlier` an der Übung (ältestes zuerst, ohne Datum, Quelle: `EARLIER_WEIGHTS` in `src/seed.ts`). Sie erscheinen nur in der Statistik, als Ringe links vor den Trainings, und ändern nie das vorgeschlagene Gewicht.
 - Wird ein Training gelöscht, bestimmt `deleteSession` das letzte Gewicht der betroffenen Übungen neu aus dem jüngsten verbleibenden Training. Gibt es keines mehr, bleibt das Gewicht stehen.
 
 ## Design „Apotheke"
@@ -82,8 +83,8 @@ Ruhig, schlicht, hochwertig. Im Zweifel weniger.
 1. ✅ Grundgerüst: Repo, Projektregeln, Changelog
 2. ✅ Minimalversion: zwei Workouts, Stoppuhr, Gewichte, Tipps, Speichern
 3. ✅ Aufs iPhone – online seit 19.12.2026 unter https://gabrielmassimo.github.io/training/, läuft vom Homescreen (vom Besitzer bestätigt). Einzeln noch nicht rückgemeldet: Statusleiste, Teilen-Menü der Sicherung, Offline-Start im Flugmodus
-4. Verlauf aller Trainings – gebaut: Liste nach Monaten, Detailansicht, Löschen. Offen: alte Werte aus den Notizen (haben kein Datum, erst mit dem Besitzer klären)
-5. Statistiken – gebaut: Trainings pro Woche (8 Wochen, Ziellinie), Trainingsdauer (letzte 12 Trainings), Gewichtsverlauf pro Übung mit Detailansicht. Offen: alte Werte aus den Notizen als Startpunkte (siehe 4)
+4. ✅ Verlauf aller Trainings: Liste nach Monaten, Detailansicht, Löschen
+5. ✅ Statistiken: Trainings pro Woche (8 Wochen, Ziellinie), Trainingsdauer (letzte 12 Trainings), Gewichtsverlauf pro Übung mit Detailansicht. Die alten Werte aus den Notizen sind als Startpunkte „vor der App" drin.
 6. Übungen in der App verwalten
 7. Sync mit Supabase
 

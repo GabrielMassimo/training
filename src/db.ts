@@ -1,5 +1,5 @@
 import Dexie, { type EntityTable } from 'dexie'
-import { seedExercises } from './seed'
+import { EARLIER_WEIGHTS, seedExercises } from './seed'
 
 export type WorkoutId = 'upper' | 'lower'
 
@@ -22,6 +22,8 @@ export interface Exercise {
   tips: string[]
   /** Geräte-Einstellung, z. B. "Einstellung 6" */
   setting?: string
+  /** Gewichte von vor der App, das älteste zuerst. Ohne Datum, nur für die Statistik. */
+  earlier?: number[]
   updatedAt: number
 }
 
@@ -58,6 +60,21 @@ db.version(1).stores({
 })
 
 // Läuft nur ein einziges Mal: wenn die Datenbank auf dem Gerät neu angelegt wird.
+// Version 2: Gewichte von vor der App als Startpunkte der Statistik.
+// Die Tabellen bleiben gleich. Übungen, die es schon gibt, bekommen das neue Feld.
+db.version(2).upgrade((tx) =>
+  tx
+    .table('exercises')
+    .toCollection()
+    .modify((exercise: Exercise) => {
+      const earlier = EARLIER_WEIGHTS[exercise.id]
+      if (earlier && exercise.earlier === undefined) {
+        exercise.earlier = earlier
+        exercise.updatedAt = Date.now()
+      }
+    }),
+)
+
 db.on('populate', (tx) => {
   tx.table('exercises').bulkAdd(seedExercises(Date.now()))
 })

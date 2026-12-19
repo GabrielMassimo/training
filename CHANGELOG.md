@@ -11,6 +11,7 @@ Alle spürbaren Änderungen an der App, die neuesten oben.
 - Trainingsdauer: die letzten 12 Trainings als Balken, dazu die durchschnittliche Dauer.
 - Gewichtsverlauf: jede trainierte Übung mit kleiner Verlaufslinie, aktuellem Gewicht und Veränderung seit dem ersten Training. Ein Tipp öffnet das Diagramm der Übung mit allen Werten.
 - In jedem Diagramm zeigt ein Tipp auf einen Balken oder Punkt, welcher Tag oder welche Woche das war.
+- Die alten Werte aus den Notizen sind als Startpunkte in den Gewichtskurven, als Ringe gekennzeichnet („vor der App"). So zeigt die Statistik schon vor dem ersten Training einen Verlauf.
 
 ### Verlauf
 

@@ -176,8 +176,32 @@ const lower: Seed[] = [
   },
 ]
 
+/**
+ * Gewichte von vor der App, aus den Sport-Notizen, das älteste zuerst.
+ * Sie haben kein Datum und dienen nur als Startpunkte der Gewichtskurven.
+ * Der letzte Wert ist jeweils der Stand beim Start der App.
+ */
+export const EARLIER_WEIGHTS: Record<string, number[]> = {
+  rueckenstrecker: [18],
+  'rudern-eng': [37.5, 47.5],
+  'reverse-butterfly': [22.5],
+  butterfly: [27, 30],
+  bankdruecken: [17, 19, 22, 24],
+  bizepscurls: [15],
+  trizepsdruecken: [12.5, 15],
+  brustpresse: [27],
+  latzug: [21.5, 26.5],
+  beinpresse: [89.5],
+}
+
 export function seedExercises(now: number): Exercise[] {
   const build = (workout: WorkoutId, list: Seed[]): Exercise[] =>
-    list.map((e, position) => ({ ...e, workout, position, updatedAt: now }))
+    list.map((e, position) => ({
+      ...e,
+      ...(EARLIER_WEIGHTS[e.id] ? { earlier: EARLIER_WEIGHTS[e.id] } : {}),
+      workout,
+      position,
+      updatedAt: now,
+    }))
   return [...build('upper', upper), ...build('lower', lower)]
 }

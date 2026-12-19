@@ -87,6 +87,8 @@ export interface ExerciseTrend {
   id: string
   name: string
   workout: WorkoutId
+  /** Gewichte von vor der App, ohne Datum, das älteste zuerst */
+  earlier: number[]
   points: TrendPoint[]
 }
 
@@ -118,7 +120,7 @@ async function loadTrends(finished: Session[]): Promise<ExerciseTrend[]> {
   }
   const order: WorkoutId[] = ['upper', 'lower']
   return (await db.exercises.toArray())
-    .filter((ex) => points.has(ex.id))
+    .filter((ex) => points.has(ex.id) || (ex.earlier?.length ?? 0) > 0)
     .sort(
       (a, b) => order.indexOf(a.workout) - order.indexOf(b.workout) || a.position - b.position,
     )
@@ -126,6 +128,7 @@ async function loadTrends(finished: Session[]): Promise<ExerciseTrend[]> {
       id: ex.id,
       name: ex.name,
       workout: ex.workout,
+      earlier: ex.earlier ?? [],
       points: (points.get(ex.id) ?? []).sort((a, b) => a.t - b.t),
     }))
 }
@@ -169,7 +172,7 @@ export async function loadStats(): Promise<Stats> {
   }
 }
 
-/** Gewichtsverlauf einer einzelnen Übung. null = noch kein Training mit dieser Übung. */
+/** Gewichtsverlauf einer einzelnen Übung. null = es gibt noch keinen Wert für sie. */
 export async function loadTrend(exerciseId: string): Promise<ExerciseTrend | null> {
   const trends = await loadTrends(await finishedSessions())
   return trends.find((t) => t.id === exerciseId) ?? null

@@ -38,6 +38,49 @@ export function Stats({ exerciseId, onSelect }: Props) {
 const countTrainings = (n: number) =>
   n === 0 ? 'kein Training' : n === 1 ? '1 Training' : `${n} Trainings`
 
+/** Ein Wert in der Gewichtskurve. t = null heißt: von vor der App, ohne Datum. */
+interface CurvePoint {
+  key: string
+  /** Waagerechte Lage im Diagramm, 0 bis 100 */
+  x: number
+  weight: number
+  t: number | null
+}
+
+/**
+ * Legt alle Werte einer Übung nebeneinander: links die von vor der App in gleichen
+ * Abständen, rechts daneben die Trainings nach Datum.
+ */
+function curveOf(trend: ExerciseTrend): CurvePoint[] {
+  const before = trend.earlier.length
+  const dated = trend.points
+  const total = before + dated.length
+  const even = (i: number) => (total === 1 ? 50 : (i / (total - 1)) * 100)
+
+  // Eine Zeitachse gibt es erst ab zwei Trainings an verschiedenen Zeitpunkten.
+  // Bis dahin stehen alle Werte in gleichen Abständen.
+  const t0 = dated[0]?.t ?? 0
+  const t1 = dated[dated.length - 1]?.t ?? 0
+  const timed = t1 > t0
+  // Platz links für die Werte von vor der App, höchstens 40 % der Breite
+  const reserve = Math.min(40, before * 10)
+
+  return [
+    ...trend.earlier.map((weight, i) => ({
+      key: `earlier-${i}`,
+      x: timed ? (i / before) * reserve : even(i),
+      weight,
+      t: null,
+    })),
+    ...dated.map((p, i) => ({
+      key: p.sessionId,
+      x: timed ? reserve + ((p.t - t0) / (t1 - t0)) * (100 - reserve) : even(before + i),
+      weight: p.weight,
+      t: p.t,
+    })),
+  ]
+}
+
 function Overview({ onSelect }: { onSelect: (exerciseId: string) => void }) {
   const stats = useLiveQuery(loadStats, [])
   if (!stats) return null
@@ -53,23 +96,26 @@ function Overview({ onSelect }: { onSelect: (exerciseId: string) => void }) {
 
       {stats.total === 0 ? (
         <section className="empty">
-          <h2>Noch keine Zahlen</h2>
-          <p className="sub">Nach deinem ersten Training siehst du hier, wie es läuft.</p>
+          <h2>Noch keine Trainings</h2>
+          <p className="sub">
+            Trainings pro Woche und Trainingsdauer erscheinen nach deinem ersten Training.
+          </p>
         </section>
       ) : (
         <>
           <Weeks weeks={stats.weeks} average={stats.weeklyAverage} />
           <Durations items={stats.durations} />
-          {workouts.map((workout) => (
-            <Trends
-              key={workout}
-              workout={workout}
-              trends={stats.trends.filter((t) => t.workout === workout)}
-              onSelect={onSelect}
-            />
-          ))}
         </>
       )}
+
+      {workouts.map((workout) => (
+        <Trends
+          key={workout}
+          workout={workout}
+          trends={stats.trends.filter((t) => t.workout === workout)}
+          onSelect={onSelect}
+        />
+      ))}
     </main>
   )
 }
@@ -161,25 +207,31 @@ function Trends({ workout, trends, onSelect }: TrendsProps) {
       <h2 className="section-title">Gewichtsverlauf {WORKOUT_NAMES[workout]}</h2>
       <ul>
         {trends.map((trend) => {
-          const first = trend.points[0]
-          const last = trend.points[trend.points.length - 1]
+          const curve = curveOf(trend)
+          const first = curve[0]
+          const last = curve[curve.length - 1]
           return (
             <li key={trend.id}>
               <button className="hrow" onClick={() => onSelect(trend.id)}>
                 <span className="hrow__main">
                   <span className="hrow__title">{trend.name}</span>
                   <span className="sub num">
-                    {trend.points.length === 1 ? (
-                      '1 Training'
+                    {curve.length === 1 ? (
+                      first.t === null ? (
+                        'vor der App'
+                      ) : (
+                        '1 Training'
+                      )
                     ) : (
                       <>
-                        <Delta kg={last.weight - first.weight} /> seit {formatDay(first.t)}
+                        <Delta kg={last.weight - first.weight} /> seit{' '}
+                        {first.t === null ? 'Beginn' : formatDay(first.t)}
                       </>
                     )}
                   </span>
                 </span>
                 <span className="hrow__side num">
-                  <Sparkline points={trend.points.map((p) => ({ t: p.t, value: p.weight }))} />
+                  <Sparkline points={curve.map((p) => ({ x: p.x, value: p.weight }))} />
                   <span className="hrow__value">{formatKg(last.weight)} kg</span>
                   <ChevronRight size={18} strokeWidth={1.5} aria-hidden="true" />
                 </span>
@@ -207,11 +259,12 @@ function ExerciseDetail({ exerciseId, onBack }: { exerciseId: string; onBack: ()
 
   if (!trend) return null
 
-  const { points } = trend
-  const first = points[0]
-  const last = points[points.length - 1]
+  const { points, earlier } = trend
+  const curve = curveOf(trend)
+  const first = curve[0]
+  const last = curve[curve.length - 1]
   const scale = lineScale(
-    points.map((p) => p.weight),
+    curve.map((p) => p.weight),
     [1, 2.5, 5, 10, 20, 25, 50, 100],
   )
 
@@ -226,9 +279,11 @@ function ExerciseDetail({ exerciseId, onBack }: { exerciseId: string; onBack: ()
         <p className="accent-label">{WORKOUT_NAMES[trend.workout]}</p>
         <h1>{trend.name}</h1>
         <p className="sub num">
-          {points.length === 1
-            ? '1 Training'
-            : `${points.length} Trainings seit ${formatDay(first.t)}`}
+          {points.length === 0
+            ? 'Noch kein Training in der App'
+            : points.length === 1
+              ? '1 Training'
+              : `${points.length} Trainings seit ${formatDay(points[0].t)}`}
         </p>
       </header>
 
@@ -239,27 +294,34 @@ function ExerciseDetail({ exerciseId, onBack }: { exerciseId: string; onBack: ()
             <span className="figure__unit">kg</span>
           </p>
           <p className="sub num">
-            {points.length === 1 ? (
-              'Nach dem zweiten Training erscheint hier der Verlauf.'
+            {curve.length === 1 ? (
+              first.t === null ? (
+                'Stand vor der App. Nach dem ersten Training erscheint hier der Verlauf.'
+              ) : (
+                'Nach dem zweiten Training erscheint hier der Verlauf.'
+              )
             ) : (
               <>
-                <Delta kg={last.weight - first.weight} /> seit dem ersten Training
+                <Delta kg={last.weight - first.weight} /> seit{' '}
+                {first.t === null ? 'Beginn' : 'dem ersten Training'}
               </>
             )}
           </p>
         </div>
-        {points.length > 1 && (
+        {curve.length > 1 && (
           <LineChart
             name={`Gewichtsverlauf ${trend.name}: von ${formatKg(first.weight)} kg auf ${formatKg(last.weight)} kg`}
-            points={points.map((p) => ({
-              key: p.sessionId,
-              t: p.t,
+            points={curve.map((p) => ({
+              key: p.key,
+              x: p.x,
               value: p.weight,
-              label: `${formatShortDate(p.t)} · ${formatKg(p.weight)} kg`,
+              label: `${p.t === null ? 'Vor der App' : formatShortDate(p.t)} · ${formatKg(p.weight)} kg`,
+              hollow: p.t === null,
             }))}
             min={scale.min}
             max={scale.max}
             ticks={scale.ticks.map((value) => ({ value, label: formatKg(value) }))}
+            hollowLabel="vor der App"
           />
         )}
       </section>
@@ -273,6 +335,12 @@ function ExerciseDetail({ exerciseId, onBack }: { exerciseId: string; onBack: ()
               <span className="num">{formatKg(p.weight)} kg</span>
             </li>
           ))}
+          {earlier.length > 0 && (
+            <li>
+              <span>Vor der App</span>
+              <span className="num">{earlier.map(formatKg).join(' → ')} kg</span>
+            </li>
+          )}
         </ul>
       </section>
     </main>

@@ -587,8 +587,44 @@ input:focus-visible {
   height: 16px;
 }
 
+/* Ring statt Punkt: ein Wert ohne Datum, von vor der App */
+.chart__dot.is-hollow {
+  width: 10px;
+  height: 10px;
+  border-color: var(--accent);
+  background: var(--bg);
+}
+
+.chart__dot.is-hollow.is-picked {
+  width: 14px;
+  height: 14px;
+}
+
+.chart__foot {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
 .chart__readout {
   min-height: 20px;
+}
+
+.chart__legend {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.chart__key {
+  width: 10px;
+  height: 10px;
+  border: 2px solid var(--accent);
+  border-radius: 50%;
 }
 
 .spark {
