@@ -6,15 +6,16 @@ type Seed = Pick<Exercise, 'id' | 'name' | 'weight' | 'step' | 'tips' | 'setting
 // Die Tipps bei "Rudern eng" und "Reverse Butterfly" stammen aus den Notizen, der Rest sind übliche Hinweise.
 const upper: Seed[] = [
   {
-    id: 'rueckenstrecker',
-    name: 'Rückenstrecker',
+    // Am schrägen Polster, das Gewicht vor der Brust
+    id: 'hyperextensions',
+    name: 'Hyperextensions',
     weight: 18,
     step: 2.5,
     setting: 'Einstellung 6',
     tips: [
-      'Rücken gerade halten',
-      'Langsam aufrichten, nicht überstrecken',
-      'Ohne Schwung arbeiten',
+      'Polster knapp unter der Hüfte, Gewicht an die Brust',
+      'Mit geradem Rücken absenken',
+      'Nur bis zur geraden Linie aufrichten, nicht überstrecken',
     ],
   },
   {
@@ -51,14 +52,14 @@ const upper: Seed[] = [
     ],
   },
   {
-    id: 'bankdruecken',
-    name: 'Bankdrücken',
+    id: 'schraegbankdruecken',
+    name: 'Schrägbankdrücken',
     weight: 24,
     step: 1,
     tips: [
       'Schulterblätter zusammen, fest auf die Bank',
       'Füße fest am Boden',
-      'Kontrolliert zur Brustmitte senken',
+      'Kontrolliert zur oberen Brust senken',
     ],
   },
   {
@@ -103,6 +104,18 @@ const upper: Seed[] = [
       'Brust raus, leicht zurücklehnen',
       'Stange zur oberen Brust ziehen',
       'Schultern tief, Ellenbogen nach unten',
+    ],
+  },
+  {
+    // Am Gerät im Sitzen. Noch ohne Wert, steht deshalb am Ende.
+    id: 'rueckenstrecker',
+    name: 'Rückenstrecker',
+    weight: null,
+    step: 2.5,
+    tips: [
+      'Polster auf Höhe der Schulterblätter',
+      'Mit geradem Rücken nach hinten drücken',
+      'Langsam zurück, Gewicht nicht absetzen',
     ],
   },
 ]
@@ -182,11 +195,11 @@ const lower: Seed[] = [
  * Der letzte Wert ist jeweils der Stand beim Start der App.
  */
 export const EARLIER_WEIGHTS: Record<string, number[]> = {
-  rueckenstrecker: [18],
+  hyperextensions: [18],
   'rudern-eng': [37.5, 47.5],
   'reverse-butterfly': [22.5],
   butterfly: [27, 30],
-  bankdruecken: [17, 19, 22, 24],
+  schraegbankdruecken: [17, 19, 22, 24],
   bizepscurls: [15],
   trizepsdruecken: [12.5, 15],
   brustpresse: [27],

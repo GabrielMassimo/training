@@ -240,6 +240,33 @@ const RAW: Record<string, { still: number; pose: Raw }> = {
     },
   },
 
+  // Am schrägen Polster: Beine fest, Gewicht vor der Brust, Oberkörper senken und aufrichten
+  hyperextensions: {
+    still: 0.85,
+    pose: (t) => {
+      const ankle: Pt = [10, 40.5]
+      const hip = at(ankle, -45, 16)
+      const a = mix(40, -45, t)
+      const shoulder = at(hip, a, TORSO)
+      const plate = at(at(hip, a, 7.6), a + 90, 2.7)
+      const pad = at(at(ankle, -45, 13), 45, 1.8)
+      const sole = at(ankle, 135, 1.3)
+      return {
+        gear: [
+          [at(pad, 135, 2.6), at(pad, -45, 2.6)],
+          [pad, [pad[0], FLOOR]],
+          [at(sole, 225, 1.4), at(sole, 45, 4.4)],
+        ],
+        body: [
+          [at(ankle, 45, FOOT), ankle, hip, shoulder],
+          [shoulder, at(at(hip, a, 5), a + 90, 0.9), plate],
+        ],
+        head: at(shoulder, a, NECK),
+        dots: [{ at: plate, r: 2.4 }],
+      }
+    },
+  },
+
   // Sitzend am Kabel, Griff zum Bauch
   'rudern-eng': {
     still: 0.8,

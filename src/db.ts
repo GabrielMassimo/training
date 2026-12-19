@@ -1,4 +1,4 @@
-import Dexie, { type EntityTable } from 'dexie'
+import Dexie, { type EntityTable, type Table } from 'dexie'
 import { EARLIER_WEIGHTS, seedExercises } from './seed'
 
 export type WorkoutId = 'upper' | 'lower'
@@ -98,6 +98,113 @@ db.version(2).upgrade((tx) =>
 // Version 3: Körpergewicht als eigene Tabelle.
 db.version(3).stores({
   bodyWeights: 'id, measuredAt',
+})
+
+// Version 4: Zwei Startübungen waren anders gemeint, als sie hießen.
+// - „Bankdrücken" war Schrägbankdrücken. Die Übung zieht mit allen Werten dorthin um.
+//   Bankdrücken auf der flachen Bank steht seitdem nur noch im Repertoire.
+// - „Rückenstrecker" waren Hyperextensions (am schrägen Polster, Gewicht vor der Brust).
+//   Die Übung zieht mit allen Werten dorthin um. Der Rückenstrecker am Gerät bleibt
+//   als eigene Übung ohne Wert am Ende des Workouts.
+// Namen und Tipps, die jemand selbst geändert hat, bleiben stehen.
+// Die Texte stehen absichtlich fest hier und kommen nicht aus src/seed.ts:
+// Was diese Version tut, darf sich später nicht mehr ändern.
+interface Renamed {
+  id: string
+  name: string
+  tips: string[]
+}
+
+const MOVED_IN_V4: { from: Renamed; to: Renamed }[] = [
+  {
+    from: {
+      id: 'bankdruecken',
+      name: 'Bankdrücken',
+      tips: [
+        'Schulterblätter zusammen, fest auf die Bank',
+        'Füße fest am Boden',
+        'Kontrolliert zur Brustmitte senken',
+      ],
+    },
+    to: {
+      id: 'schraegbankdruecken',
+      name: 'Schrägbankdrücken',
+      tips: [
+        'Schulterblätter zusammen, fest auf die Bank',
+        'Füße fest am Boden',
+        'Kontrolliert zur oberen Brust senken',
+      ],
+    },
+  },
+  {
+    from: {
+      id: 'rueckenstrecker',
+      name: 'Rückenstrecker',
+      tips: ['Rücken gerade halten', 'Langsam aufrichten, nicht überstrecken', 'Ohne Schwung arbeiten'],
+    },
+    to: {
+      id: 'hyperextensions',
+      name: 'Hyperextensions',
+      tips: [
+        'Polster knapp unter der Hüfte, Gewicht an die Brust',
+        'Mit geradem Rücken absenken',
+        'Nur bis zur geraden Linie aufrichten, nicht überstrecken',
+      ],
+    },
+  },
+]
+
+db.version(4).upgrade(async (tx) => {
+  const exercises = tx.table('exercises') as Table<Exercise, string>
+  const entries = tx.table('entries') as Table<Entry, string>
+  const now = Date.now()
+  const same = (a: string[], b: string[]) => a.length === b.length && a.every((x, i) => x === b[i])
+
+  for (const { from, to } of MOVED_IN_V4) {
+    const old = await exercises.get(from.id)
+    if (!old) continue
+
+    // Gibt es die Zielübung schon (zum Beispiel aus dem Repertoire hinzugefügt) und hat sie
+    // eigene Werte, bleibt alles, wie es ist. Ohne Werte macht sie Platz.
+    const target = await exercises.get(to.id)
+    if (target) {
+      const used =
+        target.weight !== null || (await entries.where('exerciseId').equals(to.id).count()) > 0
+      if (used) continue
+      await exercises.delete(to.id)
+    }
+
+    const earlier = old.earlier ?? EARLIER_WEIGHTS[to.id]
+    await exercises.delete(from.id)
+    await exercises.add({
+      ...old,
+      id: to.id,
+      name: old.name === from.name ? to.name : old.name,
+      tips: same(old.tips, from.tips) ? to.tips : old.tips,
+      ...(earlier ? { earlier } : {}),
+      updatedAt: now,
+    })
+    await entries.where('exerciseId').equals(from.id).modify({ exerciseId: to.id, updatedAt: now })
+
+    // Der Rückenstrecker am Gerät bleibt im Workout, als neue Übung ohne Wert am Ende.
+    if (from.id === 'rueckenstrecker' && isActive(old)) {
+      const inWorkout = await exercises.where('workout').equals(old.workout).toArray()
+      await exercises.add({
+        id: 'rueckenstrecker',
+        workout: old.workout,
+        name: 'Rückenstrecker',
+        position: inWorkout.reduce((max, e) => Math.max(max, e.position), -1) + 1,
+        weight: null,
+        step: 2.5,
+        tips: [
+          'Polster auf Höhe der Schulterblätter',
+          'Mit geradem Rücken nach hinten drücken',
+          'Langsam zurück, Gewicht nicht absetzen',
+        ],
+        updatedAt: now,
+      })
+    }
+  }
 })
 
 // Läuft nur ein einziges Mal: wenn die Datenbank auf dem Gerät neu angelegt wird.

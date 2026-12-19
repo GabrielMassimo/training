@@ -34,11 +34,12 @@ export interface CatalogItem {
 
 /** Bereich der Übungen, mit denen die App startet (siehe src/seed.ts) */
 const SEED_AREAS: Record<string, Area> = {
+  hyperextensions: 'back',
   rueckenstrecker: 'back',
   'rudern-eng': 'back',
   'reverse-butterfly': 'shoulders',
   butterfly: 'chest',
-  bankdruecken: 'chest',
+  schraegbankdruecken: 'chest',
   bizepscurls: 'arms',
   trizepsdruecken: 'arms',
   brustpresse: 'chest',
@@ -65,15 +66,16 @@ const fromSeed: CatalogItem[] = seedExercises(0).map((e) => ({
 // Übliche Übungen mit üblichen Hinweisen zur Ausführung.
 const more: CatalogItem[] = [
   {
-    id: 'schraegbankdruecken',
-    name: 'Schrägbankdrücken',
+    // Auf der flachen Bank. Die schräge Bank ist eine eigene Übung und steht bei den Startübungen.
+    id: 'bankdruecken',
+    name: 'Bankdrücken',
     area: 'chest',
     unit: 'kg',
     step: 2.5,
     tips: [
-      'Bank auf etwa 30 Grad stellen',
-      'Schulterblätter zusammen und nach unten',
-      'Zur oberen Brust senken, kontrolliert hochdrücken',
+      'Schulterblätter zusammen, fest auf die Bank',
+      'Füße fest am Boden',
+      'Kontrolliert zur Brustmitte senken',
     ],
   },
   {

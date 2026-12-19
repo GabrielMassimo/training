@@ -4,6 +4,13 @@ Alle spürbaren Änderungen an der App, die neuesten oben.
 
 ## 2026-12-19
 
+### Schrägbankdrücken und Hyperextensions
+
+- Das bisherige „Bankdrücken" heißt jetzt „Schrägbankdrücken". Alle Werte aus Verlauf und Statistik sind mit umgezogen. Bankdrücken auf der flachen Bank ist eine eigene Übung im Repertoire und lässt sich über „Übung hinzufügen" dazunehmen.
+- Neue Übung „Hyperextensions": am schrägen Polster, das Gewicht vor der Brust, den Oberkörper senken und wieder aufrichten. Sie übernimmt den Platz, die 18 kg, die Geräte-Einstellung und alle Werte des bisherigen „Rückenstrecker".
+- Der „Rückenstrecker" am Gerät bleibt als eigene Übung im Oberkörper-Workout. Er steht am Ende und hat noch keinen Wert.
+- Das Repertoire hat damit 32 Übungen, jede mit Figur und drei Tipps.
+
 ### Figuren zu den Übungen
 
 - Jede der 31 Übungen aus dem Grundrepertoire hat ein kleines Strichmännchen, das die Übung zeigt.
