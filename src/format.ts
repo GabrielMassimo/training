@@ -4,6 +4,17 @@ export const formatKg = (n: number) => kg.format(n)
 
 export const roundKg = (n: number) => Math.round(n * 100) / 100
 
+/**
+ * Liest ein Körpergewicht, auf 0,1 kg gerundet. null = keine gültige oder keine
+ * glaubwürdige Zahl (unter 20 oder über 400 kg, meist ein Tippfehler).
+ */
+export function parseBodyKg(text: string): number | null {
+  const n = parseKg(text)
+  if (n === null) return null
+  const rounded = Math.round(n * 10) / 10
+  return rounded >= 20 && rounded <= 400 ? rounded : null
+}
+
 /** Liest eine Eingabe wie "47,5" oder "47.5". null = keine gültige Zahl. */
 export function parseKg(text: string): number | null {
   const t = text.trim().replace(',', '.')
@@ -78,7 +89,7 @@ export function formatDay(t: number, now: number = Date.now()): string {
   return (sameYear ? dayShort : dayShortYear).format(t)
 }
 
-function startOfDay(t: number): number {
+export function startOfDay(t: number): number {
   const d = new Date(t)
   d.setHours(0, 0, 0, 0)
   return d.getTime()
@@ -98,9 +109,14 @@ export function startOfWeek(t: number): number {
   return d.getTime()
 }
 
+/** Wie viele Kalendertage t zurückliegt: 0 = heute, 1 = gestern */
+export function daysSince(t: number, now: number): number {
+  return Math.round((startOfDay(now) - startOfDay(t)) / 86_400_000)
+}
+
 /** "heute", "gestern", "am Mittwoch" oder "am 3. Dezember" */
 export function formatLastTime(t: number, now: number): string {
-  const days = Math.round((startOfDay(now) - startOfDay(t)) / 86_400_000)
+  const days = daysSince(t, now)
   if (days <= 0) return 'heute'
   if (days === 1) return 'gestern'
   if (days < 7) return `am ${weekday.format(t)}`

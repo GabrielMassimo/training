@@ -32,10 +32,12 @@ GitHub Pages gibt es im kostenlosen Tarif nur für öffentliche Repos. Deshalb g
 
 - `src/db.ts` – Datenbank und Datentypen
 - `src/seed.ts` – Startübungen mit Gewichten und Tipps
-- `src/actions.ts` – alles, was Daten verändert (Workout starten, Gewicht setzen, beenden)
+- `src/actions.ts` – alles, was Daten verändert (Workout starten, Gewicht setzen, beenden, Training löschen, Körpergewicht eintragen und löschen)
 - `src/backup.ts` – Sicherungsdatei erstellen („Daten sichern")
-- `src/queries.ts` – alles, was Daten nur liest (ein Training mit seinen Übungen, Liste aller Trainings, Zahlen für die Statistik) und das Wochenziel `WEEK_GOAL`
+- `src/queries.ts` – alles, was Daten nur liest (ein Training mit seinen Übungen, Liste aller Trainings, Zahlen für die Statistik, Körpergewicht), das Wochenziel `WEEK_GOAL` und der Abstand fürs Wiegen `WEIGH_EVERY_DAYS`
 - `src/format.ts` – Zahlen, Zeiten, Datum in deutscher Schreibweise
+- `src/BodyWeightCard.tsx` – Karte „Körpergewicht" auf dem Startbildschirm: letzter Wert, Eintragen, Hinweis nach einer Woche
+- `src/WeightInput.tsx` – Eingabefeld für ein Gewicht, gemeinsam für Workout und Körpergewicht
 - `src/TabBar.tsx` – Leiste am unteren Rand (Start, Verlauf, Statistik). Während eines Workouts und in der Zusammenfassung ist sie ausgeblendet.
 - `src/charts.tsx` – Diagramme (Balken, Linie, kleine Verlaufslinie), selbst gebaut ohne Zusatzbibliothek
 - `src/screens/` – die Bildschirme (Start, Verlauf, Statistik, Workout, Zusammenfassung)
@@ -53,6 +55,8 @@ GitHub Pages gibt es im kostenlosen Tarif nur für öffentliche Repos. Deshalb g
 - Änderungen an einem Eintrag immer in der Datenbank-Transaktion aus dem gespeicherten Stand berechnen (siehe `saveEntry` in `src/actions.ts`), nie aus dem Stand auf dem Bildschirm. Sonst gehen bei schnellem Tippen Schritte verloren.
 - Änderungen am Datenbank-Schema nur über eine neue `db.version(n)`, nie die alte Version umschreiben.
 - Gewichte von vor der App stehen als `earlier` an der Übung (ältestes zuerst, ohne Datum, Quelle: `EARLIER_WEIGHTS` in `src/seed.ts`). Sie erscheinen nur in der Statistik, als Ringe links vor den Trainings, und ändern nie das vorgeschlagene Gewicht.
+- Das Körpergewicht steht in der eigenen Tabelle `bodyWeights`. Pro Tag gibt es höchstens einen Eintrag, ein zweiter am selben Tag ersetzt den ersten (`saveBodyWeight`). Werte auf 0,1 kg gerundet, erlaubt sind 20 bis 400 kg.
+- Die Erinnerung ans Wiegen ist ein Hinweis auf dem Startbildschirm, sobald der letzte Eintrag `WEIGH_EVERY_DAYS` (7) Tage oder länger her ist. Echte Mitteilungen aufs iPhone gibt es nicht, dafür bräuchte es einen Server.
 - Wird ein Training gelöscht, bestimmt `deleteSession` das letzte Gewicht der betroffenen Übungen neu aus dem jüngsten verbleibenden Training. Gibt es keines mehr, bleibt das Gewicht stehen.
 
 ## Design „Apotheke"
@@ -85,6 +89,7 @@ Ruhig, schlicht, hochwertig. Im Zweifel weniger.
 3. ✅ Aufs iPhone – online seit 19.12.2026 unter https://gabrielmassimo.github.io/training/, läuft vom Homescreen (vom Besitzer bestätigt). Einzeln noch nicht rückgemeldet: Statusleiste, Teilen-Menü der Sicherung, Offline-Start im Flugmodus
 4. ✅ Verlauf aller Trainings: Liste nach Monaten, Detailansicht, Löschen
 5. ✅ Statistiken: Trainings pro Woche (8 Wochen, Ziellinie), Trainingsdauer (letzte 12 Trainings), Gewichtsverlauf pro Übung mit Detailansicht. Die alten Werte aus den Notizen sind als Startpunkte „vor der App" drin.
+   - ✅ Zusatz: Körpergewicht eintragen (Startbildschirm, Hinweis einmal pro Woche) und Verlauf in der Statistik
 6. Übungen in der App verwalten
 7. Sync mit Supabase
 

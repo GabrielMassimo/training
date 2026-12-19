@@ -4,6 +4,14 @@ Alle spürbaren Änderungen an der App, die neuesten oben.
 
 ## 2026-12-19
 
+### Körpergewicht
+
+- Auf dem Startbildschirm gibt es eine Karte „Körpergewicht". Dort lässt sich das Gewicht eintragen: Zahl tippen oder mit Plus und Minus in Schritten von 0,1 kg verstellen.
+- Liegt der letzte Eintrag eine Woche oder länger zurück, erinnert die Karte ans Wiegen.
+- Pro Tag zählt ein Wert: Ein zweiter Eintrag am selben Tag ersetzt den ersten.
+- Die Statistik zeigt das Körpergewicht mit kleiner Verlaufslinie. Ein Tipp öffnet das Diagramm mit allen Einträgen. Dort lässt sich ein Eintrag auch löschen.
+- „Daten sichern" nimmt das Körpergewicht mit in die Sicherungsdatei.
+
 ### Statistik
 
 - Dritter Reiter „Statistik" in der Leiste am unteren Rand.

@@ -1,8 +1,11 @@
-import { db, type Session, type WorkoutId } from './db'
+import { db, type BodyWeight, type Session, type WorkoutId } from './db'
 import { addDays, startOfWeek } from './format'
 
 /** Angestrebte Trainings pro Woche */
 export const WEEK_GOAL = 3
+
+/** Nach so vielen Tagen ohne Eintrag erinnert der Startbildschirm ans Wiegen. */
+export const WEIGH_EVERY_DAYS = 7
 
 /** So viele Wochen zeigt die Statistik, die laufende eingeschlossen. */
 const STAT_WEEKS = 8
@@ -176,4 +179,9 @@ export async function loadStats(): Promise<Stats> {
 export async function loadTrend(exerciseId: string): Promise<ExerciseTrend | null> {
   const trends = await loadTrends(await finishedSessions())
   return trends.find((t) => t.id === exerciseId) ?? null
+}
+
+/** Alle Einträge des Körpergewichts, der älteste zuerst. */
+export async function loadBodyWeights(): Promise<BodyWeight[]> {
+  return db.bodyWeights.orderBy('measuredAt').toArray()
 }

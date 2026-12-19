@@ -12,6 +12,7 @@ import {
   startOfWeek,
 } from '../format'
 import { WEEK_GOAL } from '../queries'
+import { BodyWeightCard } from '../BodyWeightCard'
 
 export function Home({ onOpenSession }: { onOpenSession: (sessionId: string) => void }) {
   const sessions = useLiveQuery(() => db.sessions.orderBy('startedAt').reverse().toArray(), [])
@@ -96,6 +97,8 @@ export function Home({ onOpenSession }: { onOpenSession: (sessionId: string) => 
           Starten
         </button>
       </section>
+
+      <BodyWeightCard />
 
       {finished.length > 0 && (
         <section className="recent">

@@ -1,8 +1,10 @@
-import { useEffect } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
-import { WORKOUT_NAMES, type WorkoutId } from '../db'
+import { WORKOUT_NAMES, type BodyWeight, type WorkoutId } from '../db'
+import { deleteBodyWeight } from '../actions'
 import {
+  loadBodyWeights,
   loadStats,
   loadTrend,
   WEEK_GOAL,
@@ -16,23 +18,25 @@ import {
   formatDecimal,
   formatDelta,
   formatKg,
+  formatLastTime,
   formatMinutes,
   formatShortDate,
   toMinutes,
 } from '../format'
 
+/** Was in der Statistik geöffnet ist. null = die Übersicht. */
+export type StatsDetail = null | { kind: 'exercise'; id: string } | { kind: 'body' }
+
 interface Props {
-  /** null = Übersicht, sonst der Gewichtsverlauf dieser Übung */
-  exerciseId: string | null
-  onSelect: (exerciseId: string | null) => void
+  detail: StatsDetail
+  onSelect: (detail: StatsDetail) => void
 }
 
-export function Stats({ exerciseId, onSelect }: Props) {
-  return exerciseId ? (
-    <ExerciseDetail exerciseId={exerciseId} onBack={() => onSelect(null)} />
-  ) : (
-    <Overview onSelect={onSelect} />
-  )
+export function Stats({ detail, onSelect }: Props) {
+  const back = () => onSelect(null)
+  if (detail?.kind === 'exercise') return <ExerciseDetail exerciseId={detail.id} onBack={back} />
+  if (detail?.kind === 'body') return <BodyDetail onBack={back} />
+  return <Overview onSelect={onSelect} />
 }
 
 const countTrainings = (n: number) =>
@@ -47,13 +51,18 @@ interface CurvePoint {
   t: number | null
 }
 
+interface DatedValue {
+  key: string
+  t: number
+  weight: number
+}
+
 /**
- * Legt alle Werte einer Übung nebeneinander: links die von vor der App in gleichen
- * Abständen, rechts daneben die Trainings nach Datum.
+ * Legt Werte nebeneinander: links die von vor der App (ohne Datum) in gleichen
+ * Abständen, rechts daneben die Werte mit Datum auf einer Zeitachse.
  */
-function curveOf(trend: ExerciseTrend): CurvePoint[] {
-  const before = trend.earlier.length
-  const dated = trend.points
+function curveOf(earlier: number[], dated: DatedValue[]): CurvePoint[] {
+  const before = earlier.length
   const total = before + dated.length
   const even = (i: number) => (total === 1 ? 50 : (i / (total - 1)) * 100)
 
@@ -66,14 +75,14 @@ function curveOf(trend: ExerciseTrend): CurvePoint[] {
   const reserve = Math.min(40, before * 10)
 
   return [
-    ...trend.earlier.map((weight, i) => ({
+    ...earlier.map((weight, i) => ({
       key: `earlier-${i}`,
       x: timed ? (i / before) * reserve : even(i),
       weight,
       t: null,
     })),
     ...dated.map((p, i) => ({
-      key: p.sessionId,
+      key: p.key,
       x: timed ? reserve + ((p.t - t0) / (t1 - t0)) * (100 - reserve) : even(before + i),
       weight: p.weight,
       t: p.t,
@@ -81,9 +90,23 @@ function curveOf(trend: ExerciseTrend): CurvePoint[] {
   ]
 }
 
-function Overview({ onSelect }: { onSelect: (exerciseId: string) => void }) {
+/** Die Kurve einer Übung: erst die Werte von vor der App, dann die Trainings. */
+const curveOfTrend = (trend: ExerciseTrend) =>
+  curveOf(
+    trend.earlier,
+    trend.points.map((p) => ({ key: p.sessionId, t: p.t, weight: p.weight })),
+  )
+
+const curveOfBody = (entries: BodyWeight[]) =>
+  curveOf(
+    [],
+    entries.map((e) => ({ key: e.id, t: e.measuredAt, weight: e.weight })),
+  )
+
+function Overview({ onSelect }: { onSelect: (detail: StatsDetail) => void }) {
   const stats = useLiveQuery(loadStats, [])
-  if (!stats) return null
+  const body = useLiveQuery(loadBodyWeights, [])
+  if (!stats || !body) return null
 
   const workouts: WorkoutId[] = ['upper', 'lower']
 
@@ -108,12 +131,14 @@ function Overview({ onSelect }: { onSelect: (exerciseId: string) => void }) {
         </>
       )}
 
+      <Body entries={body} onOpen={() => onSelect({ kind: 'body' })} />
+
       {workouts.map((workout) => (
         <Trends
           key={workout}
           workout={workout}
           trends={stats.trends.filter((t) => t.workout === workout)}
-          onSelect={onSelect}
+          onSelect={(id) => onSelect({ kind: 'exercise', id })}
         />
       ))}
     </main>
@@ -194,6 +219,32 @@ function Durations({ items }: { items: DurationItem[] }) {
   )
 }
 
+/** Körpergewicht in der Übersicht: letzter Wert, Veränderung und kleine Verlaufslinie. */
+function Body({ entries, onOpen }: { entries: BodyWeight[]; onOpen: () => void }) {
+  if (entries.length === 0) return null
+  const first = entries[0]
+  const last = entries[entries.length - 1]
+  return (
+    <section>
+      <h2 className="section-title">Körpergewicht</h2>
+      <button className="hrow" onClick={onOpen} aria-label="Körpergewicht: Verlauf ansehen">
+        <span className="hrow__main">
+          <span className="hrow__title">{formatKg(last.weight)} kg</span>
+          <span className="sub num">
+            {entries.length === 1
+              ? `eingetragen ${formatLastTime(last.measuredAt, Date.now())}`
+              : `${formatDelta(last.weight - first.weight)} seit ${formatDay(first.measuredAt)}`}
+          </span>
+        </span>
+        <span className="hrow__side">
+          <Sparkline points={curveOfBody(entries).map((p) => ({ x: p.x, value: p.weight }))} />
+          <ChevronRight size={18} strokeWidth={1.5} aria-hidden="true" />
+        </span>
+      </button>
+    </section>
+  )
+}
+
 interface TrendsProps {
   workout: WorkoutId
   trends: ExerciseTrend[]
@@ -207,7 +258,7 @@ function Trends({ workout, trends, onSelect }: TrendsProps) {
       <h2 className="section-title">Gewichtsverlauf {WORKOUT_NAMES[workout]}</h2>
       <ul>
         {trends.map((trend) => {
-          const curve = curveOf(trend)
+          const curve = curveOfTrend(trend)
           const first = curve[0]
           const last = curve[curve.length - 1]
           return (
@@ -260,7 +311,7 @@ function ExerciseDetail({ exerciseId, onBack }: { exerciseId: string; onBack: ()
   if (!trend) return null
 
   const { points, earlier } = trend
-  const curve = curveOf(trend)
+  const curve = curveOfTrend(trend)
   const first = curve[0]
   const last = curve[curve.length - 1]
   const scale = lineScale(
@@ -343,6 +394,118 @@ function ExerciseDetail({ exerciseId, onBack }: { exerciseId: string; onBack: ()
           )}
         </ul>
       </section>
+    </main>
+  )
+}
+
+/** Verlauf des Körpergewichts mit allen Einträgen. Ein Tipp auf einen Eintrag bietet das Löschen an. */
+function BodyDetail({ onBack }: { onBack: () => void }) {
+  const entries = useLiveQuery(loadBodyWeights, [])
+  const [pickedId, setPickedId] = useState<string | null>(null)
+  const panel = useRef<HTMLDivElement>(null)
+  const empty = entries?.length === 0
+
+  useEffect(() => {
+    if (empty) onBack()
+  }, [empty, onBack])
+
+  useEffect(() => {
+    if (pickedId) panel.current?.scrollIntoView({ block: 'end', behavior: 'smooth' })
+  }, [pickedId])
+
+  if (!entries || entries.length === 0) return null
+
+  const first = entries[0]
+  const last = entries[entries.length - 1]
+  const picked = entries.find((e) => e.id === pickedId)
+  const curve = curveOfBody(entries)
+  const scale = lineScale(
+    entries.map((e) => e.weight),
+    [0.5, 1, 2, 5, 10, 20, 50],
+  )
+
+  const remove = (id: string) => {
+    setPickedId(null)
+    void deleteBodyWeight(id)
+  }
+
+  return (
+    <main className="screen screen--tabs">
+      <button className="back" onClick={onBack}>
+        <ChevronLeft size={20} strokeWidth={1.5} aria-hidden="true" />
+        Statistik
+      </button>
+
+      <header className="home-head">
+        <h1>Körpergewicht</h1>
+        <p className="sub num">
+          {entries.length === 1
+            ? '1 Eintrag'
+            : `${entries.length} Einträge seit ${formatDay(first.measuredAt)}`}
+        </p>
+      </header>
+
+      <section className="stat">
+        <div className="figure">
+          <p className="figure__value">
+            {formatKg(last.weight)}
+            <span className="figure__unit">kg</span>
+          </p>
+          <p className="sub num">
+            {entries.length === 1
+              ? 'Nach dem zweiten Eintrag erscheint hier der Verlauf.'
+              : `${formatDelta(last.weight - first.weight)} seit dem ersten Eintrag`}
+          </p>
+        </div>
+        {entries.length > 1 && (
+          <LineChart
+            name={`Körpergewicht: von ${formatKg(first.weight)} kg auf ${formatKg(last.weight)} kg`}
+            points={curve.map((p) => ({
+              key: p.key,
+              x: p.x,
+              value: p.weight,
+              label: `${formatShortDate(p.t ?? 0)} · ${formatKg(p.weight)} kg`,
+            }))}
+            min={scale.min}
+            max={scale.max}
+            ticks={scale.ticks.map((value) => ({ value, label: formatKg(value) }))}
+          />
+        )}
+      </section>
+
+      <section>
+        <h2 className="section-title">Alle Werte</h2>
+        <ul>
+          {[...entries].reverse().map((e) => (
+            <li key={e.id}>
+              <button
+                className={e.id === pickedId ? 'vrow is-picked' : 'vrow'}
+                onClick={() => setPickedId(e.id === pickedId ? null : e.id)}
+              >
+                <span>{formatShortDate(e.measuredAt)}</span>
+                <span className="num">{formatKg(e.weight)} kg</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+        {!picked && <p className="sub hint">Tippe auf einen Eintrag, um ihn zu löschen.</p>}
+      </section>
+
+      {picked && (
+        <div className="panel" ref={panel} role="group" aria-label="Eintrag löschen">
+          <p className="panel__title">Eintrag löschen?</p>
+          <p className="sub num">
+            {formatShortDate(picked.measuredAt)} · {formatKg(picked.weight)} kg. Das lässt sich
+            nicht rückgängig machen.
+          </p>
+          <button className="btn btn--primary" onClick={() => remove(picked.id)}>
+            Endgültig löschen
+          </button>
+          <button className="btn btn--outline" onClick={() => setPickedId(null)}>
+            Behalten
+          </button>
+        </div>
+      )}
     </main>
   )
 }

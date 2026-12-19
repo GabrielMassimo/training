@@ -1,5 +1,5 @@
 import { db, type Entry, type Exercise, type Session, type WorkoutId } from './db'
-import { newId, roundKg } from './format'
+import { newId, roundKg, startOfDay } from './format'
 
 /** Wählbare Schrittweiten für Plus/Minus in kg */
 export const STEPS = [0.5, 1, 2.5, 5]
@@ -124,4 +124,24 @@ export async function discardWorkout(session: Session): Promise<void> {
     await db.entries.where('sessionId').equals(session.id).delete()
     await db.sessions.delete(session.id)
   })
+}
+
+/**
+ * Trägt das Körpergewicht für heute ein. Gibt es heute schon einen Eintrag,
+ * wird er ersetzt: pro Tag zählt der letzte Wert.
+ */
+export async function saveBodyWeight(weight: number): Promise<void> {
+  const now = Date.now()
+  await db.transaction('rw', db.bodyWeights, async () => {
+    const today = await db.bodyWeights.where('measuredAt').aboveOrEqual(startOfDay(now)).first()
+    if (today) {
+      await db.bodyWeights.update(today.id, { weight, measuredAt: now, updatedAt: now })
+    } else {
+      await db.bodyWeights.add({ id: newId(), measuredAt: now, weight, updatedAt: now })
+    }
+  })
+}
+
+export async function deleteBodyWeight(id: string): Promise<void> {
+  await db.bodyWeights.delete(id)
 }

@@ -237,6 +237,16 @@ input:focus-visible {
   margin-top: 2px;
 }
 
+.card h3 + .sub {
+  margin-top: 2px;
+}
+
+.card__actions {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
 /* Startseite */
 
 .home-head {
@@ -389,6 +399,36 @@ input:focus-visible {
 .hrow__value {
   min-width: 64px;
   text-align: right;
+}
+
+/* Zeile in einer Werteliste, die man antippen kann */
+.vrow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  min-height: 50px;
+  padding: 12px 2px;
+  border-bottom: 1px solid var(--line);
+  font-family: var(--serif);
+  font-size: 17px;
+  text-align: left;
+}
+
+.vrow .num {
+  font-family: var(--sans);
+  font-size: 15px;
+  color: var(--muted);
+}
+
+.vrow.is-picked,
+.vrow.is-picked .num {
+  color: var(--accent);
+}
+
+.hint {
+  margin-top: 12px;
 }
 
 .back {
@@ -826,6 +866,10 @@ input:focus-visible {
 
 .round:active {
   background: var(--chip);
+}
+
+.round:disabled {
+  opacity: 0.35;
 }
 
 .weight {

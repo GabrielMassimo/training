@@ -4,6 +4,7 @@ import { Check, Minus, Plus } from 'lucide-react'
 import { db, WORKOUT_NAMES, type Entry, type Exercise, type Session } from '../db'
 import { adjustWeight, cycleStep, discardWorkout, setDone, setWeight } from '../actions'
 import { formatClock, formatKg, parseKg } from '../format'
+import { WeightInput } from '../WeightInput'
 
 interface Props {
   session: Session
@@ -252,41 +253,5 @@ function ExerciseCard({
         {done ? 'Doch nicht erledigt' : weight === null ? 'Gewicht eintragen' : 'Erledigt'}
       </button>
     </article>
-  )
-}
-
-function WeightInput({
-  initial,
-  onCommit,
-  onCancel,
-}: {
-  initial: string
-  onCommit: (text: string) => void
-  onCancel: () => void
-}) {
-  const [text, setText] = useState(initial)
-  const cancelled = useRef(false)
-  return (
-    <input
-      className="weight-input num"
-      inputMode="decimal"
-      enterKeyHint="done"
-      autoFocus
-      value={text}
-      placeholder="0"
-      aria-label="Gewicht in Kilo"
-      onChange={(e) => setText(e.target.value)}
-      onFocus={(e) => e.target.select()}
-      onBlur={() => {
-        if (!cancelled.current) onCommit(text)
-      }}
-      onKeyDown={(e) => {
-        if (e.key === 'Enter') e.currentTarget.blur()
-        if (e.key === 'Escape') {
-          cancelled.current = true
-          onCancel()
-        }
-      }}
-    />
   )
 }
