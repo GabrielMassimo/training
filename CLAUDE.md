@@ -32,8 +32,10 @@ GitHub Pages gibt es im kostenlosen Tarif nur für öffentliche Repos. Deshalb g
 - `src/seed.ts` – Startübungen mit Gewichten und Tipps
 - `src/actions.ts` – alles, was Daten verändert (Workout starten, Gewicht setzen, beenden)
 - `src/backup.ts` – Sicherungsdatei erstellen („Daten sichern")
+- `src/queries.ts` – alles, was Daten nur liest (ein Training mit seinen Übungen, Liste aller Trainings)
 - `src/format.ts` – Zahlen, Zeiten, Datum in deutscher Schreibweise
-- `src/screens/` – die Bildschirme (Start, Workout, Zusammenfassung)
+- `src/TabBar.tsx` – Leiste am unteren Rand (Start, Verlauf). Während eines Workouts und in der Zusammenfassung ist sie ausgeblendet.
+- `src/screens/` – die Bildschirme (Start, Verlauf, Workout, Zusammenfassung)
 - `src/styles.css` – das gesamte Design
 
 ## Datenregeln
@@ -47,6 +49,7 @@ GitHub Pages gibt es im kostenlosen Tarif nur für öffentliche Repos. Deshalb g
 - Jede Übung hat ihre eigene Schrittweite für Plus/Minus (0,5 · 1 · 2,5 · 5 kg).
 - Änderungen an einem Eintrag immer in der Datenbank-Transaktion aus dem gespeicherten Stand berechnen (siehe `saveEntry` in `src/actions.ts`), nie aus dem Stand auf dem Bildschirm. Sonst gehen bei schnellem Tippen Schritte verloren.
 - Änderungen am Datenbank-Schema nur über eine neue `db.version(n)`, nie die alte Version umschreiben.
+- Wird ein Training gelöscht, bestimmt `deleteSession` das letzte Gewicht der betroffenen Übungen neu aus dem jüngsten verbleibenden Training. Gibt es keines mehr, bleibt das Gewicht stehen.
 
 ## Design „Apotheke"
 
@@ -74,8 +77,8 @@ Ruhig, schlicht, hochwertig. Im Zweifel weniger.
 
 1. ✅ Grundgerüst: Repo, Projektregeln, Changelog
 2. ✅ Minimalversion: zwei Workouts, Stoppuhr, Gewichte, Tipps, Speichern
-3. Aufs iPhone – online seit 19.12.2026 unter https://gabrielmassimo.github.io/training/. Offen: auf dem iPhone testen (Homescreen, Statusleiste, Teilen-Menü der Sicherung, Offline-Start im Flugmodus)
-4. Verlauf aller Trainings, alte Werte aus den Notizen
+3. ✅ Aufs iPhone – online seit 19.12.2026 unter https://gabrielmassimo.github.io/training/, läuft vom Homescreen (vom Besitzer bestätigt). Einzeln noch nicht rückgemeldet: Statusleiste, Teilen-Menü der Sicherung, Offline-Start im Flugmodus
+4. Verlauf aller Trainings – gebaut: Liste nach Monaten, Detailansicht, Löschen. Offen: alte Werte aus den Notizen (haben kein Datum, erst mit dem Besitzer klären)
 5. Statistiken: Gewichtsverlauf pro Übung, Trainings pro Woche, Trainingsdauer
 6. Übungen in der App verwalten
 7. Sync mit Supabase

@@ -32,8 +32,23 @@ const shortDate = new Intl.DateTimeFormat('de-DE', { weekday: 'short', day: 'num
 const weekday = new Intl.DateTimeFormat('de-DE', { weekday: 'long' })
 const dayMonth = new Intl.DateTimeFormat('de-DE', { day: 'numeric', month: 'long' })
 
+const fullDate = new Intl.DateTimeFormat('de-DE', {
+  weekday: 'long',
+  day: 'numeric',
+  month: 'long',
+  year: 'numeric',
+})
+const monthYear = new Intl.DateTimeFormat('de-DE', { month: 'long', year: 'numeric' })
+const clockTime = new Intl.DateTimeFormat('de-DE', { hour: '2-digit', minute: '2-digit' })
+
 export const formatLongDate = (t: number) => longDate.format(t)
 export const formatShortDate = (t: number) => shortDate.format(t)
+/** "Samstag, 19. Dezember 2026" */
+export const formatFullDate = (t: number) => fullDate.format(t)
+/** "Dezember 2026" */
+export const formatMonth = (t: number) => monthYear.format(t)
+/** "17:42" */
+export const formatTime = (t: number) => clockTime.format(t)
 
 function startOfDay(t: number): number {
   const d = new Date(t)

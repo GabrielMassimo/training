@@ -4,6 +4,13 @@ Alle spürbaren Änderungen an der App, die neuesten oben.
 
 ## 2026-12-19
 
+### Verlauf
+
+- Neue Leiste am unteren Rand mit „Start" und „Verlauf". Während eines Workouts ist sie ausgeblendet.
+- Der Verlauf zeigt alle beendeten Trainings, nach Monaten geordnet, mit Datum, Workout, Anzahl der Übungen und Dauer.
+- Ein Tipp auf ein Training zeigt Startzeit, Dauer und die Gewichte aller erledigten Übungen. Das geht auch aus „Letzte Trainings" auf dem Startbildschirm.
+- Ein Training lässt sich löschen, mit Rückfrage. Das vorgeschlagene Gewicht der Übungen richtet sich danach wieder nach dem letzten verbleibenden Training.
+
 ### Online
 
 - Die App ist online unter https://gabrielmassimo.github.io/training/ und aktualisiert sich nach jeder Änderung von selbst.

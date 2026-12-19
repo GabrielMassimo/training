@@ -68,8 +68,8 @@ export function Workout({ session, onFinish }: Props) {
 
       <footer className="workout-foot">
         {ending ? (
-          <div className="end-panel" ref={endPanel} role="group" aria-label="Workout beenden">
-            <p className="end-panel__title">
+          <div className="panel" ref={endPanel} role="group" aria-label="Workout beenden">
+            <p className="panel__title">
               {doneCount > 0 ? 'Workout beenden?' : 'Noch nichts erledigt'}
             </p>
             <p className="sub">

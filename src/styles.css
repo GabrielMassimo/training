@@ -289,17 +289,117 @@ input:focus-visible {
   border-bottom: 1px solid var(--line);
 }
 
-.recent li {
+.recent__row {
   display: flex;
+  align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 13px 2px;
+  width: 100%;
+  min-height: 48px;
+  padding: 8px 2px;
   border-bottom: 1px solid var(--line);
   font-size: 15px;
+  text-align: left;
 }
 
-.recent li .num {
+.recent__row .num {
+  flex: none;
   color: var(--muted);
+}
+
+/* Leiste am unteren Rand */
+
+.screen--tabs {
+  padding-bottom: calc(env(safe-area-inset-bottom) + 58px + 24px);
+}
+
+.tabbar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 2;
+  display: flex;
+  justify-content: center;
+  padding-bottom: env(safe-area-inset-bottom);
+  background: var(--bg);
+  border-top: 1px solid var(--line);
+}
+
+.tabbar__item {
+  flex: 1;
+  max-width: 240px;
+  min-height: 58px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.tabbar__item.is-active {
+  color: var(--text);
+}
+
+/* Verlauf */
+
+.empty {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 24px 0;
+}
+
+.hrow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  min-height: 64px;
+  padding: 10px 2px;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+}
+
+.hrow__main {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.hrow__date {
+  font-family: var(--serif);
+  font-size: 18px;
+}
+
+.hrow__side {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 15px;
+  color: var(--muted);
+}
+
+.back {
+  align-self: flex-start;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 44px;
+  margin: -12px 0 -8px -6px;
+  padding-right: 12px;
+  font-size: 15px;
+  color: var(--accent);
+}
+
+.detail-foot {
+  margin-top: auto;
+  padding-top: 8px;
 }
 
 .home-foot {
@@ -557,7 +657,7 @@ input:focus-visible {
   padding-top: 24px;
 }
 
-.end-panel {
+.panel {
   scroll-margin-bottom: calc(env(safe-area-inset-bottom) + 24px);
   background: var(--surface);
   border: 1px solid var(--line);
@@ -568,13 +668,13 @@ input:focus-visible {
   gap: 10px;
 }
 
-.end-panel__title {
+.panel__title {
   font-family: var(--serif);
   font-size: 20px;
   font-weight: 500;
 }
 
-.end-panel .sub {
+.panel .sub {
   margin: -6px 0 6px;
 }
 

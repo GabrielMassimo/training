@@ -14,7 +14,7 @@ import {
 
 const WEEK_GOAL = 3
 
-export function Home() {
+export function Home({ onOpenSession }: { onOpenSession: (sessionId: string) => void }) {
   const sessions = useLiveQuery(() => db.sessions.orderBy('startedAt').reverse().toArray(), [])
   const counts = useLiveQuery(async () => {
     const all = await db.exercises.toArray()
@@ -50,7 +50,7 @@ export function Home() {
   }
 
   return (
-    <main className="screen">
+    <main className="screen screen--tabs">
       <header className="home-head">
         <p className="sub">{formatLongDate(now)}</p>
         <h1>Bereit fürs Training</h1>
@@ -104,10 +104,14 @@ export function Home() {
           <ul>
             {finished.slice(0, 3).map((s) => (
               <li key={s.id}>
-                <span>
-                  {formatShortDate(s.startedAt)} · {WORKOUT_NAMES[s.workout]}
-                </span>
-                <span className="num">{formatMinutes((s.endedAt ?? s.startedAt) - s.startedAt)}</span>
+                <button className="recent__row" onClick={() => onOpenSession(s.id)}>
+                  <span>
+                    {formatShortDate(s.startedAt)} · {WORKOUT_NAMES[s.workout]}
+                  </span>
+                  <span className="num">
+                    {formatMinutes((s.endedAt ?? s.startedAt) - s.startedAt)}
+                  </span>
+                </button>
               </li>
             ))}
           </ul>

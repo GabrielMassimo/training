@@ -1,7 +1,8 @@
 import { useEffect } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Check } from 'lucide-react'
-import { db, WORKOUT_NAMES } from '../db'
+import { WORKOUT_NAMES } from '../db'
+import { loadSession } from '../queries'
 import { formatClock, formatKg, formatLongDate } from '../format'
 
 interface Props {
@@ -11,17 +12,7 @@ interface Props {
 
 export function Summary({ sessionId, onClose }: Props) {
   // undefined = wird noch geladen, null = Training nicht gefunden
-  const data = useLiveQuery(async () => {
-    const session = await db.sessions.get(sessionId)
-    if (!session) return null
-    const entries = await db.entries.where('sessionId').equals(sessionId).toArray()
-    const exercises = await db.exercises.where('workout').equals(session.workout).sortBy('position')
-    const rows = exercises.flatMap((ex) => {
-      const entry = entries.find((e) => e.exerciseId === ex.id && e.done)
-      return entry ? [{ id: ex.id, name: ex.name, weight: entry.weight }] : []
-    })
-    return { session, rows }
-  }, [sessionId])
+  const data = useLiveQuery(() => loadSession(sessionId), [sessionId])
 
   useEffect(() => {
     if (data === null) onClose()

@@ -93,6 +93,32 @@ export async function finishWorkout(session: Session): Promise<void> {
   })
 }
 
+/**
+ * Löscht ein beendetes Training endgültig.
+ * Das "letzte Gewicht" der betroffenen Übungen wird danach aus dem jüngsten
+ * verbleibenden Training neu bestimmt. Gibt es keines mehr, bleibt es, wie es ist.
+ */
+export async function deleteSession(sessionId: string): Promise<void> {
+  const now = Date.now()
+  await db.transaction('rw', db.sessions, db.entries, db.exercises, async () => {
+    const removed = await db.entries.where('sessionId').equals(sessionId).toArray()
+    await db.entries.where('sessionId').equals(sessionId).delete()
+    await db.sessions.delete(sessionId)
+
+    const finished = (await db.sessions.toArray()).filter((s) => s.endedAt !== null)
+    const startOf = new Map(finished.map((s) => [s.id, s.startedAt]))
+    const affected = new Set(removed.filter((e) => e.done).map((e) => e.exerciseId))
+
+    for (const exerciseId of affected) {
+      const rest = await db.entries.where('exerciseId').equals(exerciseId).toArray()
+      const latest = rest
+        .filter((e) => e.done && startOf.has(e.sessionId))
+        .sort((a, b) => (startOf.get(b.sessionId) ?? 0) - (startOf.get(a.sessionId) ?? 0))[0]
+      if (latest) await db.exercises.update(exerciseId, { weight: latest.weight, updatedAt: now })
+    }
+  })
+}
+
 export async function discardWorkout(session: Session): Promise<void> {
   await db.transaction('rw', db.sessions, db.entries, async () => {
     await db.entries.where('sessionId').equals(session.id).delete()
