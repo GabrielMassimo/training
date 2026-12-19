@@ -1,0 +1,81 @@
+# Training – persönliche Sport-App
+
+Web-App (PWA) fürs iPhone: Workouts starten, Gewichte pro Übung festhalten, Verlauf und Statistiken ansehen. Der Besitzer ist kein Entwickler.
+
+## Arbeitsregeln
+
+- Antworten immer auf Deutsch, mit kurzen Erklärungen ohne Fachjargon.
+- In kleinen Schritten arbeiten. Nach jedem funktionierenden Schritt ein Commit mit klarer deutscher Nachricht.
+- Jede Änderung, die man in der App bemerkt, in `CHANGELOG.md` festhalten.
+- Vor dem Commit prüfen: `npm run build` läuft ohne Fehler, und der geänderte Ablauf wurde im Browser ausprobiert.
+- Nichts bauen, was nicht besprochen ist. Bei Unklarheit erst fragen.
+
+## Technik
+
+| Baustein | Wahl |
+|---|---|
+| Oberfläche | React + TypeScript mit Vite |
+| Speicher auf dem Gerät | IndexedDB über Dexie (`src/db.ts`) |
+| Icons | lucide-react, Strichstärke 1,5 |
+| Schrift | Source Serif 4 (mitgeliefert, funktioniert offline) + Systemschrift |
+| Online stellen (geplant) | GitHub Pages |
+| Sync (geplant) | Supabase |
+
+Befehle: `npm run dev` (Vorschau auf http://localhost:5173), `npm run build` (prüft Typen und baut).
+
+## Aufbau
+
+- `src/db.ts` – Datenbank und Datentypen
+- `src/seed.ts` – Startübungen mit Gewichten und Tipps
+- `src/actions.ts` – alles, was Daten verändert (Workout starten, Gewicht setzen, beenden)
+- `src/format.ts` – Zahlen, Zeiten, Datum in deutscher Schreibweise
+- `src/screens/` – die Bildschirme (Start, Workout, Zusammenfassung)
+- `src/styles.css` – das gesamte Design
+
+## Datenregeln
+
+- Offline zuerst: Jede Eingabe wird sofort in IndexedDB gespeichert. Die App darf nie auf Netz warten.
+- Gewichte immer in kg. Anzeige mit Komma (`47,5`), Eingabe akzeptiert Komma und Punkt.
+- Jeder Datensatz hat eine `id` (Text) und `updatedAt` (Zeitstempel). Das braucht der spätere Sync.
+- Die Stoppuhr rechnet immer aus `startedAt`, nie mit einem Zähler. So überlebt sie ein Schließen der App.
+- Ein laufendes Workout ist eine Session mit `endedAt: null`. Es gibt höchstens eine.
+- Gewichte stehen während des Workouts als Einträge (`entries`) in der Datenbank. Erst beim Beenden wird das Gewicht an der Übung übernommen, nicht erledigte Einträge werden gelöscht.
+- Jede Übung hat ihre eigene Schrittweite für Plus/Minus (0,5 · 1 · 2,5 · 5 kg).
+- Änderungen am Datenbank-Schema nur über eine neue `db.version(n)`, nie die alte Version umschreiben.
+
+## Design „Apotheke"
+
+Ruhig, schlicht, hochwertig. Im Zweifel weniger.
+
+| Rolle | Hell | Dunkel |
+|---|---|---|
+| Hintergrund | `#F6F2E6` | `#1C1915` |
+| Karte | `#FFFDF6` | `#26221D` |
+| Text | `#252320` | `#EFE8D8` |
+| Text gedämpft | `#6E675B` | `#A39B8B` |
+| Hauptknopf | `#2B2622` | `#EFE8D8` |
+| Akzent (Bernstein) | `#7A4A2B` | `#C9966B` |
+| Haken (Grün) | `#66704F` | `#9AA87A` |
+| Linien | `#DDD4C2` | `#3B352C` |
+
+- Farben nur über die CSS-Variablen in `src/styles.css`, nie direkt im Code.
+- Serifenschrift für Überschriften, Übungsnamen und Zahlen. Systemschrift für alles andere.
+- Zwei Schriftstärken: 400 und 500.
+- Ein Hauptknopf pro Bildschirm. Keine Verläufe, keine Schatten, keine Emojis.
+- Tippflächen mindestens 44 px. Hell- und Dunkelmodus folgen dem iPhone.
+- Texte kurz, ohne Ausrufezeichen, Knöpfe beginnen mit einem Verb.
+
+## Plan
+
+1. ✅ Grundgerüst: Repo, Projektregeln, Changelog
+2. Minimalversion: zwei Workouts, Stoppuhr, Gewichte, Tipps, Speichern
+3. Aufs iPhone: GitHub-Konto, online stellen, Homescreen, Offline-Test, Export-Knopf
+4. Verlauf aller Trainings, alte Werte aus den Notizen
+5. Statistiken: Gewichtsverlauf pro Übung, Trainings pro Woche, Trainingsdauer
+6. Übungen in der App verwalten
+7. Sync mit Supabase
+
+## Offene Punkte
+
+- Der Git-Autor ist vorläufig „Training App". Sobald das GitHub-Konto existiert, auf dessen Namen und noreply-Adresse umstellen.
+- Die App heißt vorläufig „Training".
