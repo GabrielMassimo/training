@@ -74,7 +74,7 @@ Ruhig, schlicht, hochwertig. Im Zweifel weniger.
 
 1. ✅ Grundgerüst: Repo, Projektregeln, Changelog
 2. ✅ Minimalversion: zwei Workouts, Stoppuhr, Gewichte, Tipps, Speichern
-3. Aufs iPhone – vorbereitet: Offline-Betrieb, Icon, Homescreen-Angaben, Sicherungs-Knopf, Deploy-Workflow. Offen: GitHub-Konto und Repo anlegen, hochladen, Pages einschalten, auf dem iPhone testen (Statusleiste, Teilen-Menü der Sicherung, Offline-Start)
+3. Aufs iPhone – online seit 19.12.2026 unter https://gabrielmassimo.github.io/training/. Offen: auf dem iPhone testen (Homescreen, Statusleiste, Teilen-Menü der Sicherung, Offline-Start im Flugmodus)
 4. Verlauf aller Trainings, alte Werte aus den Notizen
 5. Statistiken: Gewichtsverlauf pro Übung, Trainings pro Woche, Trainingsdauer
 6. Übungen in der App verwalten
@@ -83,7 +83,9 @@ Ruhig, schlicht, hochwertig. Im Zweifel weniger.
 ## GitHub
 
 - Repo: https://github.com/GabrielMassimo/training (öffentlich)
-- App-Adresse nach dem Online-Stellen: https://gabrielmassimo.github.io/training/
+- App-Adresse: https://gabrielmassimo.github.io/training/
+- Jeder Push auf `main` stellt die App nach etwa einer Minute neu online. Den Stand zeigt https://github.com/GabrielMassimo/training/actions.
+- Auf dem iPhone haben Safari und die App auf dem Homescreen getrennte Speicher. Trainiert wird nur in der Homescreen-App.
 - Git-Autor ist das GitHub-Konto mit der anonymen noreply-Adresse von GitHub. Das ist nur in diesem Projekt eingestellt, nie die private E-Mail-Adresse verwenden.
 - Beim Hochladen (`git push`) öffnet sich bei Bedarf ein Anmeldefenster von GitHub. Dort meldet sich der Besitzer selbst an.
 

@@ -4,6 +4,10 @@ Alle spürbaren Änderungen an der App, die neuesten oben.
 
 ## 2026-12-19
 
+### Online
+
+- Die App ist online unter https://gabrielmassimo.github.io/training/ und aktualisiert sich nach jeder Änderung von selbst.
+
 ### Vorbereitung fürs iPhone
 
 - Die App startet jetzt auch ohne Empfang, sobald sie einmal mit Netz geöffnet wurde.
