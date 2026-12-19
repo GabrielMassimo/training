@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type AnimationEvent } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { db, type Session } from './db'
-import { finishWorkout } from './actions'
+import { db, type Session, type WorkoutId } from './db'
+import { discardWorkout, finishWorkout, startWorkout } from './actions'
+import { reducedMotion, wait } from './motion'
 import { TabBar, type Tab } from './TabBar'
 import { Home } from './screens/Home'
 import { History } from './screens/History'
@@ -29,6 +30,19 @@ function topOf(tab: Tab): View {
   return { tab }
 }
 
+/**
+ * Wie der Workout-Bildschirm gerade steht:
+ * in = schiebt sich von unten über den Startbildschirm, open = ist danach offen,
+ * out = fährt nach unten weg (Workout verwerfen).
+ * null = ohne Bewegung da, zum Beispiel wenn die App mit laufendem Workout startet.
+ */
+type Sheet = null | 'in' | 'open' | 'out'
+
+/** So lange fährt das Blatt beim Verwerfen nach unten (siehe `sheet-out` in src/styles.css). */
+const SHEET_OUT_MS = 300
+/** So lange blendet das Workout aus, bevor die Zusammenfassung kommt. */
+const LEAVE_MS = 180
+
 export function App() {
   // undefined = wird noch geladen, null = kein Workout läuft
   const running = useLiveQuery(
@@ -41,20 +55,76 @@ export function App() {
   )
   const [summaryId, setSummaryId] = useState<string | null>(null)
   const [view, setView] = useState<View>({ tab: 'home' })
+  const [sheet, setSheet] = useState<Sheet>(null)
+  // Wie weit der Startbildschirm gescrollt war, als das Workout begann
+  const [underTop, setUnderTop] = useState(0)
+  const [leaving, setLeaving] = useState(false)
+  const busy = useRef(false)
 
   // Jeder Bildschirmwechsel beginnt oben.
   useEffect(() => {
     window.scrollTo(0, 0)
   }, [view])
 
+  // Auch Workout und Zusammenfassung beginnen oben, noch bevor sie zu sehen sind.
+  const runningId = running?.id
+  useLayoutEffect(() => {
+    window.scrollTo(0, 0)
+  }, [runningId, summaryId])
+
+  // Läuft kein Workout mehr, ist auch das Blatt wieder in der Ausgangslage.
+  useEffect(() => {
+    if (running === null) setSheet(null)
+  }, [running])
+
+  const start = (workout: WorkoutId) => {
+    setUnderTop(-window.scrollY)
+    setSheet('in')
+    void startWorkout(workout)
+  }
+
   const finish = async (session: Session) => {
+    if (busy.current) return
+    busy.current = true
+    if (!reducedMotion()) {
+      setLeaving(true)
+      await wait(LEAVE_MS)
+    }
     setSummaryId(session.id)
+    setLeaving(false)
     try {
       await finishWorkout(session)
     } catch (error) {
       console.error(error)
       setSummaryId(null)
+    } finally {
+      busy.current = false
     }
+  }
+
+  // Erst fährt das Blatt nach unten, dann wird das Workout gelöscht.
+  const discard = (session: Session) => {
+    if (busy.current) return
+    busy.current = true
+    setUnderTop(0)
+    setSheet('out')
+    window.setTimeout(
+      () => {
+        discardWorkout(session)
+          .catch((error) => {
+            console.error(error)
+            setSheet(null)
+          })
+          .finally(() => {
+            busy.current = false
+          })
+      },
+      reducedMotion() ? 0 : SHEET_OUT_MS,
+    )
+  }
+
+  const sheetEnd = (event: AnimationEvent<HTMLDivElement>) => {
+    if (event.target === event.currentTarget && event.animationName === 'sheet-in') setSheet('open')
   }
 
   const openSession = (sessionId: string | null) => setView({ tab: 'history', sessionId })
@@ -63,15 +133,38 @@ export function App() {
 
   if (summaryId) return <Summary sessionId={summaryId} onClose={() => setSummaryId(null)} />
   if (running === undefined) return null
-  if (running) return <Workout session={running} onFinish={finish} />
+
+  // Während das Blatt fährt, liegen die Bereiche darunter und sind nicht bedienbar.
+  const under = running !== null && (sheet === 'in' || sheet === 'out')
+  const sheetClass = `sheet${sheet === 'in' ? ' sheet--in' : ''}${sheet === 'out' ? ' sheet--out' : ''}${
+    leaving ? ' is-leaving' : ''
+  }`
 
   return (
     <>
-      {view.tab === 'home' && <Home onOpenSession={openSession} />}
-      {view.tab === 'history' && <History sessionId={view.sessionId} onSelect={openSession} />}
-      {view.tab === 'stats' && <Stats detail={view.detail} onSelect={openStats} />}
-      {view.tab === 'exercises' && <Exercises detail={view.detail} onSelect={openExercises} />}
-      <TabBar tab={view.tab} onChange={(tab) => setView(topOf(tab))} />
+      {(running === null || under) && (
+        <div
+          className={under ? 'underlay' : undefined}
+          style={under ? { top: underTop } : undefined}
+          inert={under}
+        >
+          {view.tab === 'home' && <Home onStart={start} onOpenSession={openSession} />}
+          {view.tab === 'history' && <History sessionId={view.sessionId} onSelect={openSession} />}
+          {view.tab === 'stats' && <Stats detail={view.detail} onSelect={openStats} />}
+          {view.tab === 'exercises' && <Exercises detail={view.detail} onSelect={openExercises} />}
+          <TabBar tab={view.tab} onChange={(tab) => setView(topOf(tab))} />
+        </div>
+      )}
+      {running && (
+        <div className={sheetClass} onAnimationEnd={sheetEnd}>
+          <Workout
+            session={running}
+            fresh={sheet === 'in' || sheet === 'open'}
+            onFinish={finish}
+            onDiscard={discard}
+          />
+        </div>
+      )}
     </>
   )
 }

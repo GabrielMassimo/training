@@ -2,7 +2,6 @@ import { useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Download, Dumbbell } from 'lucide-react'
 import { db, isActive, WORKOUT_NAMES, type WorkoutId } from '../db'
-import { startWorkout } from '../actions'
 import { saveBackup } from '../backup'
 import {
   formatLastTime,
@@ -14,7 +13,12 @@ import {
 import { WEEK_GOAL } from '../queries'
 import { BodyWeightCard } from '../BodyWeightCard'
 
-export function Home({ onOpenSession }: { onOpenSession: (sessionId: string) => void }) {
+interface Props {
+  onStart: (workout: WorkoutId) => void
+  onOpenSession: (sessionId: string) => void
+}
+
+export function Home({ onStart, onOpenSession }: Props) {
   const sessions = useLiveQuery(() => db.sessions.orderBy('startedAt').reverse().toArray(), [])
   const counts = useLiveQuery(async () => {
     const all = (await db.exercises.toArray()).filter(isActive)
@@ -81,7 +85,7 @@ export function Home({ onOpenSession }: { onOpenSession: (sessionId: string) => 
         </div>
         <button
           className="btn btn--primary"
-          onClick={() => startWorkout(next)}
+          onClick={() => onStart(next)}
           disabled={counts[next] === 0}
         >
           Workout starten
@@ -95,7 +99,7 @@ export function Home({ onOpenSession }: { onOpenSession: (sessionId: string) => 
         </div>
         <button
           className="btn btn--quiet"
-          onClick={() => startWorkout(other)}
+          onClick={() => onStart(other)}
           disabled={counts[other] === 0}
           aria-label={`${WORKOUT_NAMES[other]} starten`}
         >

@@ -1,18 +1,25 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { Check } from 'lucide-react'
 import { WORKOUT_NAMES } from '../db'
-import { loadSession } from '../queries'
+import { countWeek, loadSession, WEEK_GOAL, type SessionDetails } from '../queries'
 import { formatAmount, formatClock, formatLongDate } from '../format'
+import { DrawnCheck, reducedMotion, useCountUp, useRoll } from '../motion'
 
 interface Props {
   sessionId: string
   onClose: () => void
 }
 
+/** Nach so langer Zeit füllt sich der Balken dieses Trainings (passend zu `bar-fill` in src/styles.css). */
+const WEEK_DELAY_MS = 900
+
 export function Summary({ sessionId, onClose }: Props) {
   // undefined = wird noch geladen, null = Training nicht gefunden
-  const data = useLiveQuery(() => loadSession(sessionId), [sessionId])
+  const data = useLiveQuery(async () => {
+    const details = await loadSession(sessionId)
+    if (!details) return null
+    return { ...details, weekCount: await countWeek(details.session.startedAt) }
+  }, [sessionId])
 
   useEffect(() => {
     if (data === null) onClose()
@@ -21,14 +28,32 @@ export function Summary({ sessionId, onClose }: Props) {
   // Solange das Beenden noch gespeichert wird, gibt es noch keine Endzeit.
   if (!data || data.session.endedAt === null) return null
 
-  const { session, rows } = data
+  return <SummaryBody data={data} onClose={onClose} />
+}
+
+function SummaryBody({
+  data: { session, rows, weekCount },
+  onClose,
+}: {
+  data: SessionDetails & { weekCount: number }
+  onClose: () => void
+}) {
   const endedAt = session.endedAt ?? session.startedAt
+  const shownMs = useCountUp(endedAt - session.startedAt)
+
+  // Die Woche zählt erst weiter, wenn sich der Balken dieses Trainings füllt.
+  const [counted, setCounted] = useState(() => (reducedMotion() ? weekCount : weekCount - 1))
+  useEffect(() => {
+    const id = window.setTimeout(() => setCounted(weekCount), reducedMotion() ? 0 : WEEK_DELAY_MS)
+    return () => window.clearTimeout(id)
+  }, [weekCount])
+  const countRef = useRoll<HTMLSpanElement>(counted)
 
   return (
     <main className="screen screen--summary">
       <header className="summary__head">
         <div className="summary__mark" aria-hidden="true">
-          <Check size={26} strokeWidth={1.5} />
+          <DrawnCheck size={26} />
         </div>
         <p className="accent-label">
           {WORKOUT_NAMES[session.workout]} · {formatLongDate(session.startedAt)}
@@ -37,8 +62,30 @@ export function Summary({ sessionId, onClose }: Props) {
       </header>
 
       <section className="summary__time">
-        <p className="summary__clock num">{formatClock(endedAt - session.startedAt)}</p>
+        <p className="summary__clock num" aria-label={formatClock(endedAt - session.startedAt)}>
+          {formatClock(shownMs)}
+        </p>
         <p className="sub">Trainingsdauer</p>
+      </section>
+
+      <section className="week" aria-label="Wochenziel">
+        <div className="week__row">
+          <span>Diese Woche</span>
+          <span className="num">
+            <span ref={countRef} className="week__count">
+              {Math.max(0, counted)}
+            </span>{' '}
+            von {WEEK_GOAL}
+          </span>
+        </div>
+        <div className="week__bars" aria-hidden="true">
+          {Array.from({ length: WEEK_GOAL }, (_, i) => (
+            <span
+              key={i}
+              className={`week__bar${i < weekCount ? ' is-on' : ''}${i === weekCount - 1 ? ' is-new' : ''}`}
+            />
+          ))}
+        </div>
       </section>
 
       <ul className="summary__list">

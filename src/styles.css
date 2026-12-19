@@ -28,6 +28,9 @@
   --gutter: 20px;
   --radius-card: 18px;
   --radius-control: 12px;
+
+  /* Bewegung: läuft schnell an und kommt ruhig zum Stehen */
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -289,6 +292,26 @@ input:focus-visible {
   background: var(--accent);
 }
 
+/* Der Balken des eben beendeten Trainings füllt sich in der Zusammenfassung von links. */
+.week__bar.is-new {
+  position: relative;
+  overflow: hidden;
+  background: var(--line);
+}
+
+.week__bar.is-new::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--accent);
+  transform-origin: left;
+  animation: bar-fill 0.5s var(--ease) 0.9s backwards;
+}
+
+.week__count {
+  display: inline-block;
+}
+
 .recent {
   margin-top: 8px;
 }
@@ -351,6 +374,7 @@ input:focus-visible {
   gap: 3px;
   font-size: 12px;
   color: var(--muted);
+  transition: color 0.2s ease;
 }
 
 .tabbar__item.is-active {
@@ -498,6 +522,11 @@ input:focus-visible {
 .cal__days {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
+}
+
+/* Beim Wechsel des Monats blenden die Tage kurz ein. */
+.cal__days {
+  animation: fade-in 0.2s ease-out backwards;
 }
 
 .cal__week {
@@ -687,6 +716,13 @@ button.cal__day:active .cal__num {
   background: var(--accent);
 }
 
+/* Beim Öffnen wachsen die Balken nacheinander von unten. */
+.chart__bar {
+  transform-origin: bottom;
+  animation: bar-grow 0.5s var(--ease) backwards;
+  animation-delay: calc(var(--i, 0) * 35ms);
+}
+
 /* Ältere iPhones (vor iOS 16.2) können Farben nicht mischen: dort durchscheinend statt gemischt */
 @supports not (background: color-mix(in srgb, red, blue)) {
   .chart__bar {
@@ -786,6 +822,20 @@ button.cal__day:active .cal__num {
   color: var(--muted);
 }
 
+/* Direkt nach dem Öffnen zeichnet sich die Linie von links, die Punkte kommen mit ihr. */
+.chart.is-fresh .chart__line {
+  animation: line-reveal 0.6s linear backwards;
+}
+
+.chart.is-fresh .chart__dot {
+  animation: dot-in 0.25s ease-out backwards;
+  animation-delay: calc(var(--x, 0) * 6ms);
+}
+
+.chart.is-fresh .chart__cross {
+  animation: fade-in 0.3s ease-out 0.6s backwards;
+}
+
 .chart__key {
   width: 10px;
   height: 10px;
@@ -852,6 +902,40 @@ button.cal__day:active .cal__num {
   gap: 0;
 }
 
+/*
+ * Das Workout liegt wie ein Blatt über den Bereichen. Beim Starten schiebt es sich
+ * von unten herein, beim Verwerfen fährt es nach unten weg. Solange es fährt,
+ * bleibt der Bildschirm darunter als .underlay stehen.
+ */
+.underlay {
+  position: fixed;
+  left: 0;
+  right: 0;
+  top: 0;
+  z-index: 0;
+}
+
+.sheet {
+  position: relative;
+  z-index: 3;
+  min-height: 100dvh;
+  background: var(--bg);
+  transition: opacity 0.18s ease;
+}
+
+.sheet--in {
+  animation: sheet-in 0.42s var(--ease) backwards;
+}
+
+.sheet--out {
+  animation: sheet-out 0.3s cubic-bezier(0.4, 0, 1, 1) forwards;
+}
+
+/* Blendet aus, bevor die Zusammenfassung kommt */
+.sheet.is-leaving {
+  opacity: 0;
+}
+
 .workout-head {
   position: sticky;
   top: 0;
@@ -870,6 +954,18 @@ button.cal__day:active .cal__num {
   margin-top: 2px;
 }
 
+/* Fortschritt auf der Linie unter dem Kopf: wächst mit jeder erledigten Übung */
+.workout-head__progress {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 2px;
+  background: var(--check);
+  transform-origin: left;
+  transition: transform 0.45s var(--ease);
+}
+
 .clock {
   font-family: var(--serif);
   font-size: 36px;
@@ -882,15 +978,61 @@ button.cal__day:active .cal__num {
   flex-direction: column;
 }
 
+/* Eine Übung in der Liste: die Linie darunter gehört zur Zeile und verschwindet, wenn die Karte offen ist. */
+.item {
+  border-bottom: 1px solid var(--line);
+  transition: border-color 0.3s ease;
+}
+
+.item.is-open {
+  border-bottom-color: transparent;
+}
+
+/* Nach „Workout starten" erscheinen die Übungen nacheinander. */
+.exercise-list.is-fresh > .item {
+  animation: row-in 0.3s ease-out backwards;
+  animation-delay: calc(0.16s + var(--i, 0) * 45ms);
+}
+
+/*
+ * Auf- und Zuklappen. Die Höhe wächst weich, ohne dass sie bekannt sein muss:
+ * eine Rasterzeile geht von 0 auf ihre natürliche Höhe.
+ */
+.fold {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    grid-template-rows 0.34s var(--ease),
+    opacity 0.16s ease,
+    visibility 0s linear 0.34s;
+}
+
+.fold.is-open {
+  grid-template-rows: 1fr;
+  opacity: 1;
+  visibility: visible;
+  transition:
+    grid-template-rows 0.34s var(--ease),
+    opacity 0.26s ease 0.08s,
+    visibility 0s;
+}
+
+.fold > * {
+  min-height: 0;
+  overflow: hidden;
+}
+
 .row {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
   width: 100%;
-  min-height: 58px;
+  /* mit der Linie der Zeile zusammen 58 px */
+  min-height: 57px;
   padding: 8px 2px;
-  border-bottom: 1px solid var(--line);
   text-align: left;
 }
 
@@ -926,6 +1068,22 @@ button.cal__day:active .cal__num {
   display: flex;
   flex-direction: column;
   gap: 14px;
+  transition:
+    margin 0.34s var(--ease),
+    padding 0.34s var(--ease),
+    border-width 0.34s var(--ease);
+}
+
+/* Zugeklappt hat die Karte oben und unten weder Abstand noch Rand, damit sie ganz verschwindet. */
+.fold:not(.is-open) > .exercise {
+  margin-block: 0;
+  padding-block: 0;
+  border-block-width: 0;
+}
+
+/* Der Inhalt wird beim Zuklappen abgeschnitten, nicht gestaucht. */
+.exercise > * {
+  flex-shrink: 0;
 }
 
 .exercise__head {
@@ -1043,8 +1201,15 @@ button.cal__day:active .cal__num {
   place-items: center;
 }
 
+.round {
+  transition:
+    transform 0.08s ease,
+    background-color 0.15s ease;
+}
+
 .round:active {
   background: var(--chip);
+  transform: scale(0.94);
 }
 
 .round:disabled {
@@ -1062,6 +1227,8 @@ button.cal__day:active .cal__num {
 }
 
 .weight__value {
+  /* nötig, damit die Zahl beim Ändern hereinrollen kann */
+  display: inline-block;
   font-family: var(--serif);
   font-size: 46px;
   font-weight: 500;
@@ -1149,6 +1316,11 @@ button.cal__day:active .cal__num {
   gap: 10px;
 }
 
+/* Eine Abfrage klappt nicht hart auf, sie kommt kurz von unten. */
+.panel {
+  animation: rise-in 0.24s var(--ease) backwards;
+}
+
 .panel__title {
   font-family: var(--serif);
   font-size: 20px;
@@ -1163,6 +1335,7 @@ button.cal__day:active .cal__num {
 
 .screen--summary {
   gap: 28px;
+  animation: summary-in 0.4s var(--ease) backwards;
 }
 
 .summary__head {
@@ -1180,6 +1353,11 @@ button.cal__day:active .cal__num {
   color: var(--check);
   display: grid;
   place-items: center;
+  animation: mark-in 0.45s var(--ease) 0.1s backwards;
+}
+
+.summary__mark .drawn-check path {
+  animation-delay: 0.5s;
 }
 
 .summary__clock {
@@ -1213,9 +1391,121 @@ button.cal__day:active .cal__num {
   margin-top: auto;
 }
 
+/* Bewegung */
+
+/* Jeder Bereich blendet beim Öffnen kurz ein, statt umzuspringen. */
+.screen--tabs {
+  animation: screen-in 0.24s ease-out backwards;
+}
+
+/* Haken, der sich zeichnet (DrawnCheck in src/motion.tsx). Die Linie ist 22,6 lang. */
+.drawn-check path {
+  stroke-dasharray: 23 30;
+  animation: check-draw 0.35s ease-out 0.22s backwards;
+}
+
+@keyframes screen-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+@keyframes row-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+
+@keyframes sheet-in {
+  from {
+    transform: translateY(100dvh);
+  }
+}
+
+@keyframes sheet-out {
+  to {
+    transform: translateY(100dvh);
+  }
+}
+
+@keyframes summary-in {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
+
+@keyframes mark-in {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+}
+
+@keyframes check-draw {
+  from {
+    stroke-dashoffset: 24;
+  }
+
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes bar-fill {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+@keyframes bar-grow {
+  from {
+    transform: scaleY(0);
+  }
+}
+
+@keyframes line-reveal {
+  from {
+    clip-path: inset(-12px 100% -12px -12px);
+  }
+
+  to {
+    clip-path: inset(-12px);
+  }
+}
+
+/* Die Punkte sind über translate mittig gesetzt, das muss in der Animation erhalten bleiben. */
+@keyframes dot-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.3);
+  }
+}
+
+/* „Bewegung reduzieren" am iPhone: alles steht sofort an seinem Platz. */
 @media (prefers-reduced-motion: reduce) {
-  .btn {
-    transition: none;
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0s !important;
+    transition-duration: 0.01ms !important;
+    transition-delay: 0s !important;
   }
 }
 

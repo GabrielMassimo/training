@@ -40,6 +40,7 @@ GitHub Pages gibt es im kostenlosen Tarif nur für öffentliche Repos. Deshalb g
 - `src/Calendar.tsx` – Monatskalender im Verlauf: ein Punkt je Training (gefüllt für Oberkörper, Ring für Unterkörper), ein Tipp auf den Tag öffnet das Training
 - `src/BodyWeightCard.tsx` – Karte „Körpergewicht" auf dem Startbildschirm: letzter Wert, Eintragen, Hinweis nach einer Woche
 - `src/WeightInput.tsx` – Eingabefeld für ein Gewicht, gemeinsam für Workout und Körpergewicht
+- `src/motion.tsx` – Helfer für Bewegung: Zahl rollt bei einer Änderung (`useRoll`), Zahl zählt hoch (`useCountUp`), Haken zeichnet sich (`DrawnCheck`), Abfrage von „Bewegung reduzieren" (`reducedMotion`)
 - `src/TabBar.tsx` – Leiste am unteren Rand (Start, Verlauf, Statistik, Übungen). Während eines Workouts und in der Zusammenfassung ist sie ausgeblendet.
 - `src/charts.tsx` – Diagramme (Balken, Linie, kleine Verlaufslinie), selbst gebaut ohne Zusatzbibliothek
 - `src/figures.ts` – Strichfiguren zu den 32 Übungen des Repertoires: pro Übung eine Funktion, die aus dem Stand der Bewegung (0 bis 1) die Linien berechnet
@@ -90,6 +91,15 @@ Ruhig, schlicht, hochwertig. Im Zweifel weniger.
 - Texte kurz, ohne Ausrufezeichen, Knöpfe beginnen mit einem Verb.
 - Diagramme: eine Datenfarbe (Bernstein). Der gewählte Balken oder Punkt ist kräftig, der Rest zurückgenommen. Darunter steht in Worten, was gewählt ist; Antippen wählt einen anderen. Bernstein und Grün nie als zwei Datenfarben nebeneinander, sie sind sich zu ähnlich (nachgemessen). Hilfslinien dünn und durchgezogen, nur die Ziellinie gestrichelt.
 
+### Bewegung
+
+- Kurz und ruhig: 0,2 bis 0,45 Sekunden, Kurve `--ease`. Bewegung zeigt, was gerade passiert (aufklappen, abhaken, Bildschirm wechseln). Nichts läuft in Dauerschleife, einzige Ausnahme ist die Figur auf der offenen Übungskarte.
+- Die Animationen stehen in `src/styles.css`, die Abläufe im Abschnitt „Bewegung". Animationen beim Erscheinen laufen mit `backwards`, damit danach nichts an den Elementen hängen bleibt.
+- „Bewegung reduzieren": Eine Regel am Ende des Abschnitts stellt alle Dauern auf null. Bewegung im Code fragt vorher `reducedMotion()` aus `src/motion.tsx`.
+- Kein Ablauf wartet darauf, dass eine Animation endet. Das Verwerfen eines Workouts läuft über einen Zeitgeber (`SHEET_OUT_MS` in `src/App.tsx`).
+- Das Workout liegt als Blatt über den Bereichen: `src/App.tsx` hält den Zustand `sheet` (in, open, out). Solange das Blatt fährt, bleibt der Bildschirm darunter als `.underlay` stehen.
+- Im Workout sind Zeile und Karte jeder Übung immer beide da (`.fold`), die zugeklappte Hälfte ist `inert`. Nicht auf „entweder Zeile oder Karte" zurückbauen, sonst springt die Liste wieder.
+
 ### Figuren zu den Übungen
 
 - Die Figur gehört zur Kennung der Übung (`id`). Eine neue Übung im Repertoire (`src/catalog.ts`) bekommt auch eine Figur in `src/figures.ts`. Eigene Übungen haben keine.
@@ -107,6 +117,7 @@ Ruhig, schlicht, hochwertig. Im Zweifel weniger.
    - ✅ Zusatz: Körpergewicht eintragen (Startbildschirm, Hinweis einmal pro Woche) und Verlauf in der Statistik
 6. ✅ Übungen in der App verwalten: Reiter „Übungen" mit Reihenfolge, Bearbeiten, Entfernen, Grundrepertoire (32 Übungen mit je drei Tipps) und eigener Übung. Übungen mit dem eigenen Körpergewicht zählen Wiederholungen statt kg. Übungen nach Zeit (zum Beispiel Unterarmstütz) gibt es noch nicht.
    - ✅ Zusatz: Strichfiguren zu allen 32 Übungen des Repertoires, bewegt auf der Übungskarte im Workout, als Standbild in den Listen
+   - ✅ Zusatz: Animationen in der ganzen App (Workout schiebt sich herein, Karten klappen auf, Haken und Zahlen bewegen sich, Diagramme zeichnen sich). In der Zusammenfassung steht dazu das Wochenziel.
    - ✅ Korrektur: Das bisherige Bankdrücken ist Schrägbankdrücken, der bisherige Rückenstrecker ist Hyperextensions (am schrägen Polster, Gewicht vor der Brust). Die Werte sind umgezogen. Bankdrücken flach steht im Repertoire, der Rückenstrecker am Gerät ohne Wert am Ende des Oberkörper-Workouts.
 7. Sync mit Supabase
 

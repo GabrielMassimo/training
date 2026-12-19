@@ -4,6 +4,16 @@ Alle spürbaren Änderungen an der App, die neuesten oben.
 
 ## 2026-12-19
 
+### Animationen
+
+- Workout starten: Der Workout-Bildschirm schiebt sich von unten über den Startbildschirm, die Übungen erscheinen nacheinander. Beim Verwerfen fährt er wieder nach unten weg.
+- Im Workout klappt die Übungskarte weich auf und zu. Beim Abhaken zeichnet sich der Haken, und unter der Stoppuhr wächst eine grüne Linie mit jeder erledigten Übung.
+- Plus und Minus: Die Zahl rollt ein kleines Stück nach oben oder unten.
+- Workout beenden: Das Workout blendet aus, die Zusammenfassung ein. Dort zeichnet sich der Haken, und die Dauer zählt hoch.
+- Neu in der Zusammenfassung: „Diese Woche" mit dem Wochenziel. Der Balken des eben beendeten Trainings füllt sich.
+- Start, Verlauf, Statistik und Übungen blenden beim Wechseln kurz ein. In der Statistik wachsen die Balken, und die Linien zeichnen sich von links.
+- Ist am iPhone „Bewegung reduzieren" eingeschaltet, steht alles sofort an seinem Platz.
+
 ### Kalender im Verlauf
 
 - Im Verlauf steht oben ein Kalender des Monats. Jeder Trainingstag hat einen Punkt: gefüllt für Oberkörper, als Ring für Unterkörper. Der heutige Tag ist eingekreist.

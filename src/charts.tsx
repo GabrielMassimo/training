@@ -1,4 +1,4 @@
-import { useState, type PointerEvent } from 'react'
+import { useEffect, useState, type CSSProperties, type PointerEvent } from 'react'
 
 /*
  * Diagramme ohne Zusatzbibliothek. Regeln:
@@ -60,7 +60,13 @@ export function BarChart({ name, bars, max, ticks }: BarChartProps) {
               onFocus={() => setPickedKey(bar.key)}
               onPointerEnter={(e) => e.pointerType === 'mouse' && setPickedKey(bar.key)}
             >
-              {bar.value > 0 && <span className="chart__bar" style={{ height: percent(bar.value) }} />}
+              {bar.value > 0 && (
+                <span
+                  className="chart__bar"
+                  // --i: Platz des Balkens, damit die Balken beim Öffnen nacheinander wachsen
+                  style={{ height: percent(bar.value), '--i': i } as CSSProperties}
+                />
+              )}
             </button>
           ))}
         </div>
@@ -102,6 +108,14 @@ export function LineChart({ name, points, min, max, ticks, hollowLabel }: LineCh
   const found = points.findIndex((p) => p.key === pickedKey)
   const picked = found >= 0 ? found : points.length - 1
 
+  // Nur direkt nach dem Öffnen zeichnet sich die Linie. Danach erscheinen Punkte sofort,
+  // sonst käme der gewählte Punkt bei jedem Antippen verzögert.
+  const [fresh, setFresh] = useState(true)
+  useEffect(() => {
+    const id = window.setTimeout(() => setFresh(false), 1200)
+    return () => window.clearTimeout(id)
+  }, [])
+
   const xs = points.map((p) => p.x)
   const y = (value: number) => (max === min ? 50 : (1 - (value - min) / (max - min)) * 100)
 
@@ -118,7 +132,7 @@ export function LineChart({ name, points, min, max, ticks, hollowLabel }: LineCh
   }
 
   return (
-    <div className="chart">
+    <div className={fresh ? 'chart is-fresh' : 'chart'}>
       <div className="chart__plot chart__plot--line" role="img" aria-label={name}>
         {ticks.map((tick) => (
           <div key={tick.value} className="chart__grid" style={{ top: `${y(tick.value)}%` }}>
@@ -138,7 +152,8 @@ export function LineChart({ name, points, min, max, ticks, hollowLabel }: LineCh
               <span
                 key={p.key}
                 className={`chart__dot${p.hollow ? ' is-hollow' : ''}${i === picked ? ' is-picked' : ''}`}
-                style={{ left: `${xs[i]}%`, top: `${y(p.value)}%` }}
+                // --x: Lage von links, damit die Punkte mit der Linie erscheinen
+                style={{ left: `${xs[i]}%`, top: `${y(p.value)}%`, '--x': xs[i] } as CSSProperties}
               />
             ) : null,
           )}

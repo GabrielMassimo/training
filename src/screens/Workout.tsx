@@ -1,19 +1,23 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { Check, Minus, Plus } from 'lucide-react'
+import { Minus, Plus } from 'lucide-react'
 import { db, WORKOUT_NAMES, type Entry, type Exercise, type Session } from '../db'
-import { adjustWeight, cycleStep, discardWorkout, setDone, setWeight } from '../actions'
+import { adjustWeight, cycleStep, setDone, setWeight } from '../actions'
 import { loadExercises } from '../queries'
 import { ExerciseFigure } from '../ExerciseFigure'
 import { formatAmount, formatClock, formatKg, parseAmount, unitLabel } from '../format'
 import { WeightInput } from '../WeightInput'
+import { DrawnCheck, useRoll } from '../motion'
 
 interface Props {
   session: Session
+  /** true = eben über „Workout starten" geöffnet: die Übungen erscheinen nacheinander */
+  fresh: boolean
   onFinish: (session: Session) => void
+  onDiscard: (session: Session) => void
 }
 
-export function Workout({ session, onFinish }: Props) {
+export function Workout({ session, fresh, onFinish, onDiscard }: Props) {
   const exercises = useLiveQuery(() => loadExercises(session.workout), [session.workout])
   const entries = useLiveQuery(
     () => db.entries.where('sessionId').equals(session.id).toArray(),
@@ -46,24 +50,49 @@ export function Workout({ session, onFinish }: Props) {
           </p>
         </div>
         <Clock startedAt={session.startedAt} />
+        <span
+          className="workout-head__progress"
+          style={{ transform: `scaleX(${exercises.length > 0 ? doneCount / exercises.length : 0})` }}
+          aria-hidden="true"
+        />
       </header>
 
-      <ul className="exercise-list">
-        {exercises.map((ex) => (
-          <li key={ex.id}>
-            {openId === ex.id ? (
-              <ExerciseCard
-                session={session}
-                exercise={ex}
-                entry={entryOf.get(ex.id)}
-                onCollapse={() => setPicked(null)}
-                onDone={() => setPicked(undefined)}
-              />
-            ) : (
-              <ExerciseRow exercise={ex} entry={entryOf.get(ex.id)} onOpen={() => setPicked(ex.id)} />
-            )}
-          </li>
-        ))}
+      {/*
+        Zeile und Karte jeder Übung sind beide da, eine von beiden ist zugeklappt.
+        So kann die Karte weich aufgehen, statt umzuspringen. Die zugeklappte Hälfte
+        ist mit inert für Finger, Tastatur und Vorlese-Funktionen nicht vorhanden.
+      */}
+      <ul className={fresh ? 'exercise-list is-fresh' : 'exercise-list'}>
+        {exercises.map((ex, i) => {
+          const open = openId === ex.id
+          return (
+            <li
+              key={ex.id}
+              className={open ? 'item is-open' : 'item'}
+              style={{ '--i': Math.min(i, 8) } as CSSProperties}
+            >
+              <div className={open ? 'fold' : 'fold is-open'} inert={open}>
+                <div className="fold__in">
+                  <ExerciseRow
+                    exercise={ex}
+                    entry={entryOf.get(ex.id)}
+                    onOpen={() => setPicked(ex.id)}
+                  />
+                </div>
+              </div>
+              <div className={open ? 'fold is-open' : 'fold'} inert={!open}>
+                <ExerciseCard
+                  session={session}
+                  exercise={ex}
+                  entry={entryOf.get(ex.id)}
+                  active={open}
+                  onCollapse={() => setPicked(null)}
+                  onDone={() => setPicked(undefined)}
+                />
+              </div>
+            </li>
+          )
+        })}
       </ul>
 
       <footer className="workout-foot">
@@ -85,7 +114,7 @@ export function Workout({ session, onFinish }: Props) {
             <button className="btn btn--outline" onClick={() => setEnding(false)}>
               Weiter trainieren
             </button>
-            <button className="btn btn--text" onClick={() => discardWorkout(session)}>
+            <button className="btn btn--text" onClick={() => onDiscard(session)}>
               Workout verwerfen
             </button>
           </div>
@@ -132,7 +161,7 @@ function ExerciseRow({
   return (
     <button className={done ? 'row is-done' : 'row'} onClick={onOpen} aria-expanded="false">
       <span className="row__name">
-        {done && <Check className="row__check" size={18} strokeWidth={1.75} aria-label="Erledigt" />}
+        {done && <DrawnCheck className="row__check" size={18} strokeWidth={1.75} label="Erledigt" />}
         {exercise.name}
       </span>
       <span className="row__weight num">
@@ -146,18 +175,27 @@ function ExerciseCard({
   session,
   exercise,
   entry,
+  active,
   onCollapse,
   onDone,
 }: {
   session: Session
   exercise: Exercise
   entry: Entry | undefined
+  /** true = die Karte ist aufgeklappt. Nur dann bewegt sich die Figur. */
+  active: boolean
   onCollapse: () => void
   onDone: () => void
 }) {
   const [editing, setEditing] = useState(false)
   const weight = entry?.weight ?? exercise.weight
   const done = entry?.done ?? false
+  const valueRef = useRoll<HTMLSpanElement>(weight)
+
+  // Eine zugeklappte Karte merkt sich keine offene Eingabe.
+  useEffect(() => {
+    if (!active) setEditing(false)
+  }, [active])
 
   // Übungen mit dem eigenen Körpergewicht: statt kg zählen die Wiederholungen.
   const reps = exercise.unit === 'reps'
@@ -189,7 +227,7 @@ function ExerciseCard({
             {exercise.name}
           </button>
         </h2>
-        <ExerciseFigure id={exercise.id} size={64} animated />
+        <ExerciseFigure id={exercise.id} size={64} animated={active} />
       </div>
 
       <div className="exercise__meta">
@@ -241,7 +279,9 @@ function ExerciseCard({
                   : `${formatKg(weight)} Kilo. Tippen, um das Gewicht direkt einzugeben.`
             }
           >
-            <span className="weight__value num">{weight !== null ? formatKg(weight) : '–'}</span>
+            <span ref={valueRef} className="weight__value num">
+              {weight !== null ? formatKg(weight) : '–'}
+            </span>
             <span className="weight__unit">{unitLabel(exercise.unit)}</span>
           </button>
         )}

@@ -59,6 +59,14 @@ export interface HistoryItem {
   count: number
 }
 
+/** Wie viele beendete Trainings in der Woche liegen, zu der t gehört. */
+export async function countWeek(t: number): Promise<number> {
+  const start = startOfWeek(t)
+  const end = addDays(start, 7)
+  const finished = await finishedSessions()
+  return finished.filter((s) => s.startedAt >= start && s.startedAt < end).length
+}
+
 /** Alle beendeten Trainings, das neueste zuerst. */
 export async function loadHistory(): Promise<HistoryItem[]> {
   const sessions = await db.sessions.orderBy('startedAt').reverse().toArray()
