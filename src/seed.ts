@@ -1,0 +1,183 @@
+import type { Exercise, WorkoutId } from './db'
+
+type Seed = Pick<Exercise, 'id' | 'name' | 'weight' | 'step' | 'tips' | 'setting'>
+
+// Startwerte aus den Sport-Notizen (Stand Dezember 2026).
+// Die Tipps bei "Rudern eng" und "Reverse Butterfly" stammen aus den Notizen, der Rest sind übliche Hinweise.
+const upper: Seed[] = [
+  {
+    id: 'rueckenstrecker',
+    name: 'Rückenstrecker',
+    weight: 18,
+    step: 2.5,
+    setting: 'Einstellung 6',
+    tips: [
+      'Rücken gerade halten',
+      'Langsam aufrichten, nicht überstrecken',
+      'Ohne Schwung arbeiten',
+    ],
+  },
+  {
+    id: 'rudern-eng',
+    name: 'Rudern eng',
+    weight: 47.5,
+    step: 2.5,
+    tips: [
+      'Beine fast ausgestreckt',
+      'Rücken leicht einkrümmen',
+      'Griff zum Bauch ziehen, Ellenbogen eng',
+    ],
+  },
+  {
+    id: 'reverse-butterfly',
+    name: 'Reverse Butterfly',
+    weight: 22.5,
+    step: 2.5,
+    tips: [
+      'Ellenbogen nach außen drehen',
+      'Arme nicht überstrecken',
+      'Schultern unten lassen',
+    ],
+  },
+  {
+    id: 'butterfly',
+    name: 'Butterfly',
+    weight: 30,
+    step: 2.5,
+    tips: [
+      'Ellenbogen leicht gebeugt lassen',
+      'Schultern hinten und unten halten',
+      'Langsam zurückführen',
+    ],
+  },
+  {
+    id: 'bankdruecken',
+    name: 'Bankdrücken',
+    weight: 24,
+    step: 1,
+    tips: [
+      'Schulterblätter zusammen, fest auf die Bank',
+      'Füße fest am Boden',
+      'Kontrolliert zur Brustmitte senken',
+    ],
+  },
+  {
+    id: 'bizepscurls',
+    name: 'Bizepscurls',
+    weight: 15,
+    step: 2.5,
+    tips: [
+      'Ellenbogen bleiben am Körper',
+      'Kein Schwung aus dem Rücken',
+      'Langsam ablassen',
+    ],
+  },
+  {
+    id: 'trizepsdruecken',
+    name: 'Trizepsdrücken am Kabel',
+    weight: 15,
+    step: 2.5,
+    tips: [
+      'Ellenbogen eng am Körper fixieren',
+      'Nur die Unterarme bewegen',
+      'Unten ganz strecken, langsam zurück',
+    ],
+  },
+  {
+    id: 'brustpresse',
+    name: 'Brustpresse',
+    weight: 27,
+    step: 2.5,
+    tips: [
+      'Griffe auf Brusthöhe einstellen',
+      'Schulterblätter bleiben an der Lehne',
+      'Arme nicht ganz durchstrecken',
+    ],
+  },
+  {
+    id: 'latzug',
+    name: 'Latzug',
+    weight: 26.5,
+    step: 2.5,
+    tips: [
+      'Brust raus, leicht zurücklehnen',
+      'Stange zur oberen Brust ziehen',
+      'Schultern tief, Ellenbogen nach unten',
+    ],
+  },
+]
+
+const lower: Seed[] = [
+  {
+    id: 'beinpresse',
+    name: 'Beinpresse',
+    weight: 89.5,
+    step: 2.5,
+    tips: [
+      'Füße schulterbreit auf die Platte',
+      'Knie nicht ganz durchstrecken',
+      'Unterer Rücken bleibt am Polster',
+    ],
+  },
+  {
+    id: 'beinstrecker',
+    name: 'Beinstrecker',
+    weight: null,
+    step: 2.5,
+    tips: [
+      'Knie auf Höhe der Drehachse',
+      'Oben kurz halten',
+      'Langsam ablassen',
+    ],
+  },
+  {
+    id: 'beinbeuger',
+    name: 'Beinbeuger',
+    weight: null,
+    step: 2.5,
+    tips: [
+      'Polster knapp über der Ferse',
+      'Hüfte bleibt am Polster',
+      'Langsam zurückführen',
+    ],
+  },
+  {
+    id: 'adduktoren',
+    name: 'Adduktoren',
+    weight: null,
+    step: 2.5,
+    tips: [
+      'Rücken an der Lehne',
+      'Kontrolliert schließen',
+      'Langsam öffnen, nicht zurückschnellen lassen',
+    ],
+  },
+  {
+    id: 'abduktoren',
+    name: 'Abduktoren',
+    weight: null,
+    step: 2.5,
+    tips: [
+      'Rücken an der Lehne',
+      'Aus der Hüfte nach außen drücken',
+      'Außen kurz halten',
+    ],
+  },
+  {
+    id: 'wadenheben',
+    name: 'Wadenheben',
+    weight: null,
+    step: 2.5,
+    tips: [
+      'Fußballen auf der Kante',
+      'Ganz hochdrücken, kurz halten',
+      'Ferse langsam tief absenken',
+    ],
+  },
+]
+
+export function seedExercises(now: number): Exercise[] {
+  const build = (workout: WorkoutId, list: Seed[]): Exercise[] =>
+    list.map((e, position) => ({ ...e, workout, position, updatedAt: now }))
+  return [...build('upper', upper), ...build('lower', lower)]
+}

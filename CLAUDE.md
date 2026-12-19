@@ -41,6 +41,7 @@ Befehle: `npm run dev` (Vorschau auf http://localhost:5173), `npm run build` (pr
 - Ein laufendes Workout ist eine Session mit `endedAt: null`. Es gibt höchstens eine.
 - Gewichte stehen während des Workouts als Einträge (`entries`) in der Datenbank. Erst beim Beenden wird das Gewicht an der Übung übernommen, nicht erledigte Einträge werden gelöscht.
 - Jede Übung hat ihre eigene Schrittweite für Plus/Minus (0,5 · 1 · 2,5 · 5 kg).
+- Änderungen an einem Eintrag immer in der Datenbank-Transaktion aus dem gespeicherten Stand berechnen (siehe `saveEntry` in `src/actions.ts`), nie aus dem Stand auf dem Bildschirm. Sonst gehen bei schnellem Tippen Schritte verloren.
 - Änderungen am Datenbank-Schema nur über eine neue `db.version(n)`, nie die alte Version umschreiben.
 
 ## Design „Apotheke"
@@ -68,7 +69,7 @@ Ruhig, schlicht, hochwertig. Im Zweifel weniger.
 ## Plan
 
 1. ✅ Grundgerüst: Repo, Projektregeln, Changelog
-2. Minimalversion: zwei Workouts, Stoppuhr, Gewichte, Tipps, Speichern
+2. ✅ Minimalversion: zwei Workouts, Stoppuhr, Gewichte, Tipps, Speichern
 3. Aufs iPhone: GitHub-Konto, online stellen, Homescreen, Offline-Test, Export-Knopf
 4. Verlauf aller Trainings, alte Werte aus den Notizen
 5. Statistiken: Gewichtsverlauf pro Übung, Trainings pro Woche, Trainingsdauer

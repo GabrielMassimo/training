@@ -1,0 +1,70 @@
+const kg = new Intl.NumberFormat('de-DE', { maximumFractionDigits: 2 })
+
+export const formatKg = (n: number) => kg.format(n)
+
+export const roundKg = (n: number) => Math.round(n * 100) / 100
+
+/** Liest eine Eingabe wie "47,5" oder "47.5". null = keine gültige Zahl. */
+export function parseKg(text: string): number | null {
+  const t = text.trim().replace(',', '.')
+  if (t === '') return null
+  const n = Number(t)
+  if (!Number.isFinite(n) || n < 0 || n > 999) return null
+  return roundKg(n)
+}
+
+/** Stoppuhr-Anzeige: 24:18 oder 1:02:07 */
+export function formatClock(ms: number): string {
+  const total = Math.max(0, Math.floor(ms / 1000))
+  const h = Math.floor(total / 3600)
+  const m = Math.floor((total % 3600) / 60)
+  const s = total % 60
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return h > 0 ? `${h}:${pad(m)}:${pad(s)}` : `${pad(m)}:${pad(s)}`
+}
+
+export function formatMinutes(ms: number): string {
+  return `${Math.max(1, Math.round(ms / 60000))} Min.`
+}
+
+const longDate = new Intl.DateTimeFormat('de-DE', { weekday: 'long', day: 'numeric', month: 'long' })
+const shortDate = new Intl.DateTimeFormat('de-DE', { weekday: 'short', day: 'numeric', month: 'short' })
+const weekday = new Intl.DateTimeFormat('de-DE', { weekday: 'long' })
+const dayMonth = new Intl.DateTimeFormat('de-DE', { day: 'numeric', month: 'long' })
+
+export const formatLongDate = (t: number) => longDate.format(t)
+export const formatShortDate = (t: number) => shortDate.format(t)
+
+function startOfDay(t: number): number {
+  const d = new Date(t)
+  d.setHours(0, 0, 0, 0)
+  return d.getTime()
+}
+
+/** Montag, 0 Uhr der Woche, in der t liegt */
+export function startOfWeek(t: number): number {
+  const d = new Date(startOfDay(t))
+  d.setDate(d.getDate() - ((d.getDay() + 6) % 7))
+  return d.getTime()
+}
+
+/** "heute", "gestern", "am Mittwoch" oder "am 3. Dezember" */
+export function formatLastTime(t: number, now: number): string {
+  const days = Math.round((startOfDay(now) - startOfDay(t)) / 86_400_000)
+  if (days <= 0) return 'heute'
+  if (days === 1) return 'gestern'
+  if (days < 7) return `am ${weekday.format(t)}`
+  return `am ${dayMonth.format(t)}`
+}
+
+export function newId(): string {
+  if (typeof crypto.randomUUID === 'function') return crypto.randomUUID()
+  // Ersatz für Seiten ohne https (z. B. Test im WLAN): gleiche Form wie eine UUID v4
+  const b = crypto.getRandomValues(new Uint8Array(16))
+  b[6] = (b[6] & 0x0f) | 0x40
+  b[8] = (b[8] & 0x3f) | 0x80
+  const h = Array.from(b, (x) => x.toString(16).padStart(2, '0'))
+  return [h.slice(0, 4), h.slice(4, 6), h.slice(6, 8), h.slice(8, 10), h.slice(10)]
+    .map((part) => part.join(''))
+    .join('-')
+}
