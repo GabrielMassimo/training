@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
-import { WORKOUT_NAMES, type BodyWeight, type WorkoutId } from '../db'
+import { WORKOUT_NAMES, type BodyWeight, type Unit, type WorkoutId } from '../db'
 import { deleteBodyWeight } from '../actions'
 import {
   loadBodyWeights,
@@ -14,6 +14,7 @@ import {
 } from '../queries'
 import { BarChart, LineChart, Sparkline, barScale, lineScale } from '../charts'
 import {
+  formatAmount,
   formatDay,
   formatDecimal,
   formatDelta,
@@ -22,6 +23,7 @@ import {
   formatMinutes,
   formatShortDate,
   toMinutes,
+  unitLabel,
 } from '../format'
 
 /** Was in der Statistik geöffnet ist. null = die Übersicht. */
@@ -255,7 +257,7 @@ function Trends({ workout, trends, onSelect }: TrendsProps) {
   if (trends.length === 0) return null
   return (
     <section>
-      <h2 className="section-title">Gewichtsverlauf {WORKOUT_NAMES[workout]}</h2>
+      <h2 className="section-title">Übungen {WORKOUT_NAMES[workout]}</h2>
       <ul>
         {trends.map((trend) => {
           const curve = curveOfTrend(trend)
@@ -267,6 +269,7 @@ function Trends({ workout, trends, onSelect }: TrendsProps) {
                 <span className="hrow__main">
                   <span className="hrow__title">{trend.name}</span>
                   <span className="sub num">
+                    {trend.removed && 'nicht mehr dabei · '}
                     {curve.length === 1 ? (
                       first.t === null ? (
                         'vor der App'
@@ -275,7 +278,7 @@ function Trends({ workout, trends, onSelect }: TrendsProps) {
                       )
                     ) : (
                       <>
-                        <Delta kg={last.weight - first.weight} /> seit{' '}
+                        <Delta change={last.weight - first.weight} unit={trend.unit} /> seit{' '}
                         {first.t === null ? 'Beginn' : formatDay(first.t)}
                       </>
                     )}
@@ -283,7 +286,7 @@ function Trends({ workout, trends, onSelect }: TrendsProps) {
                 </span>
                 <span className="hrow__side num">
                   <Sparkline points={curve.map((p) => ({ x: p.x, value: p.weight }))} />
-                  <span className="hrow__value">{formatKg(last.weight)} kg</span>
+                  <span className="hrow__value">{formatAmount(last.weight, trend.unit)}</span>
                   <ChevronRight size={18} strokeWidth={1.5} aria-hidden="true" />
                 </span>
               </button>
@@ -296,8 +299,10 @@ function Trends({ workout, trends, onSelect }: TrendsProps) {
 }
 
 /** Veränderung mit Vorzeichen. Eine Steigerung ist grün. */
-function Delta({ kg }: { kg: number }) {
-  return <span className={kg > 0 ? 'delta is-up' : 'delta'}>{formatDelta(kg)}</span>
+function Delta({ change, unit }: { change: number; unit: Unit }) {
+  return (
+    <span className={change > 0 ? 'delta is-up' : 'delta'}>{formatDelta(change, unit)}</span>
+  )
 }
 
 function ExerciseDetail({ exerciseId, onBack }: { exerciseId: string; onBack: () => void }) {
@@ -314,9 +319,10 @@ function ExerciseDetail({ exerciseId, onBack }: { exerciseId: string; onBack: ()
   const curve = curveOfTrend(trend)
   const first = curve[0]
   const last = curve[curve.length - 1]
+  const { unit } = trend
   const scale = lineScale(
     curve.map((p) => p.weight),
-    [1, 2.5, 5, 10, 20, 25, 50, 100],
+    unit === 'reps' ? [1, 2, 5, 10, 20, 50] : [1, 2.5, 5, 10, 20, 25, 50, 100],
   )
 
   return (
@@ -327,7 +333,10 @@ function ExerciseDetail({ exerciseId, onBack }: { exerciseId: string; onBack: ()
       </button>
 
       <header className="home-head">
-        <p className="accent-label">{WORKOUT_NAMES[trend.workout]}</p>
+        <p className="accent-label">
+          {WORKOUT_NAMES[trend.workout]}
+          {trend.removed && ' · nicht mehr dabei'}
+        </p>
         <h1>{trend.name}</h1>
         <p className="sub num">
           {points.length === 0
@@ -342,7 +351,7 @@ function ExerciseDetail({ exerciseId, onBack }: { exerciseId: string; onBack: ()
         <div className="figure">
           <p className="figure__value">
             {formatKg(last.weight)}
-            <span className="figure__unit">kg</span>
+            <span className="figure__unit">{unitLabel(unit)}</span>
           </p>
           <p className="sub num">
             {curve.length === 1 ? (
@@ -353,7 +362,7 @@ function ExerciseDetail({ exerciseId, onBack }: { exerciseId: string; onBack: ()
               )
             ) : (
               <>
-                <Delta kg={last.weight - first.weight} /> seit{' '}
+                <Delta change={last.weight - first.weight} unit={trend.unit} /> seit{' '}
                 {first.t === null ? 'Beginn' : 'dem ersten Training'}
               </>
             )}
@@ -361,12 +370,12 @@ function ExerciseDetail({ exerciseId, onBack }: { exerciseId: string; onBack: ()
         </div>
         {curve.length > 1 && (
           <LineChart
-            name={`Gewichtsverlauf ${trend.name}: von ${formatKg(first.weight)} kg auf ${formatKg(last.weight)} kg`}
+            name={`Verlauf ${trend.name}: von ${formatAmount(first.weight, unit)} auf ${formatAmount(last.weight, unit)}`}
             points={curve.map((p) => ({
               key: p.key,
               x: p.x,
               value: p.weight,
-              label: `${p.t === null ? 'Vor der App' : formatShortDate(p.t)} · ${formatKg(p.weight)} kg`,
+              label: `${p.t === null ? 'Vor der App' : formatShortDate(p.t)} · ${formatAmount(p.weight, unit)}`,
               hollow: p.t === null,
             }))}
             min={scale.min}
@@ -383,13 +392,15 @@ function ExerciseDetail({ exerciseId, onBack }: { exerciseId: string; onBack: ()
           {[...points].reverse().map((p) => (
             <li key={p.sessionId}>
               <span>{formatShortDate(p.t)}</span>
-              <span className="num">{formatKg(p.weight)} kg</span>
+              <span className="num">{formatAmount(p.weight, unit)}</span>
             </li>
           ))}
           {earlier.length > 0 && (
             <li>
               <span>Vor der App</span>
-              <span className="num">{earlier.map(formatKg).join(' → ')} kg</span>
+              <span className="num">
+                {earlier.map(formatKg).join(' → ')} {unitLabel(unit)}
+              </span>
             </li>
           )}
         </ul>

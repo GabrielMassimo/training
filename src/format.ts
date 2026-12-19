@@ -1,3 +1,5 @@
+import type { Unit } from './db'
+
 const kg = new Intl.NumberFormat('de-DE', { maximumFractionDigits: 2 })
 
 export const formatKg = (n: number) => kg.format(n)
@@ -24,6 +26,19 @@ export function parseKg(text: string): number | null {
   return roundKg(n)
 }
 
+/** "kg" oder "Wdh." */
+export const unitLabel = (unit: Unit = 'kg') => (unit === 'reps' ? 'Wdh.' : 'kg')
+
+/** Wert mit Einheit: "47,5 kg" oder "8 Wdh." */
+export const formatAmount = (n: number, unit: Unit = 'kg') => `${formatKg(n)} ${unitLabel(unit)}`
+
+/** Liest eine Eingabe passend zur Einheit. Wiederholungen sind ganze Zahlen. */
+export function parseAmount(text: string, unit: Unit = 'kg'): number | null {
+  const n = parseKg(text)
+  if (n === null) return null
+  return unit === 'reps' ? Math.round(n) : n
+}
+
 /** Stoppuhr-Anzeige: 24:18 oder 1:02:07 */
 export function formatClock(ms: number): string {
   const total = Math.max(0, Math.floor(ms / 1000))
@@ -46,11 +61,11 @@ const oneDecimal = new Intl.NumberFormat('de-DE', { maximumFractionDigits: 1 })
 /** Zahl mit höchstens einer Nachkommastelle: "2,3" */
 export const formatDecimal = (n: number) => oneDecimal.format(n)
 
-/** Veränderung eines Gewichts: "+5 kg", "−2,5 kg" oder "±0 kg" */
-export function formatDelta(kg: number): string {
-  const d = roundKg(kg)
-  if (d === 0) return '±0 kg'
-  return `${d > 0 ? '+' : '−'}${formatKg(Math.abs(d))} kg`
+/** Veränderung eines Werts: "+5 kg", "−2,5 kg", "±0 kg" oder "+2 Wdh." */
+export function formatDelta(change: number, unit: Unit = 'kg'): string {
+  const d = roundKg(change)
+  if (d === 0) return `±0 ${unitLabel(unit)}`
+  return `${d > 0 ? '+' : '−'}${formatAmount(Math.abs(d), unit)}`
 }
 
 const longDate = new Intl.DateTimeFormat('de-DE', { weekday: 'long', day: 'numeric', month: 'long' })

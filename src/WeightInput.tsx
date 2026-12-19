@@ -9,21 +9,25 @@ interface Props {
   onCancel: () => void
   /** Meldet jeden Tastendruck, falls der Aufrufer den Text schon vor dem Bestätigen braucht */
   onChange?: (text: string) => void
+  /** Beschriftung für die Vorlese-Funktion. Ohne Angabe "Gewicht in Kilo". */
+  label?: string
+  /** true = nur ganze Zahlen (Wiederholungen): Tastatur ohne Komma */
+  whole?: boolean
 }
 
 /** Eingabefeld für ein Gewicht mit Zahlentastatur. Übernimmt den Wert beim Verlassen des Felds. */
-export function WeightInput({ initial, onCommit, onCancel, onChange }: Props) {
+export function WeightInput({ initial, onCommit, onCancel, onChange, label, whole }: Props) {
   const [text, setText] = useState(initial)
   const cancelled = useRef(false)
   return (
     <input
       className="weight-input num"
-      inputMode="decimal"
+      inputMode={whole ? 'numeric' : 'decimal'}
       enterKeyHint="done"
       autoFocus
       value={text}
       placeholder="0"
-      aria-label="Gewicht in Kilo"
+      aria-label={label ?? 'Gewicht in Kilo'}
       onChange={(e) => {
         setText(e.target.value)
         onChange?.(e.target.value)

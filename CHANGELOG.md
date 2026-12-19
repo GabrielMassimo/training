@@ -4,6 +4,17 @@ Alle spürbaren Änderungen an der App, die neuesten oben.
 
 ## 2026-12-19
 
+### Übungen verwalten
+
+- Vierter Reiter „Übungen" in der Leiste am unteren Rand. Er zeigt alle Übungen beider Workouts in ihrer Reihenfolge.
+- Reihenfolge ändern: Die Pfeile neben einer Übung schieben sie nach oben oder unten.
+- Bearbeiten: Ein Tipp auf eine Übung öffnet Name, Workout, die drei Tipps und die Geräte-Einstellung.
+- Hinzufügen aus dem Grundrepertoire: 31 übliche Übungen, nach Körperbereich geordnet, jede mit drei Tipps zur Ausführung. Neu sind unter anderem Klimmzüge, Liegestütze, Dips, Schulterdrücken, Kniebeugen und Kreuzheben.
+- Eigene Übung anlegen: mit Name, Workout, bis zu drei Tipps und Geräte-Einstellung.
+- Entfernen: Die Übung verschwindet aus dem Workout, ihre Werte bleiben in Verlauf und Statistik. Unter „Früher dabei" lässt sie sich wieder aufnehmen.
+- Übungen mit dem eigenen Körpergewicht, zum Beispiel Klimmzüge, halten statt kg die Wiederholungen fest. Workout, Verlauf und Statistik zeigen dann „Wdh.".
+- In der Statistik heißen die Abschnitte jetzt „Übungen Oberkörper" und „Übungen Unterkörper".
+
 ### Körpergewicht
 
 - Auf dem Startbildschirm gibt es eine Karte „Körpergewicht". Dort lässt sich das Gewicht eintragen: Zahl tippen oder mit Plus und Minus in Schritten von 0,1 kg verstellen.

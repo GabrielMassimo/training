@@ -3,7 +3,8 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { Check, Minus, Plus } from 'lucide-react'
 import { db, WORKOUT_NAMES, type Entry, type Exercise, type Session } from '../db'
 import { adjustWeight, cycleStep, discardWorkout, setDone, setWeight } from '../actions'
-import { formatClock, formatKg, parseKg } from '../format'
+import { loadExercises } from '../queries'
+import { formatAmount, formatClock, formatKg, parseAmount, unitLabel } from '../format'
 import { WeightInput } from '../WeightInput'
 
 interface Props {
@@ -12,10 +13,7 @@ interface Props {
 }
 
 export function Workout({ session, onFinish }: Props) {
-  const exercises = useLiveQuery(
-    () => db.exercises.where('workout').equals(session.workout).sortBy('position'),
-    [session.workout],
-  )
+  const exercises = useLiveQuery(() => loadExercises(session.workout), [session.workout])
   const entries = useLiveQuery(
     () => db.entries.where('sessionId').equals(session.id).toArray(),
     [session.id],
@@ -136,7 +134,9 @@ function ExerciseRow({
         {done && <Check className="row__check" size={18} strokeWidth={1.75} aria-label="Erledigt" />}
         {exercise.name}
       </span>
-      <span className="row__weight num">{weight !== null ? `${formatKg(weight)} kg` : '–'}</span>
+      <span className="row__weight num">
+        {weight !== null ? formatAmount(weight, exercise.unit) : '–'}
+      </span>
     </button>
   )
 }
@@ -158,10 +158,14 @@ function ExerciseCard({
   const weight = entry?.weight ?? exercise.weight
   const done = entry?.done ?? false
 
+  // Übungen mit dem eigenen Körpergewicht: statt kg zählen die Wiederholungen.
+  const reps = exercise.unit === 'reps'
+  const step = reps ? 1 : exercise.step
+
   const change = (delta: number) => adjustWeight(session, exercise, delta)
 
   const commit = (text: string) => {
-    const value = parseKg(text)
+    const value = parseAmount(text, exercise.unit)
     if (value !== null) void setWeight(session, exercise, value)
     setEditing(false)
   }
@@ -184,26 +188,30 @@ function ExerciseCard({
             {exercise.name}
           </button>
         </h2>
-        <button
-          className="chip num"
-          onClick={() => cycleStep(exercise)}
-          aria-label={`Schrittweite ${formatKg(exercise.step)} Kilo. Tippen zum Ändern.`}
-        >
-          Schritt {formatKg(exercise.step)} kg
-        </button>
+        {!reps && (
+          <button
+            className="chip num"
+            onClick={() => cycleStep(exercise)}
+            aria-label={`Schrittweite ${formatKg(exercise.step)} Kilo. Tippen zum Ändern.`}
+          >
+            Schritt {formatKg(exercise.step)} kg
+          </button>
+        )}
       </div>
 
       <p className="sub num">
         {exercise.weight !== null
-          ? `Zuletzt ${formatKg(exercise.weight)} kg`
-          : 'Noch kein Gewicht eingetragen'}
+          ? `Zuletzt ${formatAmount(exercise.weight, exercise.unit)}`
+          : reps
+            ? 'Noch keine Wiederholungen eingetragen'
+            : 'Noch kein Gewicht eingetragen'}
       </p>
 
       <div className="stepper">
         <button
           className="round"
-          onClick={() => change(-exercise.step)}
-          aria-label="Gewicht verringern"
+          onClick={() => change(-step)}
+          aria-label={reps ? 'Eine Wiederholung weniger' : 'Gewicht verringern'}
         >
           <Minus size={22} strokeWidth={1.5} aria-hidden="true" />
         </button>
@@ -212,22 +220,32 @@ function ExerciseCard({
             initial={weight !== null ? formatKg(weight) : ''}
             onCommit={commit}
             onCancel={() => setEditing(false)}
+            label={reps ? 'Wiederholungen' : undefined}
+            whole={reps}
           />
         ) : (
           <button
             className="weight"
             onClick={() => setEditing(true)}
             aria-label={
-              weight !== null
-                ? `${formatKg(weight)} Kilo. Tippen, um das Gewicht direkt einzugeben.`
-                : 'Gewicht eingeben'
+              weight === null
+                ? reps
+                  ? 'Wiederholungen eingeben'
+                  : 'Gewicht eingeben'
+                : reps
+                  ? `${formatKg(weight)} Wiederholungen. Tippen, um die Zahl direkt einzugeben.`
+                  : `${formatKg(weight)} Kilo. Tippen, um das Gewicht direkt einzugeben.`
             }
           >
             <span className="weight__value num">{weight !== null ? formatKg(weight) : '–'}</span>
-            <span className="weight__unit">kg</span>
+            <span className="weight__unit">{unitLabel(exercise.unit)}</span>
           </button>
         )}
-        <button className="round" onClick={() => change(exercise.step)} aria-label="Gewicht erhöhen">
+        <button
+          className="round"
+          onClick={() => change(step)}
+          aria-label={reps ? 'Eine Wiederholung mehr' : 'Gewicht erhöhen'}
+        >
           <Plus size={22} strokeWidth={1.5} aria-hidden="true" />
         </button>
       </div>
@@ -250,7 +268,13 @@ function ExerciseCard({
       )}
 
       <button className={done ? 'btn btn--outline' : 'btn btn--primary'} onClick={toggleDone}>
-        {done ? 'Doch nicht erledigt' : weight === null ? 'Gewicht eintragen' : 'Erledigt'}
+        {done
+          ? 'Doch nicht erledigt'
+          : weight !== null
+            ? 'Erledigt'
+            : reps
+              ? 'Wiederholungen eintragen'
+              : 'Gewicht eintragen'}
       </button>
     </article>
   )

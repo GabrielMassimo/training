@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Download, Dumbbell } from 'lucide-react'
-import { db, WORKOUT_NAMES, type WorkoutId } from '../db'
+import { db, isActive, WORKOUT_NAMES, type WorkoutId } from '../db'
 import { startWorkout } from '../actions'
 import { saveBackup } from '../backup'
 import {
@@ -17,7 +17,7 @@ import { BodyWeightCard } from '../BodyWeightCard'
 export function Home({ onOpenSession }: { onOpenSession: (sessionId: string) => void }) {
   const sessions = useLiveQuery(() => db.sessions.orderBy('startedAt').reverse().toArray(), [])
   const counts = useLiveQuery(async () => {
-    const all = await db.exercises.toArray()
+    const all = (await db.exercises.toArray()).filter(isActive)
     const count = (w: WorkoutId) => all.filter((e) => e.workout === w).length
     return { upper: count('upper'), lower: count('lower') }
   }, [])
@@ -46,7 +46,7 @@ export function Home({ onOpenSession }: { onOpenSession: (sessionId: string) => 
   const subtitle = (w: WorkoutId) => {
     const last = finished.find((s) => s.workout === w)
     const when = last ? `zuletzt ${formatLastTime(last.startedAt, now)}` : 'noch nie trainiert'
-    return `${counts[w]} Übungen · ${when}`
+    return `${counts[w] === 1 ? '1 Übung' : `${counts[w]} Übungen`} · ${when}`
   }
 
   return (
@@ -79,7 +79,11 @@ export function Home({ onOpenSession }: { onOpenSession: (sessionId: string) => 
           </div>
           <Dumbbell size={22} strokeWidth={1.5} aria-hidden="true" />
         </div>
-        <button className="btn btn--primary" onClick={() => startWorkout(next)}>
+        <button
+          className="btn btn--primary"
+          onClick={() => startWorkout(next)}
+          disabled={counts[next] === 0}
+        >
           Workout starten
         </button>
       </section>
@@ -92,6 +96,7 @@ export function Home({ onOpenSession }: { onOpenSession: (sessionId: string) => 
         <button
           className="btn btn--quiet"
           onClick={() => startWorkout(other)}
+          disabled={counts[other] === 0}
           aria-label={`${WORKOUT_NAMES[other]} starten`}
         >
           Starten

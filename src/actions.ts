@@ -1,4 +1,13 @@
-import { db, type Entry, type Exercise, type Session, type WorkoutId } from './db'
+import {
+  db,
+  isActive,
+  type Entry,
+  type Exercise,
+  type Session,
+  type Unit,
+  type WorkoutId,
+} from './db'
+import type { CatalogItem } from './catalog'
 import { newId, roundKg, startOfDay } from './format'
 
 /** Wählbare Schrittweiten für Plus/Minus in kg */
@@ -144,4 +153,148 @@ export async function saveBodyWeight(weight: number): Promise<void> {
 
 export async function deleteBodyWeight(id: string): Promise<void> {
   await db.bodyWeights.delete(id)
+}
+
+/* Übungen verwalten */
+
+/** Angaben zu einer Übung, wie sie das Formular liefert */
+export interface ExerciseDraft {
+  name: string
+  workout: WorkoutId
+  tips: string[]
+  setting: string
+}
+
+/** Höchstens drei Tipps, jeder einzeilig, ohne leere */
+const cleanTips = (tips: string[]) =>
+  tips
+    .map((tip) => tip.replace(/\s+/g, ' ').trim())
+    .filter((tip) => tip !== '')
+    .slice(0, 3)
+
+/** Der Platz hinter der letzten Übung des Workouts. Nur innerhalb einer Transaktion aufrufen. */
+async function endOf(workout: WorkoutId): Promise<number> {
+  const all = await db.exercises.where('workout').equals(workout).toArray()
+  return all.reduce((max, e) => Math.max(max, e.position), -1) + 1
+}
+
+/**
+ * Nimmt eine Übung aus dem Grundrepertoire ans Ende des Workouts auf.
+ * War sie früher schon dabei, kommt sie mit ihren Werten und Tipps zurück.
+ */
+export async function addFromCatalog(item: CatalogItem, workout: WorkoutId): Promise<void> {
+  const now = Date.now()
+  await db.transaction('rw', db.exercises, async () => {
+    const existing = await db.exercises.get(item.id)
+    const position = await endOf(workout)
+    if (existing) {
+      if (isActive(existing)) return
+      await db.exercises.update(item.id, { workout, position, removedAt: null, updatedAt: now })
+      return
+    }
+    await db.exercises.add({
+      id: item.id,
+      workout,
+      name: item.name,
+      position,
+      weight: null,
+      step: item.step,
+      tips: item.tips,
+      unit: item.unit,
+      updatedAt: now,
+    })
+  })
+}
+
+/** Nimmt eine früher entfernte Übung wieder auf, ans Ende des gewählten Workouts. */
+export async function restoreExercise(id: string, workout: WorkoutId): Promise<void> {
+  const now = Date.now()
+  await db.transaction('rw', db.exercises, async () => {
+    const existing = await db.exercises.get(id)
+    if (!existing || isActive(existing)) return
+    const position = await endOf(workout)
+    await db.exercises.update(id, { workout, position, removedAt: null, updatedAt: now })
+  })
+}
+
+/** Legt eine eigene Übung an. Ihr erster Wert wird im Workout eingetragen. */
+export async function createExercise(draft: ExerciseDraft, unit: Unit): Promise<void> {
+  const now = Date.now()
+  const setting = draft.setting.trim()
+  await db.transaction('rw', db.exercises, async () => {
+    const position = await endOf(draft.workout)
+    await db.exercises.add({
+      id: newId(),
+      workout: draft.workout,
+      name: draft.name.trim(),
+      position,
+      weight: null,
+      step: unit === 'reps' ? 1 : 2.5,
+      tips: cleanTips(draft.tips),
+      ...(setting ? { setting } : {}),
+      unit,
+      updatedAt: now,
+    })
+  })
+}
+
+/** Ändert Name, Workout, Tipps und Geräte-Einstellung. Bei einem Wechsel des Workouts kommt die Übung dort ans Ende. */
+export async function updateExercise(id: string, draft: ExerciseDraft): Promise<void> {
+  const now = Date.now()
+  const setting = draft.setting.trim()
+  await db.transaction('rw', db.exercises, async () => {
+    const existing = await db.exercises.get(id)
+    if (!existing) return
+    const moved =
+      existing.workout !== draft.workout
+        ? { workout: draft.workout, position: await endOf(draft.workout) }
+        : {}
+    await db.exercises.update(id, {
+      name: draft.name.trim(),
+      tips: cleanTips(draft.tips),
+      // undefined entfernt das Feld
+      setting: setting || undefined,
+      ...moved,
+      updatedAt: now,
+    })
+  })
+}
+
+/** Schiebt eine Übung im Workout um einen Platz nach oben (-1) oder nach unten (1). */
+export async function moveExercise(id: string, direction: -1 | 1): Promise<void> {
+  const now = Date.now()
+  await db.transaction('rw', db.exercises, async () => {
+    const exercise = await db.exercises.get(id)
+    if (!exercise || !isActive(exercise)) return
+    const list = (
+      await db.exercises.where('workout').equals(exercise.workout).sortBy('position')
+    ).filter(isActive)
+    const from = list.findIndex((e) => e.id === id)
+    const to = from + direction
+    if (to < 0 || to >= list.length) return
+    list.splice(to, 0, ...list.splice(from, 1))
+    // Plätze neu durchzählen, damit sie lückenlos bleiben
+    for (const [position, e] of list.entries()) {
+      if (e.position !== position) await db.exercises.update(e.id, { position, updatedAt: now })
+    }
+  })
+}
+
+/**
+ * Nimmt eine Übung aus dem Workout. Hat sie schon Werte, bleibt sie für Verlauf und
+ * Statistik erhalten und lässt sich später wieder aufnehmen. Ohne Werte wird sie gelöscht.
+ */
+export async function removeExercise(id: string): Promise<void> {
+  const now = Date.now()
+  await db.transaction('rw', db.exercises, db.entries, async () => {
+    const exercise = await db.exercises.get(id)
+    if (!exercise) return
+    const trained = (await db.entries.where('exerciseId').equals(id).count()) > 0
+    const hasValues = trained || exercise.weight !== null || (exercise.earlier?.length ?? 0) > 0
+    if (hasValues) {
+      await db.exercises.update(id, { removedAt: now, updatedAt: now })
+    } else {
+      await db.exercises.delete(id)
+    }
+  })
 }

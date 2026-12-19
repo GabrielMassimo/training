@@ -1,4 +1,12 @@
-import { db, type BodyWeight, type Session, type WorkoutId } from './db'
+import {
+  db,
+  isActive,
+  type BodyWeight,
+  type Exercise,
+  type Session,
+  type Unit,
+  type WorkoutId,
+} from './db'
 import { addDays, startOfWeek } from './format'
 
 /** Angestrebte Trainings pro Woche */
@@ -15,7 +23,9 @@ const STAT_DURATIONS = 12
 export interface SessionRow {
   id: string
   name: string
+  /** Gewicht in kg oder Wiederholungen, je nach unit */
   weight: number
+  unit: Unit
 }
 
 export interface SessionDetails {
@@ -37,6 +47,7 @@ export async function loadSession(sessionId: string): Promise<SessionDetails | n
       name: exercises[i]?.name ?? 'Entfernte Übung',
       position: exercises[i]?.position ?? Number.MAX_SAFE_INTEGER,
       weight: entry.weight,
+      unit: exercises[i]?.unit ?? 'kg',
     }))
     .sort((a, b) => a.position - b.position)
   return { session, rows }
@@ -90,6 +101,9 @@ export interface ExerciseTrend {
   id: string
   name: string
   workout: WorkoutId
+  unit: Unit
+  /** true = die Übung wurde aus dem Workout genommen, ihre Werte sind noch da */
+  removed: boolean
   /** Gewichte von vor der App, ohne Datum, das älteste zuerst */
   earlier: number[]
   points: TrendPoint[]
@@ -125,12 +139,18 @@ async function loadTrends(finished: Session[]): Promise<ExerciseTrend[]> {
   return (await db.exercises.toArray())
     .filter((ex) => points.has(ex.id) || (ex.earlier?.length ?? 0) > 0)
     .sort(
-      (a, b) => order.indexOf(a.workout) - order.indexOf(b.workout) || a.position - b.position,
+      (a, b) =>
+        order.indexOf(a.workout) - order.indexOf(b.workout) ||
+        // Entfernte Übungen stehen am Ende ihres Workouts
+        Number(!isActive(a)) - Number(!isActive(b)) ||
+        a.position - b.position,
     )
     .map((ex) => ({
       id: ex.id,
       name: ex.name,
       workout: ex.workout,
+      unit: ex.unit ?? 'kg',
+      removed: !isActive(ex),
       earlier: ex.earlier ?? [],
       points: (points.get(ex.id) ?? []).sort((a, b) => a.t - b.t),
     }))
@@ -184,4 +204,10 @@ export async function loadTrend(exerciseId: string): Promise<ExerciseTrend | nul
 /** Alle Einträge des Körpergewichts, der älteste zuerst. */
 export async function loadBodyWeights(): Promise<BodyWeight[]> {
   return db.bodyWeights.orderBy('measuredAt').toArray()
+}
+
+/** Die Übungen eines Workouts, die gerade dabei sind, in ihrer Reihenfolge. */
+export async function loadExercises(workout: WorkoutId): Promise<Exercise[]> {
+  const all = await db.exercises.where('workout').equals(workout).sortBy('position')
+  return all.filter(isActive)
 }

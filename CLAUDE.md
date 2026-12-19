@@ -32,21 +32,25 @@ GitHub Pages gibt es im kostenlosen Tarif nur für öffentliche Repos. Deshalb g
 
 - `src/db.ts` – Datenbank und Datentypen
 - `src/seed.ts` – Startübungen mit Gewichten und Tipps
-- `src/actions.ts` – alles, was Daten verändert (Workout starten, Gewicht setzen, beenden, Training löschen, Körpergewicht eintragen und löschen)
+- `src/catalog.ts` – Grundrepertoire zum Hinzufügen: die Startübungen und 16 weitere übliche Übungen, jede mit drei Tipps, nach Körperbereich geordnet
+- `src/actions.ts` – alles, was Daten verändert (Workout starten, Gewicht setzen, beenden, Training löschen, Körpergewicht eintragen und löschen, Übungen hinzufügen, bearbeiten, verschieben und entfernen)
 - `src/backup.ts` – Sicherungsdatei erstellen („Daten sichern")
 - `src/queries.ts` – alles, was Daten nur liest (ein Training mit seinen Übungen, Liste aller Trainings, Zahlen für die Statistik, Körpergewicht), das Wochenziel `WEEK_GOAL` und der Abstand fürs Wiegen `WEIGH_EVERY_DAYS`
 - `src/format.ts` – Zahlen, Zeiten, Datum in deutscher Schreibweise
 - `src/BodyWeightCard.tsx` – Karte „Körpergewicht" auf dem Startbildschirm: letzter Wert, Eintragen, Hinweis nach einer Woche
 - `src/WeightInput.tsx` – Eingabefeld für ein Gewicht, gemeinsam für Workout und Körpergewicht
-- `src/TabBar.tsx` – Leiste am unteren Rand (Start, Verlauf, Statistik). Während eines Workouts und in der Zusammenfassung ist sie ausgeblendet.
+- `src/TabBar.tsx` – Leiste am unteren Rand (Start, Verlauf, Statistik, Übungen). Während eines Workouts und in der Zusammenfassung ist sie ausgeblendet.
 - `src/charts.tsx` – Diagramme (Balken, Linie, kleine Verlaufslinie), selbst gebaut ohne Zusatzbibliothek
-- `src/screens/` – die Bildschirme (Start, Verlauf, Statistik, Workout, Zusammenfassung)
+- `src/screens/` – die Bildschirme (Start, Verlauf, Statistik, Übungen, Workout, Zusammenfassung)
 - `src/styles.css` – das gesamte Design
 
 ## Datenregeln
 
 - Offline zuerst: Jede Eingabe wird sofort in IndexedDB gespeichert. Die App darf nie auf Netz warten.
 - Gewichte immer in kg. Anzeige mit Komma (`47,5`), Eingabe akzeptiert Komma und Punkt.
+- Eine Übung hält entweder ein Gewicht in kg oder Wiederholungen fest (Feld `unit`, fehlt es, gilt kg). Der Wert steht in beiden Fällen im Feld `weight`. Anzeige immer über `formatAmount` und `unitLabel` aus `src/format.ts`, nie fest „kg" dahinterschreiben. Wiederholungen sind ganze Zahlen mit Schrittweite 1, die Einheit einer Übung ändert sich später nicht mehr.
+- Entfernte Übungen bleiben in der Datenbank (`removedAt`), damit Verlauf und Statistik ihre Werte behalten. Alles, was die Übungen eines Workouts auflistet, filtert mit `isActive` aus `src/db.ts` oder nimmt `loadExercises`. Ganz gelöscht wird eine Übung nur, wenn sie noch keinen Wert hat.
+- Die Reihenfolge (`position`) ändert nur `moveExercise` und zählt die Plätze danach lückenlos neu. Neue und wieder aufgenommene Übungen kommen ans Ende ihres Workouts.
 - Jeder Datensatz hat eine `id` (Text) und `updatedAt` (Zeitstempel). Das braucht der spätere Sync.
 - Die Stoppuhr rechnet immer aus `startedAt`, nie mit einem Zähler. So überlebt sie ein Schließen der App.
 - Ein laufendes Workout ist eine Session mit `endedAt: null`. Es gibt höchstens eine.
@@ -90,7 +94,7 @@ Ruhig, schlicht, hochwertig. Im Zweifel weniger.
 4. ✅ Verlauf aller Trainings: Liste nach Monaten, Detailansicht, Löschen
 5. ✅ Statistiken: Trainings pro Woche (8 Wochen, Ziellinie), Trainingsdauer (letzte 12 Trainings), Gewichtsverlauf pro Übung mit Detailansicht. Die alten Werte aus den Notizen sind als Startpunkte „vor der App" drin.
    - ✅ Zusatz: Körpergewicht eintragen (Startbildschirm, Hinweis einmal pro Woche) und Verlauf in der Statistik
-6. Übungen in der App verwalten
+6. ✅ Übungen in der App verwalten: Reiter „Übungen" mit Reihenfolge, Bearbeiten, Entfernen, Grundrepertoire (31 Übungen mit je drei Tipps) und eigener Übung. Übungen mit dem eigenen Körpergewicht zählen Wiederholungen statt kg. Übungen nach Zeit (zum Beispiel Unterarmstütz) gibt es noch nicht.
 7. Sync mit Supabase
 
 ## GitHub

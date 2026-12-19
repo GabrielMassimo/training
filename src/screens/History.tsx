@@ -5,8 +5,8 @@ import { WORKOUT_NAMES } from '../db'
 import { deleteSession } from '../actions'
 import { loadHistory, loadSession, type HistoryItem } from '../queries'
 import {
+  formatAmount,
   formatFullDate,
-  formatKg,
   formatMinutes,
   formatMonth,
   formatShortDate,
@@ -121,7 +121,7 @@ function SessionDetail({ sessionId, onBack }: { sessionId: string; onBack: () =>
         {rows.map((row) => (
           <li key={row.id}>
             <span>{row.name}</span>
-            <span className="num">{formatKg(row.weight)} kg</span>
+            <span className="num">{formatAmount(row.weight, row.unit)}</span>
           </li>
         ))}
       </ul>

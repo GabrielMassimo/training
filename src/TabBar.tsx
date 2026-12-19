@@ -1,11 +1,12 @@
-import { CalendarDays, ChartNoAxesColumn, House } from 'lucide-react'
+import { CalendarDays, ChartNoAxesColumn, Dumbbell, House } from 'lucide-react'
 
-export type Tab = 'home' | 'history' | 'stats'
+export type Tab = 'home' | 'history' | 'stats' | 'exercises'
 
 const items = [
   { id: 'home', label: 'Start', Icon: House },
   { id: 'history', label: 'Verlauf', Icon: CalendarDays },
   { id: 'stats', label: 'Statistik', Icon: ChartNoAxesColumn },
+  { id: 'exercises', label: 'Übungen', Icon: Dumbbell },
 ] as const
 
 /** Leiste am unteren Rand zum Wechseln zwischen den Bereichen der App. */

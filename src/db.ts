@@ -8,15 +8,18 @@ export const WORKOUT_NAMES: Record<WorkoutId, string> = {
   lower: 'Unterkörper',
 }
 
+/** Was bei einer Übung festgehalten wird: Gewicht in kg oder Wiederholungen. */
+export type Unit = 'kg' | 'reps'
+
 export interface Exercise {
   id: string
   workout: WorkoutId
   name: string
   /** Reihenfolge innerhalb des Workouts */
   position: number
-  /** Zuletzt trainiertes Gewicht in kg. null = noch nie eingetragen. */
+  /** Zuletzt trainierter Wert: Gewicht in kg oder Wiederholungen (siehe unit). null = noch nie eingetragen. */
   weight: number | null
-  /** Schrittweite für Plus/Minus in kg */
+  /** Schrittweite für Plus/Minus in kg. Bei Wiederholungen immer 1. */
   step: number
   /** Bis zu drei Kernpunkte zur Ausführung */
   tips: string[]
@@ -24,8 +27,15 @@ export interface Exercise {
   setting?: string
   /** Gewichte von vor der App, das älteste zuerst. Ohne Datum, nur für die Statistik. */
   earlier?: number[]
+  /** Was festgehalten wird. Fehlt bei den meisten Übungen und heißt dann kg. */
+  unit?: Unit
+  /** Zeitpunkt, zu dem die Übung aus dem Workout genommen wurde. Ihre Werte bleiben erhalten. */
+  removedAt?: number | null
   updatedAt: number
 }
+
+/** true = die Übung gehört gerade zu einem Workout (wurde nicht entfernt) */
+export const isActive = (exercise: Exercise) => !exercise.removedAt
 
 export interface Session {
   id: string
@@ -40,6 +50,7 @@ export interface Entry {
   id: string
   sessionId: string
   exerciseId: string
+  /** Gewicht in kg oder Wiederholungen, je nach Übung */
   weight: number
   /** false = Gewicht schon eingestellt, Übung aber noch nicht abgehakt */
   done: boolean

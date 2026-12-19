@@ -173,6 +173,10 @@ input:focus-visible {
   transform: scale(0.98);
 }
 
+.btn:disabled {
+  opacity: 0.4;
+}
+
 .btn--primary {
   background: var(--primary);
   color: var(--on-primary);
@@ -1038,4 +1042,136 @@ input:focus-visible {
   .btn {
     transition: none;
   }
+}
+
+/* Übungen verwalten */
+
+/* Zeile mit der Übung links und Knöpfen rechts */
+.xrow {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 64px;
+  border-bottom: 1px solid var(--line);
+}
+
+.xrow__main {
+  flex: 1;
+  min-width: 0;
+  min-height: 64px;
+  padding: 10px 2px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  text-align: left;
+}
+
+.xrow__move {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  color: var(--muted);
+}
+
+.xrow__move:active {
+  background: var(--chip);
+}
+
+.xrow__move:disabled {
+  opacity: 0.3;
+}
+
+.xrow .btn--quiet {
+  flex: none;
+}
+
+.xrow__none {
+  padding: 16px 2px 0;
+}
+
+.xrow__add {
+  margin-top: 14px;
+  gap: 8px;
+}
+
+/* Formular */
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.field__label {
+  font-size: 13px;
+  letter-spacing: 0.02em;
+  color: var(--muted);
+}
+
+.input {
+  width: 100%;
+  min-height: 50px;
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 16px;
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+textarea.input {
+  display: block;
+  min-height: 70px;
+  padding: 12px 14px;
+  line-height: 1.35;
+  resize: none;
+}
+
+.input::placeholder {
+  color: var(--muted);
+  opacity: 0.7;
+}
+
+.input[aria-invalid='true'] {
+  border-color: var(--accent);
+}
+
+.seg {
+  display: flex;
+  gap: 8px;
+}
+
+.seg__item {
+  flex: 1;
+  min-height: 46px;
+  padding: 0 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  font-size: 15px;
+  color: var(--muted);
+}
+
+.seg__item.is-on {
+  border-color: var(--text);
+  color: var(--text);
+  font-weight: 500;
+}
+
+.form__actions {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
 }

@@ -6,22 +6,26 @@ import { TabBar, type Tab } from './TabBar'
 import { Home } from './screens/Home'
 import { History } from './screens/History'
 import { Stats, type StatsDetail } from './screens/Stats'
+import { Exercises, type ExercisesDetail } from './screens/Exercises'
 import { Workout } from './screens/Workout'
 import { Summary } from './screens/Summary'
 
 /**
  * Welcher Bereich gerade offen ist. Im Verlauf kann ein einzelnes Training geöffnet sein,
- * in der Statistik der Gewichtsverlauf einer Übung oder das Körpergewicht.
+ * in der Statistik der Verlauf einer Übung oder das Körpergewicht, bei den Übungen
+ * das Bearbeiten oder Hinzufügen.
  */
 type View =
   | { tab: 'home' }
   | { tab: 'history'; sessionId: string | null }
   | { tab: 'stats'; detail: StatsDetail }
+  | { tab: 'exercises'; detail: ExercisesDetail }
 
 /** Der Bereich, wie er nach einem Tipp auf die Leiste aussieht: immer auf der obersten Ebene. */
 function topOf(tab: Tab): View {
   if (tab === 'history') return { tab, sessionId: null }
   if (tab === 'stats') return { tab, detail: null }
+  if (tab === 'exercises') return { tab, detail: null }
   return { tab }
 }
 
@@ -55,6 +59,7 @@ export function App() {
 
   const openSession = (sessionId: string | null) => setView({ tab: 'history', sessionId })
   const openStats = (detail: StatsDetail) => setView({ tab: 'stats', detail })
+  const openExercises = (detail: ExercisesDetail) => setView({ tab: 'exercises', detail })
 
   if (summaryId) return <Summary sessionId={summaryId} onClose={() => setSummaryId(null)} />
   if (running === undefined) return null
@@ -65,6 +70,7 @@ export function App() {
       {view.tab === 'home' && <Home onOpenSession={openSession} />}
       {view.tab === 'history' && <History sessionId={view.sessionId} onSelect={openSession} />}
       {view.tab === 'stats' && <Stats detail={view.detail} onSelect={openStats} />}
+      {view.tab === 'exercises' && <Exercises detail={view.detail} onSelect={openExercises} />}
       <TabBar tab={view.tab} onChange={(tab) => setView(topOf(tab))} />
     </>
   )

@@ -3,7 +3,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { Check } from 'lucide-react'
 import { WORKOUT_NAMES } from '../db'
 import { loadSession } from '../queries'
-import { formatClock, formatKg, formatLongDate } from '../format'
+import { formatAmount, formatClock, formatLongDate } from '../format'
 
 interface Props {
   sessionId: string
@@ -45,7 +45,7 @@ export function Summary({ sessionId, onClose }: Props) {
         {rows.map((row) => (
           <li key={row.id}>
             <span>{row.name}</span>
-            <span className="num">{formatKg(row.weight)} kg</span>
+            <span className="num">{formatAmount(row.weight, row.unit)}</span>
           </li>
         ))}
       </ul>
