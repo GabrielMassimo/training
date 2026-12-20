@@ -89,7 +89,7 @@ export async function cycleStep(exercise: Exercise): Promise<void> {
 /** Beendet das Workout: erledigte Gewichte werden zum neuen "letzten Gewicht". */
 export async function finishWorkout(session: Session): Promise<void> {
   const now = Date.now()
-  await db.transaction('rw', db.sessions, db.entries, db.exercises, async () => {
+  await db.transaction('rw', db.sessions, db.entries, db.exercises, db.vacations, async () => {
     const entries = await db.entries.where('sessionId').equals(session.id).toArray()
     for (const entry of entries) {
       if (entry.done) {
@@ -99,6 +99,8 @@ export async function finishWorkout(session: Session): Promise<void> {
       }
     }
     await db.sessions.update(session.id, { endedAt: now, updatedAt: now })
+    // Wer wieder trainiert, ist nicht mehr im Urlaub.
+    await closeVacation(now)
   })
 }
 
@@ -133,6 +135,40 @@ export async function discardWorkout(session: Session): Promise<void> {
     await db.entries.where('sessionId').equals(session.id).delete()
     await db.sessions.delete(session.id)
   })
+}
+
+/* Urlaub: In dieser Zeit reißt die Serie nicht (src/streak.ts). */
+
+/**
+ * Beendet den laufenden Urlaub. Nur innerhalb einer Transaktion aufrufen, die db.vacations einschließt.
+ * Ein Urlaub, der erst heute begonnen hat, war ein Versehen oder hat sich erledigt:
+ * Er wird gelöscht, damit die Woche nicht als Urlaubswoche gilt.
+ */
+async function closeVacation(now: number): Promise<void> {
+  const open = await db.vacations.filter((v) => v.endedAt === null).toArray()
+  for (const vacation of open) {
+    if (startOfDay(vacation.startedAt) === startOfDay(now)) {
+      await db.vacations.delete(vacation.id)
+    } else {
+      await db.vacations.update(vacation.id, { endedAt: now, updatedAt: now })
+    }
+  }
+}
+
+/** Stellt auf Urlaub. Läuft schon einer, passiert nichts. */
+export async function startVacation(): Promise<void> {
+  const now = Date.now()
+  await db.transaction('rw', db.vacations, async () => {
+    const open = await db.vacations.filter((v) => v.endedAt === null).first()
+    if (open) return
+    await db.vacations.add({ id: newId(), startedAt: now, endedAt: null, updatedAt: now })
+  })
+}
+
+/** Beendet den Urlaub von Hand. Mit dem nächsten Training endet er auch von selbst. */
+export async function endVacation(): Promise<void> {
+  const now = Date.now()
+  await db.transaction('rw', db.vacations, () => closeVacation(now))
 }
 
 /**

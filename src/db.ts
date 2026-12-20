@@ -67,11 +67,21 @@ export interface BodyWeight {
   updatedAt: number
 }
 
+/** Ein Urlaub: In dieser Zeit reißt die Serie nicht. Es läuft höchstens einer. */
+export interface Vacation {
+  id: string
+  startedAt: number
+  /** null = läuft noch */
+  endedAt: number | null
+  updatedAt: number
+}
+
 export const db = new Dexie('training') as Dexie & {
   exercises: EntityTable<Exercise, 'id'>
   sessions: EntityTable<Session, 'id'>
   entries: EntityTable<Entry, 'id'>
   bodyWeights: EntityTable<BodyWeight, 'id'>
+  vacations: EntityTable<Vacation, 'id'>
 }
 
 db.version(1).stores({
@@ -205,6 +215,11 @@ db.version(4).upgrade(async (tx) => {
       })
     }
   }
+})
+
+// Version 5: Urlaube als eigene Tabelle. Sie halten die Serie am Leben (src/streak.ts).
+db.version(5).stores({
+  vacations: 'id, startedAt',
 })
 
 // Läuft nur ein einziges Mal: wenn die Datenbank auf dem Gerät neu angelegt wird.

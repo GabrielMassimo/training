@@ -56,6 +56,11 @@ export function formatMinutes(ms: number): string {
   return `${toMinutes(ms)} Min.`
 }
 
+const whole = new Intl.NumberFormat('de-DE', { maximumFractionDigits: 0 })
+
+/** Ganze Zahl mit Tausenderpunkt: "1.240" */
+export const formatCount = (n: number) => whole.format(n)
+
 const oneDecimal = new Intl.NumberFormat('de-DE', { maximumFractionDigits: 1 })
 
 /** Zahl mit höchstens einer Nachkommastelle: "2,3" */

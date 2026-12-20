@@ -12,6 +12,7 @@ import {
 } from '../format'
 import { WEEK_GOAL } from '../queries'
 import { BodyWeightCard } from '../BodyWeightCard'
+import { StreakCard } from '../StreakCard'
 
 interface Props {
   onStart: (workout: WorkoutId) => void
@@ -73,6 +74,8 @@ export function Home({ onStart, onOpenSession }: Props) {
           ))}
         </div>
       </section>
+
+      <StreakCard />
 
       <section className="card">
         <div className="card__head">

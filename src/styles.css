@@ -254,6 +254,74 @@ input:focus-visible {
   gap: 4px;
 }
 
+/* Serie: Wochen und Trainings in Folge, gesammelte Punkte */
+
+.streak {
+  gap: 14px;
+  padding: 14px 14px 18px 18px;
+}
+
+.streak__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+
+.streak__figures {
+  display: flex;
+  gap: 32px;
+}
+
+.streak__figure {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.streak__value {
+  font-family: var(--serif);
+  font-size: 30px;
+  font-weight: 500;
+  line-height: 1.1;
+}
+
+.streak__label {
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.streak__more {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  margin-top: 4px;
+  padding: 16px 4px 0 0;
+  border-top: 1px solid var(--line);
+  font-size: 15px;
+  animation: fade-in 0.2s ease-out backwards;
+}
+
+.streak__title {
+  margin-bottom: 6px;
+  font-size: 13px;
+  letter-spacing: 0.02em;
+  color: var(--muted);
+}
+
+.streak__rules {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.streak__hint {
+  padding: 6px 8px 0;
+  text-align: center;
+}
+
 /* Startseite */
 
 .home-head {
@@ -279,6 +347,11 @@ input:focus-visible {
 .week__bars {
   display: flex;
   gap: 6px;
+}
+
+/* Zeilen unter den Balken (Serie und Punkte in der Zusammenfassung) */
+.week__row--below {
+  margin-top: 8px;
 }
 
 .week__bar {

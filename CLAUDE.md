@@ -33,11 +33,13 @@ GitHub Pages gibt es im kostenlosen Tarif nur für öffentliche Repos. Deshalb g
 - `src/db.ts` – Datenbank und Datentypen
 - `src/seed.ts` – Startübungen mit Gewichten und Tipps
 - `src/catalog.ts` – Grundrepertoire zum Hinzufügen: die Startübungen und 16 weitere übliche Übungen, jede mit drei Tipps, nach Körperbereich geordnet
-- `src/actions.ts` – alles, was Daten verändert (Workout starten, Gewicht setzen, beenden, Training löschen, Körpergewicht eintragen und löschen, Übungen hinzufügen, bearbeiten, verschieben und entfernen)
+- `src/actions.ts` – alles, was Daten verändert (Workout starten, Gewicht setzen, beenden, Training löschen, Körpergewicht eintragen und löschen, Urlaub beginnen und beenden, Übungen hinzufügen, bearbeiten, verschieben und entfernen)
 - `src/backup.ts` – Sicherungsdatei erstellen („Daten sichern")
 - `src/queries.ts` – alles, was Daten nur liest (ein Training mit seinen Übungen, Liste aller Trainings, Zahlen für die Statistik, Körpergewicht), das Wochenziel `WEEK_GOAL` und der Abstand fürs Wiegen `WEIGH_EVERY_DAYS`
+- `src/streak.ts` – Serie und Punkte: die Regeln als Zahlen (`STREAK_MIN`, `POINTS_…`), die Berechnung (`computeStreak`) und die Abfrage (`loadStreak`)
 - `src/format.ts` – Zahlen, Zeiten, Datum in deutscher Schreibweise
 - `src/Calendar.tsx` – Monatskalender im Verlauf: ein Punkt je Training (gefüllt für Oberkörper, Ring für Unterkörper), ein Tipp auf den Tag öffnet das Training
+- `src/StreakCard.tsx` – Karte „Serie" auf dem Startbildschirm: Wochen und Trainings in Folge, Punkte, aufgeklappt die Regeln und der Schalter für den Urlaub
 - `src/BodyWeightCard.tsx` – Karte „Körpergewicht" auf dem Startbildschirm: letzter Wert, Eintragen, Hinweis nach einer Woche
 - `src/WeightInput.tsx` – Eingabefeld für ein Gewicht, gemeinsam für Workout und Körpergewicht
 - `src/motion.tsx` – Helfer für Bewegung: Zahl rollt bei einer Änderung (`useRoll`), Zahl zählt hoch (`useCountUp`), Haken zeichnet sich (`DrawnCheck`), Elemente gleiten an ihren neuen Platz (`Glide`), Abfrage von „Bewegung reduzieren" (`reducedMotion`)
@@ -66,6 +68,8 @@ GitHub Pages gibt es im kostenlosen Tarif nur für öffentliche Repos. Deshalb g
 - Gewichte von vor der App stehen als `earlier` an der Übung (ältestes zuerst, ohne Datum, Quelle: `EARLIER_WEIGHTS` in `src/seed.ts`). Sie erscheinen nur in der Statistik, als Ringe links vor den Trainings, und ändern nie das vorgeschlagene Gewicht.
 - Das Körpergewicht steht in der eigenen Tabelle `bodyWeights`. Pro Tag gibt es höchstens einen Eintrag, ein zweiter am selben Tag ersetzt den ersten (`saveBodyWeight`). Werte auf 0,1 kg gerundet, erlaubt sind 20 bis 400 kg.
 - Die Erinnerung ans Wiegen ist ein Hinweis auf dem Startbildschirm, sobald der letzte Eintrag `WEIGH_EVERY_DAYS` (7) Tage oder länger her ist. Echte Mitteilungen aufs iPhone gibt es nicht, dafür bräuchte es einen Server.
+- Serie und Punkte werden nie gespeichert, sondern jedes Mal aus den Trainings und Urlauben berechnet (`computeStreak` in `src/streak.ts`). Eine Woche (Montag bis Sonntag) zählt ab `STREAK_MIN` (2) Trainings. Eine Woche mit weniger lässt die Serie reißen, außer sie läuft noch oder liegt ganz oder teilweise in einem Urlaub. Punkte: 10 je Training, dazu 2 für jede Woche, die die Serie vor dieser Woche schon gedauert hat (höchstens 20), und 10 extra für das Training, mit dem das Wochenziel erreicht ist. Die Texte in der App nennen diese Zahlen aus den Konstanten, nie fest.
+- Urlaube stehen in der Tabelle `vacations` (Version 5). Es läuft höchstens einer (`endedAt: null`). Er endet von Hand oder mit dem nächsten beendeten Training (`finishWorkout`). Endet er am selben Tag, an dem er begonnen hat, wird er gelöscht, damit die Woche nicht als Urlaubswoche gilt.
 - Wird ein Training gelöscht, bestimmt `deleteSession` das letzte Gewicht der betroffenen Übungen neu aus dem jüngsten verbleibenden Training. Gibt es keines mehr, bleibt das Gewicht stehen.
 
 ## Design „Apotheke"
@@ -120,6 +124,7 @@ Ruhig, schlicht, hochwertig. Im Zweifel weniger.
 6. ✅ Übungen in der App verwalten: Reiter „Übungen" mit Reihenfolge, Bearbeiten, Entfernen, Grundrepertoire (32 Übungen mit je drei Tipps) und eigener Übung. Übungen mit dem eigenen Körpergewicht zählen Wiederholungen statt kg. Übungen nach Zeit (zum Beispiel Unterarmstütz) gibt es noch nicht.
    - ✅ Zusatz: Strichfiguren zu allen 32 Übungen des Repertoires, bewegt auf der Übungskarte im Workout, als Standbild in den Listen
    - ✅ Zusatz: Animationen in der ganzen App (Workout schiebt sich herein, Karten klappen auf, Haken und Zahlen bewegen sich, Diagramme zeichnen sich). In der Zusammenfassung steht dazu das Wochenziel.
+   - ✅ Zusatz: Serie (Wochen und Trainings in Folge), Punkte und Urlaub, als Karte auf dem Startbildschirm und in der Zusammenfassung
    - ✅ Korrektur: Das bisherige Bankdrücken ist Schrägbankdrücken, der bisherige Rückenstrecker ist Hyperextensions (am schrägen Polster, Gewicht vor der Brust). Die Werte sind umgezogen. Bankdrücken flach steht im Repertoire, der Rückenstrecker am Gerät ohne Wert am Ende des Oberkörper-Workouts.
 7. Sync mit Supabase
 
@@ -135,3 +140,6 @@ Ruhig, schlicht, hochwertig. Im Zweifel weniger.
 ## Offene Punkte
 
 - Die App heißt vorläufig „Training".
+- Serie: Dass eine Woche ab 2 Trainings zählt, war ein Vorschlag. Der Besitzer hat die Zahl noch nicht ausdrücklich bestätigt (Stand 20.12.2026).
+- Dehnen (gewünscht am 20.12.2026, noch nicht gebaut): einmal am Tag 5 bis 7 Minuten einfache Dehnübungen für zu Hause, getrennt von den Gym-Workouts, als eigene Karte auf dem Startbildschirm, mit Timer. Eine Übungsliste ist vorgeschlagen, der Besitzer wollte später darüber sprechen.
+- Neue Nutzer starten mit den Übungen und Gewichten des Besitzers (`src/seed.ts`). Für das Teilen mit Freunden wäre ein Start ohne Gewichte sinnvoll, entschieden ist das nicht.

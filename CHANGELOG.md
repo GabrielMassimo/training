@@ -2,6 +2,18 @@
 
 Alle spürbaren Änderungen an der App, die neuesten oben.
 
+## 2026-12-20
+
+### Serie, Punkte und Urlaub
+
+- Neu auf dem Startbildschirm: die Karte „Serie". Sie zeigt, wie viele Wochen und wie viele Trainings du in Folge geschafft hast, und deine Punkte.
+- Eine Woche (Montag bis Sonntag) zählt ab 2 Trainings. Bleibt eine Woche darunter, beginnt die Serie von vorn. Fehlt in der laufenden Woche noch etwas, steht es über der Karte.
+- Punkte: Jedes Training bringt 10 Punkte, dazu 2 für jede Woche, die die Serie schon dauert (höchstens 20). Das dritte Training der Woche bringt 10 Punkte extra. Je länger die Serie, desto mehr Punkte bringt also jedes Training.
+- Deine bisherigen Trainings zählen schon mit.
+- Urlaub: „Ansehen" klappt die Karte auf, dort steht „Urlaub beginnen". Im Urlaub reißt die Serie nicht. Er endet mit deinem nächsten Training von selbst oder über „Urlaub beenden".
+- Die Zusammenfassung nach dem Training zeigt die Serie und die Punkte, die das Training gebracht hat.
+- „Daten sichern" nimmt die Urlaube mit.
+
 ## 2026-12-19
 
 ### Karten klappen flüssiger

@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { WORKOUT_NAMES } from '../db'
 import { countWeek, loadSession, WEEK_GOAL, type SessionDetails } from '../queries'
-import { formatAmount, formatClock, formatLongDate } from '../format'
+import { formatAmount, formatClock, formatCount, formatLongDate } from '../format'
+import { loadStreak, type Streak } from '../streak'
 import { DrawnCheck, reducedMotion, useCountUp, useRoll } from '../motion'
 
 interface Props {
@@ -18,7 +19,11 @@ export function Summary({ sessionId, onClose }: Props) {
   const data = useLiveQuery(async () => {
     const details = await loadSession(sessionId)
     if (!details) return null
-    return { ...details, weekCount: await countWeek(details.session.startedAt) }
+    return {
+      ...details,
+      weekCount: await countWeek(details.session.startedAt),
+      streak: await loadStreak(),
+    }
   }, [sessionId])
 
   useEffect(() => {
@@ -32,10 +37,10 @@ export function Summary({ sessionId, onClose }: Props) {
 }
 
 function SummaryBody({
-  data: { session, rows, weekCount },
+  data: { session, rows, weekCount, streak },
   onClose,
 }: {
-  data: SessionDetails & { weekCount: number }
+  data: SessionDetails & { weekCount: number; streak: Streak }
   onClose: () => void
 }) {
   const endedAt = session.endedAt ?? session.startedAt
@@ -48,6 +53,11 @@ function SummaryBody({
     return () => window.clearTimeout(id)
   }, [weekCount])
   const countRef = useRoll<HTMLSpanElement>(counted)
+
+  // Die Punkte dieses Trainings kommen im selben Moment dazu.
+  const earned = streak.pointsOf.get(session.id) ?? 0
+  const shownPoints = counted === weekCount ? streak.points : streak.points - earned
+  const pointsRef = useRoll<HTMLSpanElement>(shownPoints)
 
   return (
     <main className="screen screen--summary">
@@ -68,7 +78,7 @@ function SummaryBody({
         <p className="sub">Trainingsdauer</p>
       </section>
 
-      <section className="week" aria-label="Wochenziel">
+      <section className="week" aria-label="Wochenziel, Serie und Punkte">
         <div className="week__row">
           <span>Diese Woche</span>
           <span className="num">
@@ -85,6 +95,23 @@ function SummaryBody({
               className={`week__bar${i < weekCount ? ' is-on' : ''}${i === weekCount - 1 ? ' is-new' : ''}`}
             />
           ))}
+        </div>
+        <div className="week__row week__row--below">
+          <span>Serie</span>
+          <span className="num">
+            {streak.weeks === 1 ? '1 Woche' : `${streak.weeks} Wochen`} ·{' '}
+            {streak.trainings === 1 ? '1 Training' : `${streak.trainings} Trainings`}
+          </span>
+        </div>
+        <div className="week__row">
+          <span>Punkte</span>
+          <span className="num">
+            +{earned} ·{' '}
+            <span ref={pointsRef} className="week__count">
+              {formatCount(shownPoints)}
+            </span>{' '}
+            gesamt
+          </span>
         </div>
       </section>
 
