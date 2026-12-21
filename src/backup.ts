@@ -4,23 +4,25 @@ export type BackupResult = 'shared' | 'downloaded' | 'cancelled'
 
 /** Alle Daten der App als ein Paket, so wie sie in der Datenbank liegen. */
 async function buildBackup() {
-  const [exercises, sessions, entries, bodyWeights, vacations] = await Promise.all([
+  const [exercises, sessions, entries, bodyWeights, vacations, stretchRounds] = await Promise.all([
     db.exercises.toArray(),
     db.sessions.toArray(),
     db.entries.toArray(),
     db.bodyWeights.toArray(),
     db.vacations.toArray(),
+    db.stretchRounds.toArray(),
   ])
   return {
     app: 'training',
-    // 2 = mit Körpergewicht, 3 = mit Urlauben
-    version: 3,
+    // 2 = mit Körpergewicht, 3 = mit Urlauben, 4 = mit Dehnrunden
+    version: 4,
     exportedAt: new Date().toISOString(),
     exercises,
     sessions,
     entries,
     bodyWeights,
     vacations,
+    stretchRounds,
   }
 }
 

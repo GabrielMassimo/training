@@ -76,12 +76,23 @@ export interface Vacation {
   updatedAt: number
 }
 
+/** Eine zu Ende gebrachte Dehnrunde. Sie zählt nicht für Serie, Punkte und Wochenziel. */
+export interface StretchRound {
+  id: string
+  /** Zeitpunkt, an dem die Runde zu Ende war */
+  doneAt: number
+  /** Wirklich gedehnte Zeit in Sekunden, ohne Einrichten und ohne Übersprungenes */
+  seconds: number
+  updatedAt: number
+}
+
 export const db = new Dexie('training') as Dexie & {
   exercises: EntityTable<Exercise, 'id'>
   sessions: EntityTable<Session, 'id'>
   entries: EntityTable<Entry, 'id'>
   bodyWeights: EntityTable<BodyWeight, 'id'>
   vacations: EntityTable<Vacation, 'id'>
+  stretchRounds: EntityTable<StretchRound, 'id'>
 }
 
 db.version(1).stores({
@@ -220,6 +231,11 @@ db.version(4).upgrade(async (tx) => {
 // Version 5: Urlaube als eigene Tabelle. Sie halten die Serie am Leben (src/streak.ts).
 db.version(5).stores({
   vacations: 'id, startedAt',
+})
+
+// Version 6: Dehnrunden als eigene Tabelle (src/stretching.ts). Getrennt von den Trainings.
+db.version(6).stores({
+  stretchRounds: 'id, doneAt',
 })
 
 // Läuft nur ein einziges Mal: wenn die Datenbank auf dem Gerät neu angelegt wird.

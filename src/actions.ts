@@ -9,6 +9,7 @@ import {
 } from './db'
 import type { CatalogItem } from './catalog'
 import { newId, roundKg, startOfDay } from './format'
+import { MIN_ROUND_SECONDS } from './stretching'
 
 /** Wählbare Schrittweiten für Plus/Minus in kg */
 export const STEPS = [0.5, 1, 2.5, 5]
@@ -185,6 +186,17 @@ export async function saveBodyWeight(weight: number): Promise<void> {
       await db.bodyWeights.add({ id: newId(), measuredAt: now, weight, updatedAt: now })
     }
   })
+}
+
+/**
+ * Hält eine zu Ende gebrachte Dehnrunde fest. seconds ist die wirklich gedehnte Zeit.
+ * Eine Runde, in der fast alles übersprungen wurde, wird nicht gespeichert.
+ */
+export async function saveStretchRound(seconds: number): Promise<void> {
+  const whole = Math.floor(seconds)
+  if (whole < MIN_ROUND_SECONDS) return
+  const now = Date.now()
+  await db.stretchRounds.add({ id: newId(), doneAt: now, seconds: whole, updatedAt: now })
 }
 
 export async function deleteBodyWeight(id: string): Promise<void> {

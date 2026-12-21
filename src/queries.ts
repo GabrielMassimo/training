@@ -4,6 +4,7 @@ import {
   type BodyWeight,
   type Exercise,
   type Session,
+  type StretchRound,
   type Unit,
   type WorkoutId,
 } from './db'
@@ -212,6 +213,11 @@ export async function loadTrend(exerciseId: string): Promise<ExerciseTrend | nul
 /** Alle Einträge des Körpergewichts, der älteste zuerst. */
 export async function loadBodyWeights(): Promise<BodyWeight[]> {
   return db.bodyWeights.orderBy('measuredAt').toArray()
+}
+
+/** Die letzte Dehnrunde. null = es wurde noch nie gedehnt. */
+export async function loadLastStretch(): Promise<StretchRound | null> {
+  return (await db.stretchRounds.orderBy('doneAt').last()) ?? null
 }
 
 /** Die Übungen eines Workouts, die gerade dabei sind, in ihrer Reihenfolge. */
