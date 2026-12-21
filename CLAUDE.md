@@ -193,7 +193,7 @@ Umgesetzt am 21.12.2026 nach den Entwürfen des Besitzers. Für Statistik und Ü
    - ✅ Startseite mit Bildkopf, Flamme für die Serie, Detailfenstern und neuer Leiste. Vom Besitzer in der Vorschau abgenommen.
    - ✅ Workout, Zusammenfassung, Verlauf, Statistik und Übungen nach den Entwürfen des Besitzers, dazu das neue Foto der Beinpresse. Vom Besitzer anhand der Bildschirmfotos abgenommen.
    - ✅ Online seit 21.12.2026, vom Besitzer freigegeben. Er hat die App danach auf dem iPhone angesehen und für gut befunden („Ja, alles gut", 21.12.2026).
-8. ✅ Dehnen für zu Hause: Zeile auf der Startseite, Runde mit sechs Übungen, Timer mit Ton, Abschluss. Am 21.12.2026 vom Besitzer freigegeben („Ja, so bauen") und gebaut. Noch nicht online, vom Besitzer noch nicht ausprobiert.
+8. ✅ Dehnen für zu Hause: Zeile auf der Startseite, Runde mit sechs Übungen, Timer mit Ton, Abschluss. Am 21.12.2026 vom Besitzer freigegeben („Ja, so bauen"), gebaut und nach seinem „Ja, online stellen" am selben Tag veröffentlicht. Auf dem iPhone hat er es noch nicht ausprobiert.
 9. Sync mit Supabase
 
 ## GitHub
@@ -211,8 +211,8 @@ Umgesetzt am 21.12.2026 nach den Entwürfen des Besitzers. Für Statistik und Ü
 - Die Animationen im neuen Design hat hier niemand in Bewegung geprüft, die Vorschau lief im Hintergrund. Der Besitzer hat die App am 21.12.2026 auf dem iPhone insgesamt für gut befunden, zu den Animationen aber nichts Einzelnes gesagt.
 - Statusleiste: Nach der Umstellung auf `black-translucent` hat der Besitzer die App auf dem iPhone für gut befunden (21.12.2026), die Statusleiste aber nicht einzeln erwähnt. Manche iPhones lesen die Einstellung nur beim Hinzufügen zum Homescreen. Die App trotzdem nie zum Ausprobieren vom Homescreen löschen lassen: Dabei gehen die Trainingsdaten verloren, und die Sicherungsdatei lässt sich in der App noch nicht wieder einlesen.
 - Serie: Dass eine Woche ab 2 Trainings zählt, war ein Vorschlag. Der Besitzer hat die Zahl noch nicht ausdrücklich bestätigt (Stand 20.12.2026).
-- Dehnen: gewünscht am 20.12.2026 (für zu Hause, jeden Abend etwa 5 bis 8 Minuten, der Besitzer steht am Anfang und will beweglicher werden), am 21.12.2026 nach dem Vorschlag freigegeben und gebaut. Noch offen:
-  - Der Besitzer hat die Runde noch nicht ausprobiert, weder in der Vorschau noch auf dem iPhone.
+- Dehnen: gewünscht am 20.12.2026 (für zu Hause, jeden Abend etwa 5 bis 8 Minuten, der Besitzer steht am Anfang und will beweglicher werden), am 21.12.2026 nach dem Vorschlag freigegeben, gebaut und online gestellt. Noch offen:
+  - Der Besitzer hat die Runde noch nicht ausprobiert und zu den Bildschirmfotos nichts Einzelnes gesagt.
   - Zwei Abweichungen vom freigegebenen Vorschlag, dem Besitzer gemeldet, Antwort offen: Vor der ersten Übung bleiben 10 statt 5 Sekunden zum Einrichten und vor dem Türrahmen 15, weil man dort erst aufstehen muss. Eine Runde zählt erst ab einer Minute Dehnzeit.
   - Auf dem iPhone nicht geprüft: der Ton und „Bildschirm bleibt an". Laut WebKit funktioniert das Anlassen des Bildschirms in Homescreen-Apps erst mit neuerem iOS (genannt wird 18.4). In der Vorschau hier lehnt der Browser es ab, der Timer läuft dann trotzdem.
   - Bearbeiten der Dehnübungen in der App wäre ein späterer Schritt, bestellt ist er nicht.
