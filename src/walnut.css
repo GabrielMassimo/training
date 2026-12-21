@@ -127,6 +127,27 @@
   animation: fade-in 0.24s ease-out backwards;
 }
 
+/*
+ * Statusleiste des iPhones: Der Bereich mit Uhrzeit und Akku übernimmt die Farbe der App.
+ * Solange oben das Foto der Startseite steht, soll er so dunkel sein wie dessen oberer Rand.
+ * Je nach iOS-Version kommt die Farbe aus `theme-color` oder von einem festen Element am
+ * oberen Rand. Dieser Streifen ist das feste Element. Er malt nichts (`background-clip: text`
+ * ohne Text) und nimmt keine Tipps an, seine Farbe ist nur die Angabe für das iPhone.
+ * `theme-color` setzt src/StatusTone.tsx auf dieselbe Farbe.
+ */
+.status-dark {
+  position: fixed;
+  z-index: 4;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 12px;
+  background-color: rgb(var(--wn-shade));
+  -webkit-background-clip: text;
+  background-clip: text;
+  pointer-events: none;
+}
+
 /* Bildkopf: Foto bis an die Ränder, oben Datum und Flamme, unten der Name der Einheit */
 
 .wn .wn-hero {

@@ -4,6 +4,12 @@ Alle spürbaren Änderungen an der App, die neuesten oben.
 
 ## 2026-12-21
 
+### Startseite: dunkler Ton für den Bereich über dem Foto
+
+- Auf der Startseite gibt die App dem iPhone für den Bereich mit Uhrzeit und Akku jetzt einen dunklen Ton vor, passend zum oberen Rand des Fotos. Bisher stand dort ein heller Streifen über dem Foto.
+- Der dunkle Ton gilt nur, solange das Foto am oberen Rand steht. Auf den anderen Seiten, im Workout und beim Dehnen bleibt der Bereich hell.
+- Ob das iPhone den Ton so übernimmt, ließ sich hier nicht prüfen. Das zeigt sich erst auf dem Gerät.
+
 ### Dehnen: neue Figuren, die die Übung vormachen
 
 - Die sechs Dehnfiguren sind neu gezeichnet: größer, mit kräftigerem Strich und auf einer Matte. Arm und Bein der abgewandten Seite sind heller, so erkennt man die Haltung besser.

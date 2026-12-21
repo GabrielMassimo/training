@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Download } from 'lucide-react'
 import { db, isActive, WORKOUT_NAMES, type WorkoutId } from '../db'
@@ -9,6 +9,7 @@ import { loadStreak } from '../streak'
 import { BodyWeightRow } from '../BodyWeightRow'
 import { StretchRow } from '../StretchRow'
 import { StreakFlame, streakNote } from '../StreakFlame'
+import { DarkStatus } from '../StatusTone'
 import upperPhoto from '../images/oberkoerper.webp'
 import lowerPhoto from '../images/unterkoerper.webp'
 
@@ -36,6 +37,17 @@ export function Home({ onStart, onOpenSession, onStretch }: Props) {
 
   const [backupNote, setBackupNote] = useState('')
 
+  // Solange das Foto am oberen Rand steht, ist auch der Bereich mit Uhrzeit und Akku dunkel.
+  const [hero, setHero] = useState<HTMLElement | null>(null)
+  const [photoOnTop, setPhotoOnTop] = useState(true)
+  useEffect(() => {
+    if (!hero) return
+    const check = () => setPhotoOnTop(hero.getBoundingClientRect().bottom > 0)
+    check()
+    window.addEventListener('scroll', check, { passive: true })
+    return () => window.removeEventListener('scroll', check)
+  }, [hero])
+
   const backup = async () => {
     try {
       const result = await saveBackup()
@@ -58,7 +70,8 @@ export function Home({ onStart, onOpenSession, onStretch }: Props) {
 
   return (
     <main className="wn wn-home">
-      <header className="wn-hero">
+      {photoOnTop && <DarkStatus />}
+      <header className="wn-hero" ref={setHero}>
         {/* Das Foto ist nur Stimmung. Alle Angaben stehen als Text darüber. */}
         <img key={next} src={PHOTOS[next]} alt="" fetchPriority="high" />
         <div className="wn-head">
