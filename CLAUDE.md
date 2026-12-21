@@ -37,7 +37,7 @@ GitHub Pages gibt es im kostenlosen Tarif nur für öffentliche Repos. Deshalb g
 - `src/backup.ts` – Sicherungsdatei erstellen („Daten sichern")
 - `src/queries.ts` – alles, was Daten nur liest (ein Training mit seinen Übungen, Liste aller Trainings, Zahlen für die Statistik, Körpergewicht, letzte Dehnrunde), das Wochenziel `WEEK_GOAL` und der Abstand fürs Wiegen `WEIGH_EVERY_DAYS`
 - `src/streak.ts` – Serie und Punkte: die Regeln als Zahlen (`STREAK_MIN`, `POINTS_…`), die Berechnung (`computeStreak`) und die Abfrage (`loadStreak`)
-- `src/stretching.ts` – die Dehnrunde für zu Hause: sechs Übungen mit Dauer, Seiten und zwei Hinweisen (`STRETCHES`), daraus die Abschnitte der Runde (`STEPS`, Übungen je Seite zählen zweimal), die Zeit zum Einrichten (`PREP_SECONDS`) und die Dehnzeit, ab der eine Runde zählt (`MIN_ROUND_SECONDS`)
+- `src/stretching.ts` – die Dehnrunde für zu Hause: sechs Übungen mit Dauer, Seiten und zwei Hinweisen (`STRETCHES`), daraus die Abschnitte der Runde (`STEPS`, Übungen je Seite zählen zweimal, `second` markiert die zweite Seite), die Zeit zum Einrichten (`PREP_SECONDS`) und die Dehnzeit, ab der eine Runde zählt (`MIN_ROUND_SECONDS`)
 - `src/format.ts` – Zahlen, Zeiten, Datum in deutscher Schreibweise
 - `src/Calendar.tsx` – Monatskalender im Verlauf: ein Punkt je Training (gefüllt für Oberkörper, Ring für Unterkörper), ein Tipp auf den Tag öffnet das Training
 - `src/StreakFlame.tsx` – Flamme mit den Trainings in Folge oben rechts im Bildkopf des Startbildschirms. Ein Tipp öffnet das Detailfenster mit Wochen in Folge, Punkten, den Regeln und dem Schalter für den Urlaub. Die Zeichnung der Flamme (`Flame`) nutzt auch die Zusammenfassung.
@@ -49,8 +49,8 @@ GitHub Pages gibt es im kostenlosen Tarif nur für öffentliche Repos. Deshalb g
 - `src/tone.ts` – kurze Töne für den Dehn-Timer. Sie werden im Gerät erzeugt (Web Audio), eine Tondatei gibt es nicht. `unlockTone` muss direkt in einem Tipp laufen, sonst bleibt das iPhone still.
 - `src/TabBar.tsx` – Leiste am unteren Rand (Start, Verlauf, Statistik, Übungen). Während eines Workouts, in der Zusammenfassung und beim Dehnen ist sie ausgeblendet.
 - `src/charts.tsx` – Diagramme (Balken, Linie, kleine Verlaufslinie), selbst gebaut ohne Zusatzbibliothek
-- `src/figures.ts` – Strichfiguren zu den 32 Übungen des Repertoires und zu den sechs Dehnübungen: pro Übung eine Funktion, die aus dem Stand der Bewegung (0 bis 1) die Linien berechnet
-- `src/ExerciseFigure.tsx` – zeichnet eine Figur, still oder bewegt
+- `src/figures.ts` – Strichfiguren zu den 32 Übungen des Repertoires und zu den sechs Dehnübungen: pro Übung eine Funktion, die aus dem Stand der Bewegung (0 bis 1) die Linien berechnet. Dehnfiguren haben ein niedrigeres Zeichenfeld (48 × 40 statt 48 × 48), eine Matte (`mat`) und eine hellere abgewandte Seite (`far`). `stretch` legt fest, ob sie durchgehend wechseln (`flow`) oder einmal in die Dehnung gehen und sie halten (`hold`).
+- `src/ExerciseFigure.tsx` – zeichnet eine Figur, still oder bewegt. `size` ist die Höhe, `mirrored` dreht sie für die zweite Seite einer Dehnung um, `weight` setzt die Strichstärke. Eine Dehnfigur beginnt in der lockeren Haltung und bleibt bei einer Pause stehen, wo sie ist.
 - `src/screens/` – die Bildschirme (Start, Verlauf, Statistik, Übungen, Workout, Zusammenfassung, Dehnen)
 - `src/App.tsx` – hält fest, welcher Bereich und welche Detailansicht offen ist, und führt das Workout als Blatt. Öffnet sich eine Detailansicht, merkt sich `go` die Scrollstelle der Übersicht und stellt sie beim Zurückgehen wieder her. Die Dehnrunde liegt wie die Zusammenfassung allein auf dem Bildschirm (`stretching`).
 - `src/walnut.css` – das Design „Walnut": Farben und Schriften als Variablen (`--wn-…`), Schaltflächen, Detailfenster, Leiste und alle Bildschirme. Alles Neue kommt hierhin.
@@ -142,7 +142,7 @@ Umgesetzt am 21.12.2026 nach den Entwürfen des Besitzers. Für Statistik und Ü
 - Verlauf und Übungen: offene, fein getrennte Listen mit rechts ausgerichteten Werten. In der Liste der Übungen öffnet die Zeile das Bearbeiten, die beiden Pfeile daneben verschieben. Jede dieser Flächen ist mindestens 44 × 44 px groß.
 - Geht man aus einer Detailansicht zurück, stehen Monat und Scrollstelle der Übersicht wie vorher (`go` in `src/App.tsx`).
 - Statistik: Fortschritt steht als Zahl da. Diagramme haben eine Datenfarbe: Der gewählte Balken oder Punkt ist Espresso, die übrigen Balken `--wn-soft`, die Linie `--wn-mid`. Hilfslinien dünn und durchgezogen (`--wn-grid`), nur die Ziellinie gestrichelt und mit „Ziel" beschriftet. Darunter steht in Worten, was gewählt ist; Antippen wählt einen anderen. Die Flamme steht ausschließlich für die Serie.
-- Dehnen: eigener Bildschirm ohne Leiste (`.wn-stretch`). Oben stehen der Stand („Übung 3 von 6") und die Restzeit, darunter die Fortschrittslinie der ganzen Runde. In der Mitte Figur, Name, Seite und die große Uhr, unten „Pausieren" als Hauptaktion, darunter „Überspringen" und „Dehnen beenden" als Text. Beim Einrichten steht „Bereit machen" über der Uhr und die Zahl ist gedämpft, beim Dehnen steht „Dehnen" und die Zahl ist dunkel. Der Name hat immer Platz für zwei Zeilen und die Zeile für die Seite bleibt frei, damit die Uhr beim Wechsel nicht springt. Der Abschluss nutzt die Klassen der Zusammenfassung. Die Zeile auf der Startseite ist gebaut wie die fürs Körpergewicht.
+- Dehnen: eigener Bildschirm ohne Leiste (`.wn-stretch`). Oben stehen der Stand („Übung 3 von 6") und die Restzeit, darunter die Fortschrittslinie der ganzen Runde. In der Mitte Figur, Name, Seite und die große Uhr, unten „Pausieren" als Hauptaktion, darunter „Überspringen" und „Dehnen beenden" als Text. Beim Einrichten steht „Bereit machen" über der Uhr und die Zahl ist gedämpft, beim Dehnen steht „Dehnen" und die Zahl ist dunkel. Der Name hat immer Platz für zwei Zeilen und die Zeile für die Seite bleibt frei, damit die Uhr beim Wechsel nicht springt. Aus demselben Grund haben die Hinweise auf üblichen Displays immer Platz für vier Zeilen. Die Figur nimmt den Platz, den Text und Uhr übrig lassen (76 bis 172 px hoch, `.wn-st-body .figure`). Dafür hat der Bildschirm eine feste Höhe (`height: 100dvh`) und scrollt nur, wenn selbst die kleinste Figur nicht passt. Der Abschluss nutzt die Klassen der Zusammenfassung. Die Zeile auf der Startseite ist gebaut wie die fürs Körpergewicht.
 - Ton beim Dehnen: ein Ton, wenn das Dehnen beginnt, zwei fallende am Ende eines Abschnitts, drei steigende am Ende der Runde. Er richtet sich nach dem Stummschalter des iPhones und unterbricht keine Musik. Einen Schalter dafür gibt es in der App nicht.
 - Der Bildschirm bleibt beim Dehnen an, solange die Zeit läuft (`navigator.wakeLock`, in `useAwake`). Kann das Gerät das nicht, geht es ohne weiter.
 - Bewusste Abweichungen von den Entwürfen, dem Besitzer gemeldet und von ihm mit den neuen Bereichen angenommen (21.12.2026): Die Wahl „Festgehalten wird" (kg oder Wiederholungen) steht im Formular der eigenen Übung, nicht auf der Seite „Übung hinzufügen". Die Statistik zeigt die Durchschnitte weiter als kleine Zeile. Die Ränder der Eingabefelder sind etwas dunkler als im Entwurf, damit man sie gut sieht.
@@ -158,7 +158,7 @@ Umgesetzt am 21.12.2026 nach den Entwürfen des Besitzers. Für Statistik und Ü
 
 ### Bewegung
 
-- Kurz und ruhig: 0,2 bis 0,45 Sekunden, Kurve `--ease`. Bewegung zeigt, was gerade passiert (aufklappen, abhaken, Bildschirm wechseln). Nichts läuft in Dauerschleife, einzige Ausnahme ist die Figur auf der offenen Übungskarte.
+- Kurz und ruhig: 0,2 bis 0,45 Sekunden, Kurve `--ease`. Bewegung zeigt, was gerade passiert (aufklappen, abhaken, Bildschirm wechseln). Nichts läuft in Dauerschleife, Ausnahmen sind die Figur auf der offenen Übungskarte und die Figur beim Dehnen.
 - Die Abläufe selbst (`@keyframes`) stehen in `src/styles.css` im Abschnitt „Bewegung", ihre Anwendung beim jeweiligen Bildschirm in `src/walnut.css`. Animationen beim Erscheinen laufen mit `backwards`, damit danach nichts an den Elementen hängen bleibt.
 - „Bewegung reduzieren": Eine Regel am Ende des Abschnitts stellt alle Dauern auf null. Bewegung im Code fragt vorher `reducedMotion()` aus `src/motion.tsx`.
 - Ein Detailfenster erscheint kurz von unten (`rise-in`) und schließt ohne Bewegung. Die Rückfrage am unteren Rand nutzt `prompt-in`. Dieser Ablauf darf nicht `sheet-in` heißen: Daran erkennt `sheetEnd` in `src/App.tsx`, dass das Workout fertig hereingefahren ist.
@@ -171,9 +171,10 @@ Umgesetzt am 21.12.2026 nach den Entwürfen des Besitzers. Für Statistik und Ü
 
 ### Figuren zu den Übungen
 
-- Die Figur gehört zur Kennung der Übung (`id`). Eine neue Übung im Repertoire (`src/catalog.ts`) bekommt auch eine Figur in `src/figures.ts`. Eigene Übungen haben keine. Die Figuren der Dehnübungen haben Kennungen, die mit `dehnen-` beginnen, und stehen immer still.
-- Drei Farben: Körper in gedämpftem Braun (`--wn-muted`), Gerät (Bank, Sitz, Seil) dünn in `--wn-mid`, das, was Hände oder Füße bewegen (Stange, Griff, Hantel, Polster), kräftig in Textfarbe (`--wn-ink`).
-- Bewegt ist nur die Figur auf der aufgeklappten Übungskarte im Workout. Überall sonst steht sie still. Bei „Bewegung reduzieren" steht sie immer still.
+- Die Figur gehört zur Kennung der Übung (`id`). Eine neue Übung im Repertoire (`src/catalog.ts`) bekommt auch eine Figur in `src/figures.ts`. Eigene Übungen haben keine. Die Figuren der Dehnübungen haben Kennungen, die mit `dehnen-` beginnen, und gehören nur in den Dehn-Bildschirm.
+- Drei Farben: Körper in gedämpftem Braun (`--wn-muted`), Gerät (Bank, Sitz, Seil) dünn in `--wn-mid`, das, was Hände oder Füße bewegen (Stange, Griff, Hantel, Polster), kräftig in Textfarbe (`--wn-ink`). Dehnfiguren haben dazu Arm und Bein der abgewandten Seite heller (`--wn-soft`), eine Matte (`--wn-stroke`) und einen gefüllten Kopf, der verdeckt, was hinter ihm liegt.
+- Bewegt sind nur die Figur auf der aufgeklappten Übungskarte im Workout und die Figur im Dehn-Bildschirm, solange die Zeit läuft. Überall sonst steht sie still. Bei „Bewegung reduzieren" steht sie immer still.
+- Dehnfiguren wippen nicht. Wird eine Dehnung gehalten (`hold`), geht die Figur beim Einrichten einmal aus der lockeren Haltung hinein und bleibt dort, mit einem leichten Nachgeben im Atemtakt (`breath`, bei langem Weg in die Dehnung kleiner). Nur Katze-Kuh (`flow`) wechselt durchgehend. Nicht auf ein Hin und Her zwischen Anfang und Ende umbauen: Das sähe nach Wippen aus, und genau das soll man beim Dehnen nicht.
 - Neue Figuren vor dem Hochladen am Anfang, in der Mitte und am Ende der Bewegung ansehen, groß und klein.
 
 ## Plan
@@ -194,6 +195,7 @@ Umgesetzt am 21.12.2026 nach den Entwürfen des Besitzers. Für Statistik und Ü
    - ✅ Workout, Zusammenfassung, Verlauf, Statistik und Übungen nach den Entwürfen des Besitzers, dazu das neue Foto der Beinpresse. Vom Besitzer anhand der Bildschirmfotos abgenommen.
    - ✅ Online seit 21.12.2026, vom Besitzer freigegeben. Er hat die App danach auf dem iPhone angesehen und für gut befunden („Ja, alles gut", 21.12.2026).
 8. ✅ Dehnen für zu Hause: Zeile auf der Startseite, Runde mit sechs Übungen, Timer mit Ton, Abschluss. Am 21.12.2026 vom Besitzer freigegeben („Ja, so bauen"), gebaut und nach seinem „Ja, online stellen" am selben Tag veröffentlicht. Auf dem iPhone hat er es noch nicht ausprobiert.
+   - Zusatz: neu gezeichnete Dehnfiguren, die die Übung vormachen. Gewünscht am 21.12.2026 („können wir Animationen hinzufügen", die Figuren fand der Besitzer „noch nicht so ansprechend"). Gebaut, noch nicht online, vom Besitzer noch nicht gesehen.
 9. Sync mit Supabase
 
 ## GitHub
@@ -213,6 +215,7 @@ Umgesetzt am 21.12.2026 nach den Entwürfen des Besitzers. Für Statistik und Ü
 - Serie: Dass eine Woche ab 2 Trainings zählt, war ein Vorschlag. Der Besitzer hat die Zahl noch nicht ausdrücklich bestätigt (Stand 20.12.2026).
 - Dehnen: gewünscht am 20.12.2026 (für zu Hause, jeden Abend etwa 5 bis 8 Minuten, der Besitzer steht am Anfang und will beweglicher werden), am 21.12.2026 nach dem Vorschlag freigegeben, gebaut und online gestellt. Noch offen:
   - Der Besitzer hat die Runde noch nicht ausprobiert und zu den Bildschirmfotos nichts Einzelnes gesagt.
+  - Die neu gezeichneten, bewegten Dehnfiguren hat der Besitzer noch nicht gesehen. Ob sie ihm jetzt gefallen, ist offen. Hier lief die Bewegung nur über einen Ersatz-Zeitgeber in der ausgeblendeten Vorschau: geprüft sind Anfang, Ende, Pause und Seitenwechsel, nicht, wie flüssig es auf dem iPhone aussieht.
   - Zwei Abweichungen vom freigegebenen Vorschlag, dem Besitzer gemeldet, Antwort offen: Vor der ersten Übung bleiben 10 statt 5 Sekunden zum Einrichten und vor dem Türrahmen 15, weil man dort erst aufstehen muss. Eine Runde zählt erst ab einer Minute Dehnzeit.
   - Auf dem iPhone nicht geprüft: der Ton und „Bildschirm bleibt an". Laut WebKit funktioniert das Anlassen des Bildschirms in Homescreen-Apps erst mit neuerem iOS (genannt wird 18.4). In der Vorschau hier lehnt der Browser es ab, der Timer läuft dann trotzdem.
   - Bearbeiten der Dehnübungen in der App wäre ein späterer Schritt, bestellt ist er nicht.
