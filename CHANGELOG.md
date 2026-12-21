@@ -4,7 +4,7 @@ Alle spürbaren Änderungen an der App, die neuesten oben.
 
 ## 2026-12-21
 
-### Neues Design in allen Bereichen (noch nicht online)
+### Neues Design in allen Bereichen
 
 - Workout, Zusammenfassung, Verlauf, Statistik und Übungen sehen jetzt aus wie die Startseite: helles Elfenbein, dunkles Braun, feine Linien statt Karten.
 - Workout: Oben bleiben Name, Stand („2 von 6 erledigt") und Stoppuhr stehen, darunter zeigt eine durchgehende Linie den Fortschritt. Eine Übung ist offen, mit großer Zahl, Plus und Minus. Erledigte Übungen bekommen einen grünen Haken neben dem Namen. Die Schrittweite steht unterstrichen rechts, ein Tipp wechselt sie.
@@ -17,9 +17,10 @@ Alle spürbaren Änderungen an der App, die neuesten oben.
 - Die Figuren zu den Übungen sind jetzt braun, nicht mehr bernsteinfarben.
 - Die ganze App ist immer hell, auch wenn das iPhone dunkel gestellt ist.
 - Neues Foto der Beinpresse auf der Startseite. Die Zahl beim Wochenziel steht dort in derselben Schrift wie die übrigen Zahlen.
+- Auf dem iPhone reicht das Foto der Startseite bis ganz nach oben unter die Uhrzeit. Uhrzeit und Akku sind dafür auf allen Bildschirmen weiß.
 - An den Trainingsdaten und am Speichern hat sich nichts geändert. Die Animationen sind geblieben.
 
-### Neues Design „Walnut": Startseite (noch nicht online)
+### Neues Design „Walnut": Startseite
 
 - Die Startseite hat ein neues Gesicht. Oben steht ein Foto aus dem Studio bis an die Ränder, darin das Datum, die Serie und die nächste Einheit: beim Oberkörper die Hantelbank, beim Unterkörper die Beinpresse.
 - Die Serie steht jetzt oben rechts als Flamme mit der Zahl der Trainings in Folge. Ein Tipp darauf öffnet ein Fenster mit allem, was vorher in der Karte „Serie" stand: Wochen in Folge, Punkte, die Regeln und „Urlaub beginnen".

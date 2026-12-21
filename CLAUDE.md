@@ -116,6 +116,7 @@ Stand der Umstellung: Alle Bereiche sind umgestellt (21.12.2026). Das frühere D
 ### Startseite
 
 - Das Studiofoto belegt auf üblichen Smartphones knapp die obere Hälfte und reicht bis an beide Außenkanten. Der Name der nächsten Einheit sitzt links unten im Bild. Oben links steht das Datum, rechts die antippbare Flamme mit den Trainings in Folge („0 Trainings", „1 Training" oder die tatsächliche Zahl). Der Besitzer wollte dort Trainings statt Wochen (21.12.2026), die Wochen stehen im Detailfenster. Die Flamme bleibt auch bei null erreichbar.
+- Auf dem iPhone reicht das Foto bis unter die Uhrzeit: In `index.html` steht `apple-mobile-web-app-status-bar-style` auf `black-translucent` (Entscheidung des Besitzers, 21.12.2026). Uhrzeit und Akku sind dadurch auf allen Bildschirmen weiß, auf den hellen also kaum zu sehen. Das hat er so gewählt. Jeder Bildschirm hält oben `--wn-top` frei, der Kopf im Workout deckt den Bereich mit Elfenbein ab.
 - Oberkörper zeigt das Motiv mit der Hantelbank, Unterkörper die Beinpresse (`src/images/`). Beide Bilder sind nur Stimmung, alle Angaben stehen als Text. Ein zurückhaltender dunkler Verlauf oben und unten sorgt für Kontrast. Fällt das Bild aus, steht Espresso hinter dem Text.
 - Ein neues Foto mit `sharp` in WebP umwandeln, quadratisch, etwa 1254 px, unter 250 kB. Beim Bauen bekommt die Datei einen neuen Namen, deshalb zeigt die Homescreen-App danach kein altes Bild aus dem Offline-Speicher.
 - Direkt unter dem Foto folgt die breite, dunkle Hauptaktion mit Pfeil. Darunter steht die andere Einheit in einer einzigen antippbaren Zeile mit kleinem Foto, Name, Übungsanzahl und Pfeil. Keine Begrüßung, keine motivierenden Werbetexte.
@@ -180,8 +181,9 @@ Umgesetzt am 21.12.2026 nach den Entwürfen des Besitzers. Für Statistik und Ü
    - ✅ Zusatz: Serie (Wochen und Trainings in Folge), Punkte und Urlaub, als Karte auf dem Startbildschirm und in der Zusammenfassung
    - ✅ Korrektur: Das bisherige Bankdrücken ist Schrägbankdrücken, der bisherige Rückenstrecker ist Hyperextensions (am schrägen Polster, Gewicht vor der Brust). Die Werte sind umgezogen. Bankdrücken flach steht im Repertoire, der Rückenstrecker am Gerät ohne Wert am Ende des Oberkörper-Workouts.
 7. Neues Design „Walnut" (Vorlage des Besitzers vom 21.12.2026)
-   - ✅ Startseite mit Bildkopf, Flamme für die Serie, Detailfenstern und neuer Leiste. Vom Besitzer in der Vorschau abgenommen und lokal gespeichert, noch nicht online (Stand 21.12.2026).
-   - ✅ Workout, Zusammenfassung, Verlauf, Statistik und Übungen nach den Entwürfen des Besitzers, dazu das neue Foto der Beinpresse (21.12.2026). Lokal gespeichert und vom Besitzer anhand der Bildschirmfotos abgenommen (21.12.2026), noch nicht online.
+   - ✅ Startseite mit Bildkopf, Flamme für die Serie, Detailfenstern und neuer Leiste. Vom Besitzer in der Vorschau abgenommen.
+   - ✅ Workout, Zusammenfassung, Verlauf, Statistik und Übungen nach den Entwürfen des Besitzers, dazu das neue Foto der Beinpresse. Vom Besitzer anhand der Bildschirmfotos abgenommen.
+   - ✅ Online seit 21.12.2026, vom Besitzer freigegeben. Vom iPhone noch nicht rückgemeldet.
 8. Sync mit Supabase
 
 ## GitHub
@@ -196,9 +198,9 @@ Umgesetzt am 21.12.2026 nach den Entwürfen des Besitzers. Für Statistik und Ü
 ## Offene Punkte
 
 - Die App heißt vorläufig „Training".
-- Walnut ist lokal gespeichert, aber nicht hochgeladen (Stand 21.12.2026). Der Besitzer hat alle Bereiche abgenommen: die Startseite in der Vorschau, die übrigen fünf anhand der Bildschirmfotos. Das Veröffentlichen hat er noch nicht freigegeben: nicht pushen, bevor er es sagt. Solange liegt auf `main` mehr, als online ist.
+- Walnut ist seit dem 21.12.2026 online. Wie es auf dem iPhone aussieht, hat der Besitzer noch nicht rückgemeldet.
 - Die Animationen im neuen Design sind noch nicht mit sichtbarer Vorschau und nicht auf dem iPhone angesehen (Stand 21.12.2026). Geprüft sind die Abläufe und Standbilder.
-- Statusleiste des iPhones: Damit das Foto der Startseite bis unter die Uhrzeit reicht, müsste in `index.html` `apple-mobile-web-app-status-bar-style` auf `black-translucent` stehen. Dann ist die Uhrzeit auf allen Bildschirmen weiß, auch auf den hellen. Vor dem Veröffentlichen mit dem Besitzer klären. Bis dahin beginnt das Foto unter der Statusleiste.
+- Statusleiste: Ob die schon installierte Homescreen-App die neue Einstellung (`black-translucent`) übernimmt, ist nicht geprüft (Stand 21.12.2026). Manche iPhones lesen sie nur beim Hinzufügen zum Homescreen. Die App trotzdem nie zum Ausprobieren vom Homescreen löschen lassen: Dabei gehen die Trainingsdaten verloren, und die Sicherungsdatei lässt sich in der App noch nicht wieder einlesen.
 - Serie: Dass eine Woche ab 2 Trainings zählt, war ein Vorschlag. Der Besitzer hat die Zahl noch nicht ausdrücklich bestätigt (Stand 20.12.2026).
 - Dehnen (gewünscht am 20.12.2026, noch nicht gebaut): einmal am Tag 5 bis 7 Minuten einfache Dehnübungen für zu Hause, getrennt von den Gym-Workouts, als eigene Karte auf dem Startbildschirm, mit Timer. Eine Übungsliste ist vorgeschlagen, der Besitzer wollte später darüber sprechen.
 - Neue Nutzer starten mit den Übungen und Gewichten des Besitzers (`src/seed.ts`). Für das Teilen mit Freunden wäre ein Start ohne Gewichte sinnvoll, entschieden ist das nicht.
