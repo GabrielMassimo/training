@@ -5,8 +5,8 @@
 // 48 × 48 Einheiten, der Boden liegt bei y = 45,6. Von der Seite gesehen schaut
 // die Figur nach rechts. Am Ende wird jede Figur in die Mitte des Feldes gerückt.
 //
-// Farben: Körper in Textfarbe, Gerät (Bank, Sitz, Seil) dünn und gedämpft,
-// das, was die Hände oder Füße bewegen (Stange, Griff, Hantel), in Bernstein.
+// Farben: Körper in gedämpftem Braun, Gerät (Bank, Sitz, Seil, Türrahmen) dünn,
+// das, was die Hände oder Füße bewegen (Stange, Griff, Hantel), kräftig in Textfarbe.
 
 export type Pt = [number, number]
 
@@ -107,6 +107,20 @@ const standingLegs = (hip: Pt): Pt[] => [
   [hip[0] + 3.2, 44],
   [hip[0] + 5.4, 44.4],
 ]
+
+/** Bogen von a nach b, in der Mitte um bulge gewölbt: für einen runden oder hängenden Rücken. */
+function arc(a: Pt, b: Pt, bulge: number): Pt[] {
+  const dx = b[0] - a[0]
+  const dy = b[1] - a[1]
+  const len = Math.hypot(dx, dy) || 1
+  // Senkrecht zur Strecke. Zeigt sie nach rechts, wölbt ein positiver Wert nach oben.
+  const nx = dy / len
+  const ny = -dx / len
+  return [0, 0.2, 0.4, 0.6, 0.8, 1].map((s): Pt => {
+    const k = 4 * s * (1 - s) * bulge
+    return [a[0] + dx * s + nx * k, a[1] + dy * s + ny * k]
+  })
+}
 
 type Raw = (t: number) => Pose
 
@@ -900,6 +914,115 @@ const RAW: Record<string, { still: number; pose: Raw }> = {
         ],
         head: at(shoulder, mix(228, 200, t), NECK),
         dots: [{ at: bar, r: 2.4 }],
+      }
+    },
+  },
+
+  // --- Dehnen (src/stretching.ts): Die Figuren stehen still und zeigen die Haltung. ---
+
+  'dehnen-katze-kuh': {
+    // 0 = Rücken hängt durch, Blick nach vorn. 1 = Rücken rund, Kopf hängt.
+    still: 1,
+    pose: (t) => {
+      const hip: Pt = [14, 36]
+      const shoulder: Pt = [24.4, 31.9]
+      return {
+        body: [
+          arc(hip, shoulder, mix(-1.8, 3, t)),
+          [hip, [14.4, 44], [6.6, 44.2], [3.8, 44.6]],
+          arm(shoulder, [25, 44.2], 1),
+        ],
+        head: at(shoulder, mix(-35, 30, t), NECK),
+      }
+    },
+  },
+  'dehnen-kindhaltung': {
+    still: 0,
+    pose: () => {
+      const hip: Pt = [15.9, 40.3]
+      const shoulder: Pt = [26.4, 38.2]
+      return {
+        body: [
+          [[12.4, 44.6], [15, 44.2], [23, 44], hip],
+          arc(hip, shoulder, 2),
+          arm(shoulder, [38.2, 43.6], -1),
+        ],
+        // Der Kopf liegt unter dem Arm, die Stirn fast am Boden.
+        head: [29.3, 42.1],
+      }
+    },
+  },
+  'dehnen-hueftbeuger': {
+    still: 0,
+    pose: () => {
+      const hip: Pt = [23, 37.6]
+      const shoulder: Pt = [23.8, 26.6]
+      return {
+        body: [
+          [shoulder, hip],
+          [hip, [30.9, 36.2], [31.2, 44], [34.4, 44]],
+          [hip, [18.2, 44], [10.2, 44.3], [7.6, 44.6]],
+          arm(shoulder, [29.6, 35.2], 1),
+        ],
+        head: at(shoulder, -84, NECK),
+      }
+    },
+  },
+  'dehnen-vorbeuge': {
+    still: 0,
+    pose: () => {
+      const hip: Pt = [12, 43.2]
+      const shoulder = at(hip, -52, TORSO)
+      return {
+        body: [
+          [hip, shoulder],
+          [hip, [19.8, 41.4], [27.6, 43.2], [28.4, 40.1]],
+          arm(shoulder, [27.8, 42.4], -1),
+        ],
+        head: at(shoulder, -30, NECK),
+      }
+    },
+  },
+  'dehnen-gesaess': {
+    still: 0,
+    pose: () => {
+      const shoulder: Pt = [12, 43.2]
+      const hip: Pt = [23, 43.2]
+      // Ein Bein ist herangezogen, der Knöchel des anderen liegt quer auf seinem Oberschenkel.
+      const knee = at(hip, -115, THIGH)
+      const ankle = at(knee, -4, SHIN)
+      return {
+        body: [
+          [shoulder, hip],
+          [hip, knee, ankle, at(ankle, -85, FOOT)],
+          [hip, [27.8, 39], [20.2, 37.6]],
+          arm(shoulder, [19, 36.2], -1),
+        ],
+        head: [8.1, 42.4],
+      }
+    },
+  },
+  'dehnen-brust': {
+    still: 0,
+    pose: () => {
+      // Von vorn: Der Unterarm liegt am Türrahmen, der Ellbogen auf Schulterhöhe.
+      const neck: Pt = [21, 21.5]
+      const hip: Pt = [21, 32.5]
+      return {
+        gear: [
+          [
+            [9.4, FLOOR],
+            [9.4, 9.6],
+            [29.8, 9.6],
+            [29.8, FLOOR],
+          ],
+        ],
+        body: [
+          [neck, hip],
+          [[28.1, 15.6], [27.5, 21.6], neck, [18.6, 27.5], [18, 33.4]],
+          standingLegs(hip),
+        ],
+        head: [21, 17.6],
       }
     },
   },
