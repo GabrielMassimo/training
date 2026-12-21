@@ -195,7 +195,7 @@ Umgesetzt am 21.12.2026 nach den Entwürfen des Besitzers. Für Statistik und Ü
    - ✅ Workout, Zusammenfassung, Verlauf, Statistik und Übungen nach den Entwürfen des Besitzers, dazu das neue Foto der Beinpresse. Vom Besitzer anhand der Bildschirmfotos abgenommen.
    - ✅ Online seit 21.12.2026, vom Besitzer freigegeben. Er hat die App danach auf dem iPhone angesehen und für gut befunden („Ja, alles gut", 21.12.2026).
 8. ✅ Dehnen für zu Hause: Zeile auf der Startseite, Runde mit sechs Übungen, Timer mit Ton, Abschluss. Am 21.12.2026 vom Besitzer freigegeben („Ja, so bauen"), gebaut und nach seinem „Ja, online stellen" am selben Tag veröffentlicht. Auf dem iPhone hat er es noch nicht ausprobiert.
-   - Zusatz: neu gezeichnete Dehnfiguren, die die Übung vormachen. Gewünscht am 21.12.2026 („können wir Animationen hinzufügen", die Figuren fand der Besitzer „noch nicht so ansprechend"). Gebaut, noch nicht online, vom Besitzer noch nicht gesehen.
+   - Zusatz: neu gezeichnete Dehnfiguren, die die Übung vormachen. Gewünscht am 21.12.2026 („können wir Animationen hinzufügen", die Figuren fand der Besitzer „noch nicht so ansprechend"). Gebaut und nach seinem „Ja, online stellen" am selben Tag veröffentlicht. Er kannte dabei nur die Bildschirmfotos, in Bewegung hat er die Figuren noch nicht gesehen.
 9. Sync mit Supabase
 
 ## GitHub
@@ -215,7 +215,7 @@ Umgesetzt am 21.12.2026 nach den Entwürfen des Besitzers. Für Statistik und Ü
 - Serie: Dass eine Woche ab 2 Trainings zählt, war ein Vorschlag. Der Besitzer hat die Zahl noch nicht ausdrücklich bestätigt (Stand 20.12.2026).
 - Dehnen: gewünscht am 20.12.2026 (für zu Hause, jeden Abend etwa 5 bis 8 Minuten, der Besitzer steht am Anfang und will beweglicher werden), am 21.12.2026 nach dem Vorschlag freigegeben, gebaut und online gestellt. Noch offen:
   - Der Besitzer hat die Runde noch nicht ausprobiert und zu den Bildschirmfotos nichts Einzelnes gesagt.
-  - Die neu gezeichneten, bewegten Dehnfiguren hat der Besitzer noch nicht gesehen. Ob sie ihm jetzt gefallen, ist offen. Hier lief die Bewegung nur über einen Ersatz-Zeitgeber in der ausgeblendeten Vorschau: geprüft sind Anfang, Ende, Pause und Seitenwechsel, nicht, wie flüssig es auf dem iPhone aussieht.
+  - Die neu gezeichneten, bewegten Dehnfiguren sind online (21.12.2026). Der Besitzer hat die Bildschirmfotos gesehen und die Veröffentlichung freigegeben, zum Aussehen aber nichts Einzelnes gesagt. Ob sie ihm auf dem iPhone gefallen, ist offen. Hier lief die Bewegung nur über einen Ersatz-Zeitgeber in der ausgeblendeten Vorschau: geprüft sind Anfang, Ende, Pause und Seitenwechsel, nicht, wie flüssig es auf dem iPhone aussieht.
   - Zwei Abweichungen vom freigegebenen Vorschlag, dem Besitzer gemeldet, Antwort offen: Vor der ersten Übung bleiben 10 statt 5 Sekunden zum Einrichten und vor dem Türrahmen 15, weil man dort erst aufstehen muss. Eine Runde zählt erst ab einer Minute Dehnzeit.
   - Auf dem iPhone nicht geprüft: der Ton und „Bildschirm bleibt an". Laut WebKit funktioniert das Anlassen des Bildschirms in Homescreen-Apps erst mit neuerem iOS (genannt wird 18.4). In der Vorschau hier lehnt der Browser es ab, der Timer läuft dann trotzdem.
   - Bearbeiten der Dehnübungen in der App wäre ein späterer Schritt, bestellt ist er nicht.
