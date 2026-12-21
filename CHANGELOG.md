@@ -4,6 +4,13 @@ Alle spürbaren Änderungen an der App, die neuesten oben.
 
 ## 2026-12-21
 
+### Startseite: braune Felder bei Dehnen und Körpergewicht
+
+- „Starten" beim Dehnen und „Eintragen" beim Körpergewicht stehen jetzt in einem kleinen braunen Feld, wie „Training starten". Die Schrift bleibt klein, damit „Training starten" das Auffälligste auf der Seite ist.
+- Dasselbe gilt, wenn dort „Noch einmal" oder „Ändern" steht.
+- Das Plus im Feld ist etwas kleiner als bisher.
+- Passt die Angabe neben dem Feld nicht in eine Zeile, bricht sie hinter dem Punkt um und nicht mehr davor.
+
 ### Startseite: dunkler Ton für den Bereich über dem Foto
 
 - Auf der Startseite gibt die App dem iPhone für den Bereich mit Uhrzeit und Akku jetzt einen dunklen Ton vor, passend zum oberen Rand des Fotos. Bisher stand dort ein heller Streifen über dem Foto.

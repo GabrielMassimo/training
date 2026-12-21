@@ -19,11 +19,13 @@ export function StretchRow({ onStart }: Props) {
   const now = Date.now()
   const today = last !== null && daysSince(last.doneAt, now) === 0
   const length = `rund ${ROUND_MINUTES} Minuten`
+  // Vor dem Punkt steht ein geschütztes Leerzeichen: Bricht die Angabe um, beginnt die zweite
+  // Zeile nicht mit dem Punkt.
   const detail = !last
-    ? `${STRETCHES.length} Übungen · ${length}`
+    ? `${STRETCHES.length} Übungen\u00a0· ${length}`
     : today
       ? 'Heute gedehnt'
-      : `Zuletzt ${formatLastTime(last.doneAt, now)} · ${length}`
+      : `Zuletzt ${formatLastTime(last.doneAt, now)}\u00a0· ${length}`
 
   return (
     <div className="wn-weight wn-stretch-row">
@@ -33,10 +35,11 @@ export function StretchRow({ onStart }: Props) {
       </div>
       <button type="button" onClick={onStart} aria-label={today ? 'Noch einmal dehnen' : 'Dehnen starten'}>
         {today ? 'Noch einmal' : 'Starten'}
+        {/* Derselbe Pfeil wie in den Listen, hier ohne den leeren Rand um das Zeichen */}
         <svg
-          width="16"
-          height="22"
-          viewBox="0 0 16 22"
+          width="8"
+          height="14"
+          viewBox="3 4 8 14"
           fill="none"
           stroke="currentColor"
           strokeWidth="1.7"

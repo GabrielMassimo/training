@@ -411,9 +411,36 @@
   column-gap: 10px;
 }
 
+/*
+ * Aktion der Zeile („Starten", „Eintragen"): ein kleines, dunkel gefülltes Feld wie die
+ * Hauptaktion, aber in der kleinen Schrift der Zeile. So bleibt „Training starten" das
+ * Auffälligste. Das Feld ist 40 px hoch, die Tippfläche reicht oben und unten darüber hinaus.
+ */
 .wn-weight button {
-  gap: 10px;
+  position: relative;
+  flex: none;
+  min-height: 40px;
+  gap: 8px;
   margin-left: auto;
+  padding: 0 12px 0 14px;
+  background-color: var(--wn-espresso);
+  color: var(--wn-ivory);
+  border-radius: var(--wn-radius);
+}
+
+.wn-weight button::after {
+  content: '';
+  position: absolute;
+  inset: -2px 0;
+}
+
+.wn-weight button:focus-visible {
+  outline-color: var(--wn-ink);
+}
+
+/* Braucht die Angabe neben dem Feld zwei Zeilen, sind beide etwa gleich lang. */
+.wn-weight .wn-detail {
+  text-wrap: balance;
 }
 
 /* Dehnen: eine Zeile wie beim Körpergewicht, mit einer Linie darunter */

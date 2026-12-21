@@ -70,7 +70,9 @@ export function BodyWeightRow() {
     setOpen(false)
   }
 
-  const lastText = last ? `${formatKg(last.weight)} kg · ${formatLastTime(last.measuredAt, now)}` : null
+  // Vor dem Punkt steht ein geschütztes Leerzeichen: Bricht die Angabe um, beginnt die zweite
+  // Zeile nicht mit dem Punkt.
+  const lastText = last ? `${formatKg(last.weight)} kg\u00a0· ${formatLastTime(last.measuredAt, now)}` : null
 
   return (
     <div className="wn-weight">
@@ -87,12 +89,12 @@ export function BodyWeightRow() {
       >
         {days === 0 ? 'Ändern' : 'Eintragen'}
         <svg
-          width="17"
-          height="17"
+          width="13"
+          height="13"
           viewBox="0 0 18 18"
           fill="none"
           stroke="currentColor"
-          strokeWidth="1.5"
+          strokeWidth="2"
           aria-hidden="true"
         >
           <path d="M9 1v16M1 9h16" />
