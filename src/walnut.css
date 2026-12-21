@@ -395,6 +395,11 @@
   margin-left: auto;
 }
 
+/* Dehnen: eine Zeile wie beim Körpergewicht, mit einer Linie darunter */
+.wn-stretch-row {
+  border-bottom: 1px solid var(--wn-stroke);
+}
+
 /* Letzte Trainings: offene Liste mit feinen Linien, Werte rechts */
 .wn-recent {
   padding-top: 16px;
@@ -1865,6 +1870,172 @@ html:has(.wn-dialog[open]) {
   margin-top: auto;
 }
 
+.wn-summary .wn-error {
+  margin-bottom: 12px;
+  font-size: 0.94rem;
+}
+
+/* Dehnen: Timer für die Runde zu Hause. Der Bildschirm steht für sich, ohne Leiste. */
+
+.wn-stretch {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+  max-width: 480px;
+  margin: 0 auto;
+  padding: calc(var(--wn-top) + 18px) var(--wn-gap) calc(var(--wn-bottom) + 10px);
+  animation: screen-in 0.3s var(--ease) backwards;
+}
+
+.wn-st-head {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 17px;
+}
+
+.wn-st-head .wn-detail {
+  margin-top: 3px;
+  font-size: 1rem;
+}
+
+/* Die Linie zeigt, wie weit die ganze Runde ist. Sie läuft gleichmäßig mit der Uhr. */
+.wn-st-head .wn-wk-progress {
+  left: 0;
+  right: 0;
+}
+
+.wn-st-head .wn-wk-progress span {
+  transition: transform 0.25s linear;
+}
+
+.wn-st-body {
+  position: relative;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding-block: 14px;
+  text-align: center;
+}
+
+/* Der Name hat immer Platz für zwei Zeilen, damit die Uhr beim Wechsel nicht springt. */
+.wn-st-name {
+  display: grid;
+  align-content: center;
+  min-height: 2.1em;
+  margin-top: 8px;
+  font-family: var(--wn-serif);
+  font-size: 2.375rem;
+  font-size: clamp(2rem, 10.7cqi, 2.5rem);
+  font-weight: 400;
+  line-height: 1.05;
+  letter-spacing: -0.025em;
+  -webkit-text-stroke: 0.008em;
+  text-wrap: balance;
+}
+
+/* Welche Seite dran ist. Die Zeile bleibt auch bei Übungen ohne Seiten frei. */
+.wn-st-side {
+  min-height: 1.35em;
+  margin-top: 5px;
+  font-size: 1.06rem;
+}
+
+.wn-st-phase {
+  margin-top: 16px;
+  color: var(--wn-muted);
+}
+
+.wn-st-clock {
+  font-size: 5.56rem;
+  font-size: clamp(4rem, 25.1cqi, 5.56rem);
+  line-height: 1.05;
+  letter-spacing: -0.04em;
+}
+
+/* Beim Einrichten ist die Zahl zurückgenommen: Die Dehnzeit läuft noch nicht. */
+.wn-st-clock.is-prep {
+  color: var(--wn-muted);
+}
+
+.wn-st-tips {
+  margin-top: 12px;
+  text-align: left;
+}
+
+.wn-st-tips ul {
+  font-size: 1rem;
+}
+
+.wn-st-after {
+  margin-top: 14px;
+}
+
+/* Ansage für Vorlese-Funktionen, auf dem Bildschirm nicht zu sehen */
+.wn-st-live {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.wn-st-more {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 2px;
+}
+
+/* Niedrige Displays: kleinere Figur und Uhr, damit alles ohne Scrollen passt */
+@media (max-height: 700px) {
+  .wn-st-body .figure {
+    width: 104px;
+    height: 104px;
+  }
+
+  .wn-st-clock {
+    font-size: 4rem;
+  }
+
+  .wn-st-phase {
+    margin-top: 8px;
+  }
+
+  .wn-st-body {
+    padding-block: 6px;
+  }
+
+  .wn-st-name {
+    margin-top: 4px;
+  }
+
+  .wn-st-tips,
+  .wn-st-after {
+    margin-top: 8px;
+  }
+}
+
+/* Sehr niedrige Displays: Die Figur wird noch kleiner, der Kopf rückt zusammen. */
+@media (max-height: 600px) {
+  .wn-st-body .figure {
+    width: 76px;
+    height: 76px;
+  }
+
+  .wn-st-head {
+    padding-bottom: 12px;
+  }
+
+  .wn-stretch {
+    padding-top: calc(var(--wn-top) + 12px);
+  }
+}
+
 /* Übungen verwalten */
 
 .wn-xgroup + .wn-xgroup {
@@ -2103,7 +2274,8 @@ html:has(.wn-dialog[open]) {
 @media (max-width: 354px) {
   .wn-page,
   .wn-workout,
-  .wn-summary {
+  .wn-summary,
+  .wn-stretch {
     padding-inline: 14px;
   }
 

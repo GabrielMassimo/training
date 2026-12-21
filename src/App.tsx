@@ -3,6 +3,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { db, type Session, type WorkoutId } from './db'
 import { discardWorkout, finishWorkout, startWorkout } from './actions'
 import { reducedMotion, wait } from './motion'
+import { releaseTone, unlockTone } from './tone'
 import { TabBar, type Tab } from './TabBar'
 import { Home } from './screens/Home'
 import { History } from './screens/History'
@@ -10,6 +11,7 @@ import { Stats, type StatsDetail } from './screens/Stats'
 import { Exercises, type ExercisesDetail } from './screens/Exercises'
 import { Workout } from './screens/Workout'
 import { Summary } from './screens/Summary'
+import { Stretching } from './screens/Stretching'
 
 /**
  * Welcher Bereich gerade offen ist. Im Verlauf kann ein einzelnes Training geöffnet sein,
@@ -61,6 +63,8 @@ export function App() {
     [],
   )
   const [summaryId, setSummaryId] = useState<string | null>(null)
+  // true = die Dehnrunde ist offen. Sie liegt wie die Zusammenfassung allein auf dem Bildschirm.
+  const [stretching, setStretching] = useState(false)
   const [view, setView] = useState<View>({ tab: 'home' })
   const [sheet, setSheet] = useState<Sheet>(null)
   // Wie weit der Startbildschirm gescrollt war, als das Workout begann
@@ -91,11 +95,11 @@ export function App() {
     restoreTo.current = null
   }, [view])
 
-  // Auch Workout und Zusammenfassung beginnen oben, noch bevor sie zu sehen sind.
+  // Auch Workout, Zusammenfassung und Dehnrunde beginnen oben, noch bevor sie zu sehen sind.
   const runningId = running?.id
   useLayoutEffect(() => {
     window.scrollTo(0, 0)
-  }, [runningId, summaryId])
+  }, [runningId, summaryId, stretching])
 
   // Läuft kein Workout mehr, ist auch das Blatt wieder in der Ausgangslage.
   useEffect(() => {
@@ -148,6 +152,17 @@ export function App() {
     )
   }
 
+  // Der Ton muss direkt im Tipp auf „Starten" bereit gemacht werden, sonst bleibt das iPhone still.
+  const startStretch = () => {
+    unlockTone()
+    setStretching(true)
+  }
+
+  const closeStretch = () => {
+    releaseTone()
+    setStretching(false)
+  }
+
   const sheetEnd = (event: AnimationEvent<HTMLDivElement>) => {
     if (event.target === event.currentTarget && event.animationName === 'sheet-in') setSheet('open')
   }
@@ -158,6 +173,7 @@ export function App() {
 
   if (summaryId) return <Summary sessionId={summaryId} onClose={() => setSummaryId(null)} />
   if (running === undefined) return null
+  if (stretching && running === null) return <Stretching onClose={closeStretch} />
 
   // Während das Blatt fährt, liegen die Bereiche darunter und sind nicht bedienbar.
   const under = running !== null && (sheet === 'in' || sheet === 'out')
@@ -173,7 +189,7 @@ export function App() {
           style={under ? { top: underTop } : undefined}
           inert={under}
         >
-          {view.tab === 'home' && <Home onStart={start} onOpenSession={openSession} />}
+          {view.tab === 'home' && <Home onStart={start} onOpenSession={openSession} onStretch={startStretch} />}
           {view.tab === 'history' && <History sessionId={view.sessionId} onSelect={openSession} />}
           {view.tab === 'stats' && <Stats detail={view.detail} onSelect={openStats} />}
           {view.tab === 'exercises' && <Exercises detail={view.detail} onSelect={openExercises} />}

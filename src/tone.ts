@@ -1,0 +1,77 @@
+// Kurze Töne für den Dehn-Timer. Sie werden im Gerät erzeugt (Web Audio): Es gibt keine
+// Tondatei, deshalb funktionieren sie auch ohne Netz.
+//
+// Auf dem iPhone richten sich diese Töne nach dem Stummschalter: Steht das iPhone auf lautlos,
+// bleibt auch die App still. Laufende Musik wird nicht unterbrochen. Beides ließe sich nur
+// zusammen ändern (`navigator.audioSession.type = 'playback'`), deshalb bleibt es so.
+
+/** start = jetzt dehnen, end = Abschnitt vorbei, done = Runde geschafft */
+export type Tone = 'start' | 'end' | 'done'
+
+/** Tonhöhen in Hertz, nacheinander gespielt */
+const NOTES: Record<Tone, number[]> = {
+  start: [784],
+  end: [659, 523],
+  done: [523, 659, 784],
+}
+
+/** Abstand zwischen zwei Tönen einer Folge, in Sekunden */
+const GAP = 0.2
+/** Länge eines Tons in Sekunden */
+const LENGTH = 0.32
+/** Lautstärke, 1 wäre voll */
+const VOLUME = 0.25
+
+let context: AudioContext | null = null
+
+/**
+ * Macht den Ton bereit. Das muss direkt in einem Tipp passieren (Starten, Weiter dehnen),
+ * sonst lässt das iPhone keinen Ton zu.
+ */
+export function unlockTone(): void {
+  try {
+    const Maker =
+      window.AudioContext ??
+      (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
+    if (!Maker) return
+    context ??= new Maker()
+    // Nach einer Unterbrechung (Anruf, App im Hintergrund) steht der Ton still.
+    if (context.state !== 'running') void context.resume().catch(() => {})
+  } catch {
+    // Ohne Ton läuft der Timer genauso.
+    context = null
+  }
+}
+
+/** Spielt einen der Töne. Ist der Ton nicht bereit, passiert nichts. */
+export function playTone(tone: Tone): void {
+  const audio = context
+  if (!audio || audio.state !== 'running') return
+  try {
+    NOTES[tone].forEach((frequency, i) => {
+      const from = audio.currentTime + i * GAP
+      const source = audio.createOscillator()
+      const volume = audio.createGain()
+      source.type = 'sine'
+      source.frequency.value = frequency
+      // Weich an- und abschwellen, damit es nicht knackt.
+      volume.gain.setValueAtTime(0.0001, from)
+      volume.gain.exponentialRampToValueAtTime(VOLUME, from + 0.02)
+      volume.gain.exponentialRampToValueAtTime(0.0001, from + LENGTH - 0.02)
+      source.connect(volume)
+      volume.connect(audio.destination)
+      source.start(from)
+      source.stop(from + LENGTH)
+    })
+  } catch {
+    // Ein Ton, der nicht klappt, darf den Timer nicht aufhalten.
+  }
+}
+
+/** Gibt den Ton wieder frei, sobald der Dehn-Bildschirm geschlossen ist. */
+export function releaseTone(): void {
+  const audio = context
+  context = null
+  // Kurz warten, damit der letzte Ton ausklingen kann.
+  if (audio) window.setTimeout(() => void audio.close().catch(() => {}), 1500)
+}

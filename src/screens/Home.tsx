@@ -7,6 +7,7 @@ import { formatHeadDate, formatMinutes, formatShortDate, isoDay, startOfWeek } f
 import { WEEK_GOAL } from '../queries'
 import { loadStreak } from '../streak'
 import { BodyWeightRow } from '../BodyWeightRow'
+import { StretchRow } from '../StretchRow'
 import { StreakFlame, streakNote } from '../StreakFlame'
 import upperPhoto from '../images/oberkoerper.webp'
 import lowerPhoto from '../images/unterkoerper.webp'
@@ -19,9 +20,10 @@ const countText = (n: number) => (n === 1 ? '1 Übung' : `${n} Übungen`)
 interface Props {
   onStart: (workout: WorkoutId) => void
   onOpenSession: (sessionId: string) => void
+  onStretch: () => void
 }
 
-export function Home({ onStart, onOpenSession }: Props) {
+export function Home({ onStart, onOpenSession, onStretch }: Props) {
   const sessions = useLiveQuery(() => db.sessions.orderBy('startedAt').reverse().toArray(), [])
   const counts = useLiveQuery(async () => {
     const all = (await db.exercises.toArray()).filter(isActive)
@@ -132,6 +134,8 @@ export function Home({ onStart, onOpenSession }: Props) {
           </div>
           {note && <p className="wn-detail">{note}</p>}
         </section>
+
+        <StretchRow onStart={onStretch} />
 
         <BodyWeightRow />
 

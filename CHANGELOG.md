@@ -4,6 +4,17 @@ Alle spürbaren Änderungen an der App, die neuesten oben.
 
 ## 2026-12-21
 
+### Dehnen für zu Hause
+
+- Neue Zeile „Dehnen" auf der Startseite. Sie zeigt, ob du heute schon gedehnt hast, und startet die Runde.
+- Die Runde hat sechs Übungen für die Matte, ohne Geräte: Katze-Kuh, Kindhaltung, Hüftbeuger im Ausfallschritt, Vorbeuge im Sitzen, Gesäß im Liegen und Brust am Türrahmen. Reine Dehnzeit 6:10 Minuten, mit Einrichten rund 7 Minuten.
+- Vor jeder Übung bleiben 5 Sekunden zum Einrichten, vor der ersten 10 und vor dem Türrahmen 15. Dann läuft die Zeit groß herunter und springt von selbst zur nächsten Übung oder zur anderen Seite.
+- Bei jedem Wechsel kommt ein kurzer Ton. Er ist nur zu hören, wenn das iPhone nicht auf lautlos steht.
+- Der Bildschirm bleibt an, solange die Zeit läuft. Verlässt du die App, hält der Timer an.
+- Unten stehen „Pausieren", „Überspringen" und „Dehnen beenden". Zu jeder Übung gibt es eine Figur und zwei Hinweise.
+- Am Ende steht, wie lange du gedehnt hast. Gespeichert wird eine Runde ab einer Minute Dehnzeit, eine abgebrochene Runde nicht.
+- Das Dehnen zählt nicht für Serie, Punkte und Wochenziel. „Daten sichern" nimmt die Dehn-Abende mit.
+
 ### Neues Design in allen Bereichen
 
 - Workout, Zusammenfassung, Verlauf, Statistik und Übungen sehen jetzt aus wie die Startseite: helles Elfenbein, dunkles Braun, feine Linien statt Karten.
