@@ -1740,6 +1740,25 @@ html:has(.wn-dialog[open]) {
   stroke: var(--wn-ink);
 }
 
+/* Dehnfiguren: Arm und Bein der abgewandten Seite sind heller, darunter liegt eine Matte. */
+.figure__far {
+  stroke: var(--wn-soft);
+}
+
+.figure__mat {
+  stroke: var(--wn-stroke);
+}
+
+/* Der gefüllte Kopf verdeckt, was hinter ihm liegt. */
+.figure--stretch .figure__head {
+  fill: var(--wn-cream);
+}
+
+/* Die andere Seite einer Dehnung: dieselbe Figur, seitenverkehrt */
+.figure--mirrored {
+  transform: scaleX(-1);
+}
+
 .figure__dot {
   fill: var(--wn-ink);
   stroke: none;
@@ -1877,10 +1896,12 @@ html:has(.wn-dialog[open]) {
 
 /* Dehnen: Timer für die Runde zu Hause. Der Bildschirm steht für sich, ohne Leiste. */
 
+/* Feste Höhe: So bleibt für die Figur genau der Platz, den Text und Uhr übrig lassen. */
 .wn-stretch {
   display: flex;
   flex-direction: column;
-  min-height: 100dvh;
+  height: 100dvh;
+  overflow-y: auto;
   max-width: 480px;
   margin: 0 auto;
   padding: calc(var(--wn-top) + 18px) var(--wn-gap) calc(var(--wn-bottom) + 10px);
@@ -1920,6 +1941,16 @@ html:has(.wn-dialog[open]) {
   justify-content: center;
   padding-block: 14px;
   text-align: center;
+}
+
+/*
+ * Die Figur nimmt den Platz, den Text und Uhr übrig lassen: mindestens 76 px, höchstens 172 px
+ * (FIGURE_SIZE in src/screens/Stretching.tsx). Die Zeichnung bleibt dabei mittig.
+ */
+.wn-st-body .figure {
+  flex: 1 1 76px;
+  min-height: 76px;
+  max-height: 172px;
 }
 
 /* Der Name hat immer Platz für zwei Zeilen, damit die Uhr beim Wechsel nicht springt. */
@@ -1969,6 +2000,18 @@ html:has(.wn-dialog[open]) {
 
 .wn-st-tips ul {
   font-size: 1rem;
+  line-height: 1.35;
+}
+
+/*
+ * Auf üblichen Displays haben die Hinweise immer Platz für vier Zeilen. So bleiben Figur
+ * und Uhr von Übung zu Übung an ihrer Stelle. Auf niedrigen Displays zählt jeder Platz.
+ */
+@media (min-height: 701px) {
+  .wn-st-tips ul {
+    align-content: start;
+    min-height: calc(5.4em + 4px);
+  }
 }
 
 .wn-st-after {
@@ -1991,13 +2034,8 @@ html:has(.wn-dialog[open]) {
   margin-top: 2px;
 }
 
-/* Niedrige Displays: kleinere Figur und Uhr, damit alles ohne Scrollen passt */
+/* Niedrige Displays: kleinere Uhr und engere Abstände, damit der Figur mehr Platz bleibt */
 @media (max-height: 700px) {
-  .wn-st-body .figure {
-    width: 104px;
-    height: 104px;
-  }
-
   .wn-st-clock {
     font-size: 4rem;
   }
@@ -2020,13 +2058,8 @@ html:has(.wn-dialog[open]) {
   }
 }
 
-/* Sehr niedrige Displays: Die Figur wird noch kleiner, der Kopf rückt zusammen. */
+/* Sehr niedrige Displays: Der Kopf rückt zusammen. */
 @media (max-height: 600px) {
-  .wn-st-body .figure {
-    width: 76px;
-    height: 76px;
-  }
-
   .wn-st-head {
     padding-bottom: 12px;
   }

@@ -83,6 +83,8 @@ export interface Step {
   number: number
   /** Was auf dieser Seite gilt, zum Beispiel „Linkes Knie am Boden". null = Übung ohne Seiten */
   side: string | null
+  /** true = die zweite Seite. Die Figur steht dann seitenverkehrt. */
+  second: boolean
   /** Sekunden zum Einrichten davor */
   prep: number
   /** Sekunden, die gehalten wird */
@@ -92,11 +94,11 @@ export interface Step {
 /** Die Runde als Folge von Abschnitten: Übungen je Seite zählen zweimal. */
 export const STEPS: Step[] = STRETCHES.flatMap((stretch, i): Step[] => {
   const first = stretch.prep ?? PREP_SECONDS
-  const base = { stretch, number: i + 1, seconds: stretch.seconds }
+  const base = { stretch, number: i + 1, seconds: stretch.seconds, second: false }
   if (!stretch.sides) return [{ ...base, side: null, prep: first }]
   return [
     { ...base, side: stretch.sides[0], prep: first },
-    { ...base, side: stretch.sides[1], prep: PREP_SECONDS },
+    { ...base, side: stretch.sides[1], prep: PREP_SECONDS, second: true },
   ]
 })
 

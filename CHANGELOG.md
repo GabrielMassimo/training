@@ -4,6 +4,15 @@ Alle spürbaren Änderungen an der App, die neuesten oben.
 
 ## 2026-12-21
 
+### Dehnen: neue Figuren, die die Übung vormachen
+
+- Die sechs Dehnfiguren sind neu gezeichnet: größer, mit kräftigerem Strich und auf einer Matte. Arm und Bein der abgewandten Seite sind heller, so erkennt man die Haltung besser.
+- Die Figur macht die Übung vor. Beim Einrichten geht sie aus der lockeren Haltung in die Dehnung und hält sie dann, mit einem leichten Nachgeben im Takt ruhigen Atmens. Bei Katze-Kuh wechselt sie die ganze Zeit zwischen rundem und hängendem Rücken.
+- Bei der zweiten Seite steht die Figur seitenverkehrt.
+- Bei einer Pause bleibt die Figur stehen, wo sie gerade ist.
+- Die Figur nutzt den Platz, den Text und Uhr übrig lassen. So passt auf üblichen iPhones alles ohne Scrollen, auch bei Übungen mit langen Hinweisen. Figur und Uhr bleiben dabei von Übung zu Übung an ihrer Stelle.
+- Wer am iPhone „Bewegung reduzieren" eingeschaltet hat, sieht die Figur weiter als Standbild.
+
 ### Dehnen für zu Hause
 
 - Neue Zeile „Dehnen" auf der Startseite. Sie zeigt, ob du heute schon gedehnt hast, und startet die Runde.
