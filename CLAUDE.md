@@ -183,7 +183,7 @@ Umgesetzt am 21.12.2026 nach den Entwürfen des Besitzers. Für Statistik und Ü
 7. Neues Design „Walnut" (Vorlage des Besitzers vom 21.12.2026)
    - ✅ Startseite mit Bildkopf, Flamme für die Serie, Detailfenstern und neuer Leiste. Vom Besitzer in der Vorschau abgenommen.
    - ✅ Workout, Zusammenfassung, Verlauf, Statistik und Übungen nach den Entwürfen des Besitzers, dazu das neue Foto der Beinpresse. Vom Besitzer anhand der Bildschirmfotos abgenommen.
-   - ✅ Online seit 21.12.2026, vom Besitzer freigegeben. Vom iPhone noch nicht rückgemeldet.
+   - ✅ Online seit 21.12.2026, vom Besitzer freigegeben. Er hat die App danach auf dem iPhone angesehen und für gut befunden („Ja, alles gut", 21.12.2026).
 8. Sync mit Supabase
 
 ## GitHub
@@ -198,9 +198,8 @@ Umgesetzt am 21.12.2026 nach den Entwürfen des Besitzers. Für Statistik und Ü
 ## Offene Punkte
 
 - Die App heißt vorläufig „Training".
-- Walnut ist seit dem 21.12.2026 online. Wie es auf dem iPhone aussieht, hat der Besitzer noch nicht rückgemeldet.
-- Die Animationen im neuen Design sind noch nicht mit sichtbarer Vorschau und nicht auf dem iPhone angesehen (Stand 21.12.2026). Geprüft sind die Abläufe und Standbilder.
-- Statusleiste: Ob die schon installierte Homescreen-App die neue Einstellung (`black-translucent`) übernimmt, ist nicht geprüft (Stand 21.12.2026). Manche iPhones lesen sie nur beim Hinzufügen zum Homescreen. Die App trotzdem nie zum Ausprobieren vom Homescreen löschen lassen: Dabei gehen die Trainingsdaten verloren, und die Sicherungsdatei lässt sich in der App noch nicht wieder einlesen.
+- Die Animationen im neuen Design hat hier niemand in Bewegung geprüft, die Vorschau lief im Hintergrund. Der Besitzer hat die App am 21.12.2026 auf dem iPhone insgesamt für gut befunden, zu den Animationen aber nichts Einzelnes gesagt.
+- Statusleiste: Nach der Umstellung auf `black-translucent` hat der Besitzer die App auf dem iPhone für gut befunden (21.12.2026), die Statusleiste aber nicht einzeln erwähnt. Manche iPhones lesen die Einstellung nur beim Hinzufügen zum Homescreen. Die App trotzdem nie zum Ausprobieren vom Homescreen löschen lassen: Dabei gehen die Trainingsdaten verloren, und die Sicherungsdatei lässt sich in der App noch nicht wieder einlesen.
 - Serie: Dass eine Woche ab 2 Trainings zählt, war ein Vorschlag. Der Besitzer hat die Zahl noch nicht ausdrücklich bestätigt (Stand 20.12.2026).
 - Dehnen (gewünscht am 20.12.2026, noch nicht gebaut): einmal am Tag 5 bis 7 Minuten einfache Dehnübungen für zu Hause, getrennt von den Gym-Workouts, als eigene Karte auf dem Startbildschirm, mit Timer. Eine Übungsliste ist vorgeschlagen, der Besitzer wollte später darüber sprechen.
 - Neue Nutzer starten mit den Übungen und Gewichten des Besitzers (`src/seed.ts`). Für das Teilen mit Freunden wäre ein Start ohne Gewichte sinnvoll, entschieden ist das nicht.
