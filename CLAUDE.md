@@ -108,7 +108,7 @@ Stand der Umstellung: Alle Bereiche sind umgestellt (21.12.2026). Das frühere D
 - Abstände: 18 px am Rand, 14 px auf sehr kleinen Displays, 12 bis 18 px vertikal je Abschnitt.
 - Form: feine waagerechte Linien, etwa 11 px Radius bei Schaltflächen und kleinen Bildern. Keine Kachelreihen, keine Karten mit Rahmen, keine dekorativen Schatten, keine Emojis. Ein Verlauf nur dort, wo er Schrift auf einem Foto lesbar macht.
 - Eine Hauptaktion pro Bildschirm (dunkel gefüllt). Weitere Aktionen sind umrandet oder nur Text.
-- Walnut ist ein helles Design. Die App ist überall hell, auch bei dunkel gestelltem iPhone. Einen Dunkelmodus gibt es nicht (Stand 21.12.2026, nicht besprochen).
+- Walnut ist ein helles Design. Die App ist überall hell, auch bei dunkel gestelltem iPhone. Einen Dunkelmodus gibt es nicht. Der Besitzer hat das mit den neuen Bereichen so angenommen (21.12.2026).
 - Technik: Alles im neuen Design steht in einem Element mit der Klasse `wn`. Schriften dort einzeln angeben (`font-family`, `font-size`, `font-weight`, `line-height`), nicht als Kurzform `font:`. Die Kurzform setzt die Ziffernform zurück, und Cormorant zeigt dann Ziffern mit Unterlängen.
 - `.wn button` gibt jeder Schaltfläche eine Zeile mit Abstand zwischen den Teilen und 44 px Mindesthöhe. Eigene Klassen für Schaltflächen brauchen im CSS deshalb `.wn ` davor, sonst greifen sie nicht.
 - Größen mit `cqi` rechnen mit der Breite des Inhalts von `.wn`. Bei Seiten mit Rand sind das 354 px auf einem 390 px breiten Display. Regeln für schmale Displays stehen deshalb als `@media (max-width: 354px)` und nicht als `@container`: Die Container-Abfrage träfe jede Seite mit Rand.
@@ -135,6 +135,7 @@ Umgesetzt am 21.12.2026 nach den Entwürfen des Besitzers. Für Statistik und Ü
 - Verlauf und Übungen: offene, fein getrennte Listen mit rechts ausgerichteten Werten. In der Liste der Übungen öffnet die Zeile das Bearbeiten, die beiden Pfeile daneben verschieben. Jede dieser Flächen ist mindestens 44 × 44 px groß.
 - Geht man aus einer Detailansicht zurück, stehen Monat und Scrollstelle der Übersicht wie vorher (`go` in `src/App.tsx`).
 - Statistik: Fortschritt steht als Zahl da. Diagramme haben eine Datenfarbe: Der gewählte Balken oder Punkt ist Espresso, die übrigen Balken `--wn-soft`, die Linie `--wn-mid`. Hilfslinien dünn und durchgezogen (`--wn-grid`), nur die Ziellinie gestrichelt und mit „Ziel" beschriftet. Darunter steht in Worten, was gewählt ist; Antippen wählt einen anderen. Die Flamme steht ausschließlich für die Serie.
+- Bewusste Abweichungen von den Entwürfen, dem Besitzer gemeldet und von ihm mit den neuen Bereichen angenommen (21.12.2026): Die Wahl „Festgehalten wird" (kg oder Wiederholungen) steht im Formular der eigenen Übung, nicht auf der Seite „Übung hinzufügen". Die Statistik zeigt die Durchschnitte weiter als kleine Zeile. Die Ränder der Eingabefelder sind etwas dunkler als im Entwurf, damit man sie gut sieht.
 - Die Oberfläche bleibt deutsch. Präzise Bezeichnungen wie „Training fortsetzen", „Gewicht eintragen" und „Daten sichern". Hilfe nur dort, wo sie für die nächste Handlung nötig ist. Texte kurz, ohne Ausrufezeichen, Knöpfe beginnen mit einem Verb.
 - Bilder kann der Besitzer hier nicht erzeugen. Er lässt Entwürfe und Fotos in ChatGPT erstellen, mit Prompts von hier (`docs/walnut-prompts.md`), und lädt das Ergebnis hoch. Eine Vorlage ist ein Bild und keine Datenquelle: Beispielwerte daraus (Datum, Gewichte, Anzahlen) kommen nie in die App.
 
@@ -180,7 +181,7 @@ Umgesetzt am 21.12.2026 nach den Entwürfen des Besitzers. Für Statistik und Ü
    - ✅ Korrektur: Das bisherige Bankdrücken ist Schrägbankdrücken, der bisherige Rückenstrecker ist Hyperextensions (am schrägen Polster, Gewicht vor der Brust). Die Werte sind umgezogen. Bankdrücken flach steht im Repertoire, der Rückenstrecker am Gerät ohne Wert am Ende des Oberkörper-Workouts.
 7. Neues Design „Walnut" (Vorlage des Besitzers vom 21.12.2026)
    - ✅ Startseite mit Bildkopf, Flamme für die Serie, Detailfenstern und neuer Leiste. Vom Besitzer in der Vorschau abgenommen und lokal gespeichert, noch nicht online (Stand 21.12.2026).
-   - ✅ Workout, Zusammenfassung, Verlauf, Statistik und Übungen nach den Entwürfen des Besitzers, dazu das neue Foto der Beinpresse (21.12.2026). Lokal gespeichert. Der Besitzer hat diese fünf Bereiche noch nicht abgenommen, online ist nichts davon.
+   - ✅ Workout, Zusammenfassung, Verlauf, Statistik und Übungen nach den Entwürfen des Besitzers, dazu das neue Foto der Beinpresse (21.12.2026). Lokal gespeichert und vom Besitzer anhand der Bildschirmfotos abgenommen (21.12.2026), noch nicht online.
 8. Sync mit Supabase
 
 ## GitHub
@@ -195,11 +196,9 @@ Umgesetzt am 21.12.2026 nach den Entwürfen des Besitzers. Für Statistik und Ü
 ## Offene Punkte
 
 - Die App heißt vorläufig „Training".
-- Walnut ist lokal gespeichert, aber nicht hochgeladen (Stand 21.12.2026). Die Startseite hat der Besitzer in der Vorschau abgenommen, die übrigen fünf Bereiche noch nicht. Nicht pushen, bevor er es sagt. Solange liegt auf `main` mehr, als online ist.
+- Walnut ist lokal gespeichert, aber nicht hochgeladen (Stand 21.12.2026). Der Besitzer hat alle Bereiche abgenommen: die Startseite in der Vorschau, die übrigen fünf anhand der Bildschirmfotos. Das Veröffentlichen hat er noch nicht freigegeben: nicht pushen, bevor er es sagt. Solange liegt auf `main` mehr, als online ist.
 - Die Animationen im neuen Design sind noch nicht mit sichtbarer Vorschau und nicht auf dem iPhone angesehen (Stand 21.12.2026). Geprüft sind die Abläufe und Standbilder.
-- Abweichungen von den Entwürfen, dem Besitzer am 21.12.2026 gemeldet, Antwort offen: Die Wahl „Festgehalten wird" (kg oder Wiederholungen) steht im Formular der eigenen Übung, nicht auf der Seite „Übung hinzufügen". Die Statistik zeigt die Durchschnitte weiter als kleine Zeile. Die Ränder der Eingabefelder sind etwas dunkler als im Entwurf, damit man sie gut sieht.
 - Statusleiste des iPhones: Damit das Foto der Startseite bis unter die Uhrzeit reicht, müsste in `index.html` `apple-mobile-web-app-status-bar-style` auf `black-translucent` stehen. Dann ist die Uhrzeit auf allen Bildschirmen weiß, auch auf den hellen. Vor dem Veröffentlichen mit dem Besitzer klären. Bis dahin beginnt das Foto unter der Statusleiste.
-- Dunkelmodus: Seit der Umstellung ist die App überall hell. Ob das so bleiben soll, ist mit dem Besitzer nicht ausdrücklich besprochen.
 - Serie: Dass eine Woche ab 2 Trainings zählt, war ein Vorschlag. Der Besitzer hat die Zahl noch nicht ausdrücklich bestätigt (Stand 20.12.2026).
 - Dehnen (gewünscht am 20.12.2026, noch nicht gebaut): einmal am Tag 5 bis 7 Minuten einfache Dehnübungen für zu Hause, getrennt von den Gym-Workouts, als eigene Karte auf dem Startbildschirm, mit Timer. Eine Übungsliste ist vorgeschlagen, der Besitzer wollte später darüber sprechen.
 - Neue Nutzer starten mit den Übungen und Gewichten des Besitzers (`src/seed.ts`). Für das Teilen mit Freunden wäre ein Start ohne Gewichte sinnvoll, entschieden ist das nicht.
