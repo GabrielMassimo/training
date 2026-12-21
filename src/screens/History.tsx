@@ -1,9 +1,10 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { WORKOUT_NAMES } from '../db'
 import { deleteSession } from '../actions'
 import { Calendar } from '../Calendar'
+import { Dialog } from '../Dialog'
 import { loadHistory, loadSession, type HistoryItem } from '../queries'
 import {
   formatAmount,
@@ -24,25 +25,26 @@ interface Props {
 export function History({ sessionId, onSelect }: Props) {
   // Der Monat im Kalender bleibt stehen, auch wenn man ein Training öffnet und zurückkommt.
   const [month, setMonth] = useState(() => startOfMonth(Date.now()))
-  return sessionId ? (
-    <SessionDetail sessionId={sessionId} onBack={() => onSelect(null)} />
-  ) : (
-    <SessionList month={month} onMonth={setMonth} onSelect={onSelect} />
-  )
+  // Die Liste lädt hier und nicht erst in der Übersicht. So steht sie beim Zurückkommen
+  // sofort wieder da, und die Seite kann an ihre alte Stelle zurück (siehe src/App.tsx).
+  const items = useLiveQuery(loadHistory, [])
+
+  if (sessionId) return <SessionDetail sessionId={sessionId} onBack={() => onSelect(null)} />
+  if (!items) return null
+  return <SessionList items={items} month={month} onMonth={setMonth} onSelect={onSelect} />
 }
 
 function SessionList({
+  items,
   month,
   onMonth,
   onSelect,
 }: {
+  items: HistoryItem[]
   month: number
   onMonth: (month: number) => void
   onSelect: (sessionId: string) => void
 }) {
-  const items = useLiveQuery(loadHistory, [])
-  if (!items) return null
-
   // Nach Monat gruppieren. Die Liste ist schon nach Datum sortiert, das neueste zuerst.
   const months: { title: string; items: HistoryItem[] }[] = []
   for (const item of items) {
@@ -53,18 +55,18 @@ function SessionList({
   }
 
   return (
-    <main className="screen screen--tabs">
-      <header className="home-head">
-        <p className="sub num">
+    <main className="wn wn-page">
+      <header className="wn-page-head">
+        <p className="wn-detail">
           {items.length === 1 ? '1 Training' : `${items.length} Trainings`}
         </p>
-        <h1>Verlauf</h1>
+        <h1 className="wn-title">Verlauf</h1>
       </header>
 
       {items.length === 0 && (
-        <section className="empty">
-          <h2>Noch keine Trainings</h2>
-          <p className="sub">Starte ein Workout. Nach dem Beenden erscheint es hier.</p>
+        <section className="wn-empty">
+          <h2 className="wn-label">Noch keine Trainings</h2>
+          <p className="wn-detail">Starte ein Training. Nach dem Beenden erscheint es hier.</p>
         </section>
       )}
 
@@ -78,21 +80,21 @@ function SessionList({
       )}
 
       {months.map((group) => (
-        <section key={group.title}>
-          <h2 className="section-title">{group.title}</h2>
-          <ul>
+        <section key={group.title} className="wn-group">
+          <h2 className="wn-label">{group.title}</h2>
+          <ul className="wn-list">
             {group.items.map(({ session, count }) => (
               <li key={session.id}>
-                <button className="hrow" onClick={() => onSelect(session.id)}>
-                  <span className="hrow__main">
-                    <span className="hrow__title">{formatShortDate(session.startedAt)}</span>
-                    <span className="sub">
+                <button type="button" className="wn-hrow" onClick={() => onSelect(session.id)}>
+                  <span className="wn-copy">
+                    <span className="wn-name">{formatShortDate(session.startedAt)}</span>
+                    <span className="wn-detail">
                       {WORKOUT_NAMES[session.workout]} · {count === 1 ? '1 Übung' : `${count} Übungen`}
                     </span>
                   </span>
-                  <span className="hrow__side num">
+                  <span className="wn-hrow__side">
                     {formatMinutes((session.endedAt ?? session.startedAt) - session.startedAt)}
-                    <ChevronRight size={18} strokeWidth={1.5} aria-hidden="true" />
+                    <ChevronRight size={22} strokeWidth={1.5} aria-hidden="true" />
                   </span>
                 </button>
               </li>
@@ -108,63 +110,75 @@ function SessionDetail({ sessionId, onBack }: { sessionId: string; onBack: () =>
   // undefined = wird noch geladen, null = Training nicht (mehr) vorhanden
   const data = useLiveQuery(() => loadSession(sessionId), [sessionId])
   const [confirming, setConfirming] = useState(false)
-  const panel = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     if (data === null) onBack()
   }, [data, onBack])
 
-  useEffect(() => {
-    if (confirming) panel.current?.scrollIntoView({ block: 'end', behavior: 'smooth' })
-  }, [confirming])
-
   if (!data) return null
 
   const { session, rows } = data
   const endedAt = session.endedAt ?? session.startedAt
+  // „Donnerstag, 17. Dezember 2026": Nach dem Wochentag beginnt eine neue Zeile.
+  const [weekday, ...date] = formatFullDate(session.startedAt).split(', ')
+
+  const remove = () => {
+    setConfirming(false)
+    void deleteSession(session.id)
+  }
 
   return (
-    <main className="screen screen--tabs">
-      <button className="back" onClick={onBack}>
-        <ChevronLeft size={20} strokeWidth={1.5} aria-hidden="true" />
+    <main className="wn wn-page">
+      <button type="button" className="wn-back" onClick={onBack}>
+        <ChevronLeft size={24} strokeWidth={1.5} aria-hidden="true" />
         Verlauf
       </button>
 
-      <header className="home-head">
-        <p className="accent-label">{WORKOUT_NAMES[session.workout]}</p>
-        <h1>{formatFullDate(session.startedAt)}</h1>
-        <p className="sub num">
+      <header className="wn-page-head">
+        <p className="wn-detail">{WORKOUT_NAMES[session.workout]}</p>
+        <h1 className="wn-title wn-title--detail">
+          {date.length > 0 ? (
+            <>
+              {weekday},<br />
+              {date.join(', ')}
+            </>
+          ) : (
+            weekday
+          )}
+        </h1>
+        <p className="wn-detail">
           Start {formatTime(session.startedAt)} Uhr · Dauer {formatMinutes(endedAt - session.startedAt)}
         </p>
       </header>
 
-      <ul className="summary__list">
+      <ul className="wn-values wn-values--tall">
         {rows.map((row) => (
           <li key={row.id}>
             <span>{row.name}</span>
-            <span className="num">{formatAmount(row.weight, row.unit)}</span>
+            <span>{formatAmount(row.weight, row.unit)}</span>
           </li>
         ))}
       </ul>
 
-      <footer className="detail-foot">
-        {confirming ? (
-          <div className="panel" ref={panel} role="group" aria-label="Training löschen">
-            <p className="panel__title">Training löschen?</p>
-            <p className="sub">Das lässt sich nicht rückgängig machen.</p>
-            <button className="btn btn--primary" onClick={() => deleteSession(session.id)}>
+      <footer className="wn-page-foot">
+        <button type="button" className="wn-quiet" onClick={() => setConfirming(true)}>
+          Training löschen
+        </button>
+      </footer>
+
+      {confirming && (
+        <Dialog sheet title="Training löschen?" onClose={() => setConfirming(false)}>
+          <p>Das lässt sich nicht rückgängig machen.</p>
+          <div className="wn-dialog__actions">
+            <button type="button" className="wn-primary" onClick={remove}>
               Endgültig löschen
             </button>
-            <button className="btn btn--outline" onClick={() => setConfirming(false)}>
+            <button type="button" className="wn-secondary" onClick={() => setConfirming(false)}>
               Behalten
             </button>
           </div>
-        ) : (
-          <button className="btn btn--text" onClick={() => setConfirming(true)}>
-            Training löschen
-          </button>
-        )}
-      </footer>
+        </Dialog>
+      )}
     </main>
   )
 }

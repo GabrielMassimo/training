@@ -17,7 +17,7 @@ Web-App (PWA) fürs iPhone: Workouts starten, Gewichte pro Übung festhalten, Ve
 | Oberfläche | React + TypeScript mit Vite |
 | Speicher auf dem Gerät | IndexedDB über Dexie (`src/db.ts`) |
 | Icons | lucide-react, Strichstärke 1,5. Die Zeichen der Leiste, die Pfeile und die Flamme sind eigene Zeichnungen aus der Walnut-Vorlage. |
-| Schrift | Walnut: Cormorant Garamond (400 und 700) und DM Sans (400). Noch nicht umgestellte Bildschirme: Source Serif 4 + Systemschrift. Alle liegen mit ihren Lizenztexten in `src/fonts/` und funktionieren offline. |
+| Schrift | Cormorant Garamond (400 und 700) und DM Sans (400). Beide liegen mit ihren Lizenztexten in `src/fonts/` und funktionieren offline. |
 | Offline und Homescreen | vite-plugin-pwa (Einstellungen in `vite.config.ts`). Eine neue Dateiart (wie zuletzt `webp` und `woff`) muss dort in `globPatterns` stehen, sonst fehlt sie offline. |
 | Online stellen | GitHub Pages über `.github/workflows/deploy.yml`, läuft bei jedem Push auf `main` |
 | Sync (geplant) | Supabase |
@@ -39,18 +39,19 @@ GitHub Pages gibt es im kostenlosen Tarif nur für öffentliche Repos. Deshalb g
 - `src/streak.ts` – Serie und Punkte: die Regeln als Zahlen (`STREAK_MIN`, `POINTS_…`), die Berechnung (`computeStreak`) und die Abfrage (`loadStreak`)
 - `src/format.ts` – Zahlen, Zeiten, Datum in deutscher Schreibweise
 - `src/Calendar.tsx` – Monatskalender im Verlauf: ein Punkt je Training (gefüllt für Oberkörper, Ring für Unterkörper), ein Tipp auf den Tag öffnet das Training
-- `src/StreakFlame.tsx` – Flamme mit den Trainings in Folge oben rechts im Bildkopf des Startbildschirms. Ein Tipp öffnet das Detailfenster mit Wochen in Folge, Punkten, den Regeln und dem Schalter für den Urlaub
-- `src/Dialog.tsx` – Detailfenster im Design Walnut (Serie, Körpergewicht): liegt über der Seite, schließt mit Kreuz, Escape oder einem Tipp daneben
+- `src/StreakFlame.tsx` – Flamme mit den Trainings in Folge oben rechts im Bildkopf des Startbildschirms. Ein Tipp öffnet das Detailfenster mit Wochen in Folge, Punkten, den Regeln und dem Schalter für den Urlaub. Die Zeichnung der Flamme (`Flame`) nutzt auch die Zusammenfassung.
+- `src/Dialog.tsx` – Detailfenster (Serie, Körpergewicht): liegt über der Seite, schließt mit Kreuz, Escape oder einem Tipp daneben. Mit `sheet` sitzt es als Rückfrage am unteren Rand, ohne Kreuz (Workout beenden, Training löschen, Übung entfernen, Eintrag löschen). Nach dem Schließen liegt der Fokus wieder auf dem Knopf, der es geöffnet hat.
 - `src/BodyWeightRow.tsx` – Zeile „Körpergewicht" auf dem Startbildschirm: letzter Wert, Hinweis nach einer Woche, Eintragen im Detailfenster
 - `src/WeightInput.tsx` – Eingabefeld für ein Gewicht, gemeinsam für Workout und Körpergewicht
 - `src/motion.tsx` – Helfer für Bewegung: Zahl rollt bei einer Änderung (`useRoll`), Zahl zählt hoch (`useCountUp`), Haken zeichnet sich (`DrawnCheck`), Elemente gleiten an ihren neuen Platz (`Glide`), Abfrage von „Bewegung reduzieren" (`reducedMotion`)
-- `src/TabBar.tsx` – Leiste am unteren Rand (Start, Verlauf, Statistik, Übungen), auf allen Bereichen im Design Walnut. Ihre Farben kommen vom jeweiligen Bildschirm (`--tab-…` in `src/walnut.css`). Während eines Workouts und in der Zusammenfassung ist sie ausgeblendet.
+- `src/TabBar.tsx` – Leiste am unteren Rand (Start, Verlauf, Statistik, Übungen). Während eines Workouts und in der Zusammenfassung ist sie ausgeblendet.
 - `src/charts.tsx` – Diagramme (Balken, Linie, kleine Verlaufslinie), selbst gebaut ohne Zusatzbibliothek
 - `src/figures.ts` – Strichfiguren zu den 32 Übungen des Repertoires: pro Übung eine Funktion, die aus dem Stand der Bewegung (0 bis 1) die Linien berechnet
 - `src/ExerciseFigure.tsx` – zeichnet eine Figur, still oder bewegt
 - `src/screens/` – die Bildschirme (Start, Verlauf, Statistik, Übungen, Workout, Zusammenfassung)
-- `src/walnut.css` – das Design „Walnut": Farben und Schriften als Variablen (`--wn-…`), Startseite, Leiste, Detailfenster. Alles Neue kommt hierhin.
-- `src/styles.css` – das bisherige Design „Apotheke" der noch nicht umgestellten Bildschirme und die gemeinsamen Animationen (`fade-in`, `rise-in` …)
+- `src/App.tsx` – hält fest, welcher Bereich und welche Detailansicht offen ist, und führt das Workout als Blatt. Öffnet sich eine Detailansicht, merkt sich `go` die Scrollstelle der Übersicht und stellt sie beim Zurückgehen wieder her.
+- `src/walnut.css` – das Design „Walnut": Farben und Schriften als Variablen (`--wn-…`), Schaltflächen, Detailfenster, Leiste und alle Bildschirme. Alles Neue kommt hierhin.
+- `src/styles.css` – nur die Grundlagen (Zurücksetzen der Browser-Vorgaben, Fokusrahmen) und die gemeinsamen Animationen (`fade-in`, `rise-in` …)
 - `src/images/` – die zwei Studiofotos der Startseite (Oberkörper: Hantelbank, Unterkörper: Beinpresse)
 - `src/fonts/` – die Schriften mit ihren Lizenztexten
 - `docs/walnut-prompts.md` – Prompts für ChatGPT, mit denen der Besitzer Entwürfe und Bilder für die übrigen Bildschirme erstellen lässt
@@ -81,7 +82,7 @@ GitHub Pages gibt es im kostenlosen Tarif nur für öffentliche Repos. Deshalb g
 
 Seit dem 21.12.2026 ist „Walnut" das Design der App: ein ruhiges, warm beleuchtetes Privatstudio, aufgebaut wie ein übersichtliches Trainingstagebuch. Die Startseite beantwortet zuerst, welche Einheit ansteht und wie man sie beginnt. **Alles Neue und alles, was überarbeitet wird, folgt Walnut.** Der Name bezeichnet nur den Stil und steht nirgends in der App.
 
-Stand der Umstellung: Startseite, Leiste am unteren Rand und Detailfenster sind umgestellt. Workout, Zusammenfassung, Verlauf, Statistik und Übungen tragen noch das alte Design (siehe „Übergang" weiter unten).
+Stand der Umstellung: Alle Bereiche sind umgestellt (21.12.2026). Das frühere Design „Apotheke" mit Source Serif 4, Bernstein und Dunkelmodus gibt es nicht mehr.
 
 ### Farben, Schriften, Formen
 
@@ -95,32 +96,45 @@ Stand der Umstellung: Startseite, Leiste am unteren Rand und Detailfenster sind 
 | Linien | `#D7C6B7` | `--wn-stroke` |
 | Offene Segmente | `#CBBBAD` | `--wn-track` |
 | Flamme | Orange `#FF810E`, heller Kern `#FFD35C` | `--wn-fire`, `--wn-core` |
+| Haken an erledigten Übungen | Salbeigrün `#506B57` | `--wn-sage` |
+| Gerät in den Figuren, Linie im Diagramm, Rand von Eingabefeldern | `#937F71` | `--wn-mid` |
+| Nicht gewählte Balken im Diagramm | `#B9A799` | `--wn-soft` |
+| Hilfslinien im Diagramm | `#E9DDD1` | `--wn-grid` |
 
-- Farben nur über die Variablen in `src/walnut.css`, nie direkt im Code. Das Orange bleibt der Flamme der Serie vorbehalten.
+- Farben nur über die Variablen in `src/walnut.css`, nie direkt im Code. Das Orange bleibt der Flamme der Serie vorbehalten, das Salbeigrün dem Haken an erledigten Übungen.
 - Titel: Cormorant Garamond Regular, aufrecht, bei 390 px Breite etwa 59 px, Zeilenhöhe 1, Buchstabenabstand −0,025 em.
 - Zwischenüberschriften und Hauptaktion: Cormorant Garamond Bold, 22 bis 25 px.
 - Zahlen, kurze Beschreibungen, Eingaben: DM Sans Regular, meist 16 bis 19 px. Gewicht mit Dezimalkomma und Leerzeichen vor kg.
 - Abstände: 18 px am Rand, 14 px auf sehr kleinen Displays, 12 bis 18 px vertikal je Abschnitt.
 - Form: feine waagerechte Linien, etwa 11 px Radius bei Schaltflächen und kleinen Bildern. Keine Kachelreihen, keine Karten mit Rahmen, keine dekorativen Schatten, keine Emojis. Ein Verlauf nur dort, wo er Schrift auf einem Foto lesbar macht.
 - Eine Hauptaktion pro Bildschirm (dunkel gefüllt). Weitere Aktionen sind umrandet oder nur Text.
-- Walnut ist ein helles Design. Einen Dunkelmodus gibt es dafür nicht (Stand 21.12.2026, nicht besprochen).
+- Walnut ist ein helles Design. Die App ist überall hell, auch bei dunkel gestelltem iPhone. Einen Dunkelmodus gibt es nicht (Stand 21.12.2026, nicht besprochen).
 - Technik: Alles im neuen Design steht in einem Element mit der Klasse `wn`. Schriften dort einzeln angeben (`font-family`, `font-size`, `font-weight`, `line-height`), nicht als Kurzform `font:`. Die Kurzform setzt die Ziffernform zurück, und Cormorant zeigt dann Ziffern mit Unterlängen.
+- `.wn button` gibt jeder Schaltfläche eine Zeile mit Abstand zwischen den Teilen und 44 px Mindesthöhe. Eigene Klassen für Schaltflächen brauchen im CSS deshalb `.wn ` davor, sonst greifen sie nicht.
+- Größen mit `cqi` rechnen mit der Breite des Inhalts von `.wn`. Bei Seiten mit Rand sind das 354 px auf einem 390 px breiten Display. Regeln für schmale Displays stehen deshalb als `@media (max-width: 354px)` und nicht als `@container`: Die Container-Abfrage träfe jede Seite mit Rand.
 
 ### Startseite
 
 - Das Studiofoto belegt auf üblichen Smartphones knapp die obere Hälfte und reicht bis an beide Außenkanten. Der Name der nächsten Einheit sitzt links unten im Bild. Oben links steht das Datum, rechts die antippbare Flamme mit den Trainings in Folge („0 Trainings", „1 Training" oder die tatsächliche Zahl). Der Besitzer wollte dort Trainings statt Wochen (21.12.2026), die Wochen stehen im Detailfenster. Die Flamme bleibt auch bei null erreichbar.
 - Oberkörper zeigt das Motiv mit der Hantelbank, Unterkörper die Beinpresse (`src/images/`). Beide Bilder sind nur Stimmung, alle Angaben stehen als Text. Ein zurückhaltender dunkler Verlauf oben und unten sorgt für Kontrast. Fällt das Bild aus, steht Espresso hinter dem Text.
+- Ein neues Foto mit `sharp` in WebP umwandeln, quadratisch, etwa 1254 px, unter 250 kB. Beim Bauen bekommt die Datei einen neuen Namen, deshalb zeigt die Homescreen-App danach kein altes Bild aus dem Offline-Speicher.
 - Direkt unter dem Foto folgt die breite, dunkle Hauptaktion mit Pfeil. Darunter steht die andere Einheit in einer einzigen antippbaren Zeile mit kleinem Foto, Name, Übungsanzahl und Pfeil. Keine Begrüßung, keine motivierenden Werbetexte.
 - Das Wochenziel hat eine lesbare Zahl und je Zieltraining ein schmales Segment. Über dem Ziel bleibt der Balken voll, die tatsächliche Anzahl bleibt ablesbar. Die Serie rechnet weiter `computeStreak`.
 - Körpergewicht bleibt eine schlichte Zeile. Darunter stehen als Nebenangaben die letzten Trainings und „Daten sichern".
 - Die Leiste unten enthält Start, Verlauf, Statistik und Übungen. Der aktive Reiter unterscheidet sich auch durch die Form (gefülltes Zeichen) und kräftigere Schrift, nicht nur durch die Farbe.
 - Einzelheiten öffnen sich in einem Detailfenster (`src/Dialog.tsx`), nicht als aufklappende Karte. So ist es bei der Serie und beim Körpergewicht.
 
-### Übertragung auf weitere Ansichten
+### Die übrigen Ansichten
 
-- Beim Training stehen Übung, Gewicht, Wiederholungen und die nächste Aktion im Mittelpunkt. Titel in Serifenschrift, große Zahlen und Eingabefelder in DM Sans. Die großen Studiofotos bleiben der Startseite vorbehalten.
-- Verlauf und Übungen verwenden offene, fein getrennte Listen mit rechts ausgerichteten Werten. Funktionssymbole erhalten klare, ausreichend große Trefferflächen. Vorhandene Übungshilfen und Sortierfunktionen bleiben erhalten.
-- In der Statistik erhalten Diagramme eine espressofarbene Linie, dezente Hilfslinien und beschriftete Werte. Fortschritt als Zahl ausgeben. Die Flamme steht ausschließlich für die Serie.
+Umgesetzt am 21.12.2026 nach den Entwürfen des Besitzers. Für Statistik und Übungen lag nur je ein Bild vor, keine Beschreibung.
+
+- Die großen Studiofotos bleiben der Startseite vorbehalten. Alle anderen Seiten haben 18 px Rand, oben eine kleine Zeile und den Titel in Serifenschrift (`.wn-page`, `.wn-page-head`, `.wn-title`). Eine Detailansicht beginnt mit dem Weg zurück samt Namen der Übersicht (`.wn-back`).
+- Training: Der Kopf mit Name, Stand („2 von 6 erledigt") und Stoppuhr bleibt beim Scrollen stehen, darunter eine durchgehende Fortschrittslinie von 3 px. Es ist höchstens eine Übung offen. Erledigte Zeilen sind zurückgenommen und tragen den salbeigrünen Haken neben dem Namen. Die Schrittweite steht unterstrichen rechts, ein Tipp wechselt sie reihum. Lange Übungsnamen und lange Zahlen werden kleiner gesetzt (`LONG_NAME`, `VERY_LONG_NAME` in `src/screens/Workout.tsx`, im CSS `.is-long` und `.is-xlong`).
+- „Workout beenden" öffnet eine Rückfrage am unteren Rand (`Dialog` mit `sheet`). „Weiter trainieren" schließt sie nur: offene Übung, Wert und Scrollstelle bleiben, der Fokus liegt wieder auf „Workout beenden". Dieselbe Form haben die Rückfragen vor dem Löschen und Entfernen.
+- Zusammenfassung: Haken im Kreis und Dauer mittig, darunter Wochenziel, Serie, Punkte und die erledigten Übungen. Nur die Flamme neben „Serie" ist orange. „Fertig" schließt nur (`onClose`). Gespeichert ist das Training schon mit dem Beenden, ein zweiter Eintrag entsteht nicht.
+- Verlauf und Übungen: offene, fein getrennte Listen mit rechts ausgerichteten Werten. In der Liste der Übungen öffnet die Zeile das Bearbeiten, die beiden Pfeile daneben verschieben. Jede dieser Flächen ist mindestens 44 × 44 px groß.
+- Geht man aus einer Detailansicht zurück, stehen Monat und Scrollstelle der Übersicht wie vorher (`go` in `src/App.tsx`).
+- Statistik: Fortschritt steht als Zahl da. Diagramme haben eine Datenfarbe: Der gewählte Balken oder Punkt ist Espresso, die übrigen Balken `--wn-soft`, die Linie `--wn-mid`. Hilfslinien dünn und durchgezogen (`--wn-grid`), nur die Ziellinie gestrichelt und mit „Ziel" beschriftet. Darunter steht in Worten, was gewählt ist; Antippen wählt einen anderen. Die Flamme steht ausschließlich für die Serie.
 - Die Oberfläche bleibt deutsch. Präzise Bezeichnungen wie „Training fortsetzen", „Gewicht eintragen" und „Daten sichern". Hilfe nur dort, wo sie für die nächste Handlung nötig ist. Texte kurz, ohne Ausrufezeichen, Knöpfe beginnen mit einem Verb.
 - Bilder kann der Besitzer hier nicht erzeugen. Er lässt Entwürfe und Fotos in ChatGPT erstellen, mit Prompts von hier (`docs/walnut-prompts.md`), und lädt das Ergebnis hoch. Eine Vorlage ist ein Bild und keine Datenquelle: Beispielwerte daraus (Datum, Gewichte, Anzahlen) kommen nie in die App.
 
@@ -131,42 +145,23 @@ Stand der Umstellung: Startseite, Leiste am unteren Rand und Detailfenster sind 
 - Die Leiste darf keine Inhalte dauerhaft verdecken, auch nicht bei großer Schrift oder geringer Höhe. Umbruch und Scrollen zulassen.
 - In breiten Browserfenstern bleibt der Inhalt auf 480 px begrenzt und steht mittig.
 
-### Übergang: Bildschirme im alten Design „Apotheke"
-
-Workout, Zusammenfassung, Verlauf, Statistik und Übungen sind noch nicht umgestellt. Bis dahin gilt für sie das Folgende. Dort nichts Neues im alten Stil bauen: Wer einen dieser Bildschirme umbaut, stellt ihn auf Walnut um.
-
-| Rolle | Hell | Dunkel |
-|---|---|---|
-| Hintergrund | `#F6F2E6` | `#1C1915` |
-| Karte | `#FFFDF6` | `#26221D` |
-| Text | `#252320` | `#EFE8D8` |
-| Text gedämpft | `#6E675B` | `#A39B8B` |
-| Hauptknopf | `#2B2622` | `#EFE8D8` |
-| Akzent (Bernstein) | `#7A4A2B` | `#C9966B` |
-| Haken (Grün) | `#66704F` | `#9AA87A` |
-| Linien | `#DDD4C2` | `#3B352C` |
-
-- Farben nur über die CSS-Variablen in `src/styles.css`, nie direkt im Code.
-- Serifenschrift (Source Serif 4) für Überschriften, Übungsnamen und Zahlen, Systemschrift für alles andere. Zwei Schriftstärken: 400 und 500.
-- Hell- und Dunkelmodus folgen dort dem iPhone. Die Startseite ist immer hell. Bei dunkel gestelltem iPhone passen die Bereiche deshalb bis zur Umstellung nicht zusammen.
-- Diagramme: eine Datenfarbe (Bernstein). Der gewählte Balken oder Punkt ist kräftig, der Rest zurückgenommen. Darunter steht in Worten, was gewählt ist; Antippen wählt einen anderen. Bernstein und Grün nie als zwei Datenfarben nebeneinander, sie sind sich zu ähnlich (nachgemessen). Hilfslinien dünn und durchgezogen, nur die Ziellinie gestrichelt.
-
 ### Bewegung
 
 - Kurz und ruhig: 0,2 bis 0,45 Sekunden, Kurve `--ease`. Bewegung zeigt, was gerade passiert (aufklappen, abhaken, Bildschirm wechseln). Nichts läuft in Dauerschleife, einzige Ausnahme ist die Figur auf der offenen Übungskarte.
-- Die Animationen stehen in `src/styles.css`, die Abläufe im Abschnitt „Bewegung". Animationen beim Erscheinen laufen mit `backwards`, damit danach nichts an den Elementen hängen bleibt.
+- Die Abläufe selbst (`@keyframes`) stehen in `src/styles.css` im Abschnitt „Bewegung", ihre Anwendung beim jeweiligen Bildschirm in `src/walnut.css`. Animationen beim Erscheinen laufen mit `backwards`, damit danach nichts an den Elementen hängen bleibt.
 - „Bewegung reduzieren": Eine Regel am Ende des Abschnitts stellt alle Dauern auf null. Bewegung im Code fragt vorher `reducedMotion()` aus `src/motion.tsx`.
-- Ein Detailfenster erscheint kurz von unten (`rise-in`) und schließt ohne Bewegung.
+- Ein Detailfenster erscheint kurz von unten (`rise-in`) und schließt ohne Bewegung. Die Rückfrage am unteren Rand nutzt `prompt-in`. Dieser Ablauf darf nicht `sheet-in` heißen: Daran erkennt `sheetEnd` in `src/App.tsx`, dass das Workout fertig hereingefahren ist.
 - Kein Ablauf wartet darauf, dass eine Animation endet. Das Verwerfen eines Workouts läuft über einen Zeitgeber (`SHEET_OUT_MS` in `src/App.tsx`).
 - Das Workout liegt als Blatt über den Bereichen: `src/App.tsx` hält den Zustand `sheet` (in, open, out). Solange das Blatt fährt, bleibt der Bildschirm darunter als `.underlay` stehen.
 - Im Workout sind Zeile und Karte jeder Übung immer beide da (`.fold`), die zugeklappte Hälfte ist `inert`. Nicht auf „entweder Zeile oder Karte" zurückbauen, sonst springt die Liste wieder.
 - Bewegt werden nur `transform` und `opacity`. Eine Höhe, die Bild für Bild wächst, ruckelt auf dem iPhone, auch mit dem Trick über `grid-template-rows` (vom Besitzer gemeldet, 19.12.2026). Ändert sich eine Höhe, springt die Anordnung sofort um, und `Glide` aus `src/motion.tsx` lässt alles Verschobene von seinem alten Platz herübergleiten. Damit das wie Auf- und Zuklappen aussieht, decken die Zeilen im Workout (`.item` mit Hintergrund und `position: relative`), und `.curtain` deckt ab, was unter der Liste liegt.
 - Animationen nur prüfen, wenn die Vorschau sichtbar ist. In der ausgeblendeten Vorschau bleiben sie stehen, und die Messwerte stimmen nicht. Dasselbe gilt, wenn das Fenster der Claude-App verdeckt ist: Dann kommt nur etwa ein Bild pro Sekunde, und Bildschirmfotos direkt nach einem Wechsel zeigen einen Zwischenstand.
+- In der ausgeblendeten Vorschau läuft auch das Hochzählen (`useCountUp`) nicht. Die Dauer in der Zusammenfassung zeigt dann 00:00, der richtige Wert steht im `aria-label`.
 
 ### Figuren zu den Übungen
 
 - Die Figur gehört zur Kennung der Übung (`id`). Eine neue Übung im Repertoire (`src/catalog.ts`) bekommt auch eine Figur in `src/figures.ts`. Eigene Übungen haben keine.
-- Drei Farben: Körper in Textfarbe, Gerät (Bank, Sitz, Seil) dünn und gedämpft, das, was Hände oder Füße bewegen (Stange, Griff, Hantel, Polster), in Bernstein.
+- Drei Farben: Körper in gedämpftem Braun (`--wn-muted`), Gerät (Bank, Sitz, Seil) dünn in `--wn-mid`, das, was Hände oder Füße bewegen (Stange, Griff, Hantel, Polster), kräftig in Textfarbe (`--wn-ink`).
 - Bewegt ist nur die Figur auf der aufgeklappten Übungskarte im Workout. Überall sonst steht sie still. Bei „Bewegung reduzieren" steht sie immer still.
 - Neue Figuren vor dem Hochladen am Anfang, in der Mitte und am Ende der Bewegung ansehen, groß und klein.
 
@@ -185,7 +180,7 @@ Workout, Zusammenfassung, Verlauf, Statistik und Übungen sind noch nicht umgest
    - ✅ Korrektur: Das bisherige Bankdrücken ist Schrägbankdrücken, der bisherige Rückenstrecker ist Hyperextensions (am schrägen Polster, Gewicht vor der Brust). Die Werte sind umgezogen. Bankdrücken flach steht im Repertoire, der Rückenstrecker am Gerät ohne Wert am Ende des Oberkörper-Workouts.
 7. Neues Design „Walnut" (Vorlage des Besitzers vom 21.12.2026)
    - ✅ Startseite mit Bildkopf, Flamme für die Serie, Detailfenstern und neuer Leiste. Vom Besitzer in der Vorschau abgenommen und lokal gespeichert, noch nicht online (Stand 21.12.2026).
-   - Offen: Workout, Zusammenfassung, Verlauf, Statistik, Übungen. Der Besitzer lässt dafür Entwürfe in ChatGPT erstellen (`docs/walnut-prompts.md`).
+   - ✅ Workout, Zusammenfassung, Verlauf, Statistik und Übungen nach den Entwürfen des Besitzers, dazu das neue Foto der Beinpresse (21.12.2026). Lokal gespeichert. Der Besitzer hat diese fünf Bereiche noch nicht abgenommen, online ist nichts davon.
 8. Sync mit Supabase
 
 ## GitHub
@@ -200,11 +195,11 @@ Workout, Zusammenfassung, Verlauf, Statistik und Übungen sind noch nicht umgest
 ## Offene Punkte
 
 - Die App heißt vorläufig „Training".
-- Walnut ist lokal gespeichert, aber nicht hochgeladen (Stand 21.12.2026). Der Besitzer hat die Vorschau abgenommen, das Veröffentlichen aber noch nicht freigegeben: nicht pushen, bevor er es sagt. Solange liegt auf `main` mehr, als online ist.
-- Das Foto der Beinpresse (`src/images/unterkoerper.webp`) gefällt dem Besitzer nicht so gut. Er lässt in ChatGPT ein neues erstellen (Prompt in `docs/walnut-prompts.md`). Ein neues Bild mit `sharp` in WebP umwandeln, quadratisch, etwa 1254 px, unter 250 kB.
+- Walnut ist lokal gespeichert, aber nicht hochgeladen (Stand 21.12.2026). Die Startseite hat der Besitzer in der Vorschau abgenommen, die übrigen fünf Bereiche noch nicht. Nicht pushen, bevor er es sagt. Solange liegt auf `main` mehr, als online ist.
+- Die Animationen im neuen Design sind noch nicht mit sichtbarer Vorschau und nicht auf dem iPhone angesehen (Stand 21.12.2026). Geprüft sind die Abläufe und Standbilder.
+- Abweichungen von den Entwürfen, dem Besitzer am 21.12.2026 gemeldet, Antwort offen: Die Wahl „Festgehalten wird" (kg oder Wiederholungen) steht im Formular der eigenen Übung, nicht auf der Seite „Übung hinzufügen". Die Statistik zeigt die Durchschnitte weiter als kleine Zeile. Die Ränder der Eingabefelder sind etwas dunkler als im Entwurf, damit man sie gut sieht.
 - Statusleiste des iPhones: Damit das Foto der Startseite bis unter die Uhrzeit reicht, müsste in `index.html` `apple-mobile-web-app-status-bar-style` auf `black-translucent` stehen. Dann ist die Uhrzeit auf allen Bildschirmen weiß, auch auf den hellen. Vor dem Veröffentlichen mit dem Besitzer klären. Bis dahin beginnt das Foto unter der Statusleiste.
-- Dunkelmodus: Walnut ist hell, die alten Bildschirme folgen dem iPhone. Ob die App künftig immer hell ist, ist nicht entschieden.
-- `theme-color` (`index.html`) und `background_color` (`vite.config.ts`) tragen noch die Farben von Apotheke.
+- Dunkelmodus: Seit der Umstellung ist die App überall hell. Ob das so bleiben soll, ist mit dem Besitzer nicht ausdrücklich besprochen.
 - Serie: Dass eine Woche ab 2 Trainings zählt, war ein Vorschlag. Der Besitzer hat die Zahl noch nicht ausdrücklich bestätigt (Stand 20.12.2026).
 - Dehnen (gewünscht am 20.12.2026, noch nicht gebaut): einmal am Tag 5 bis 7 Minuten einfache Dehnübungen für zu Hause, getrennt von den Gym-Workouts, als eigene Karte auf dem Startbildschirm, mit Timer. Eine Übungsliste ist vorgeschlagen, der Besitzer wollte später darüber sprechen.
 - Neue Nutzer starten mit den Übungen und Gewichten des Besitzers (`src/seed.ts`). Für das Teilen mit Freunden wäre ein Start ohne Gewichte sinnvoll, entschieden ist das nicht.

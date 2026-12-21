@@ -21,7 +21,7 @@ export function WeightInput({ initial, onCommit, onCancel, onChange, label, whol
   const cancelled = useRef(false)
   return (
     <input
-      className="weight-input num"
+      className="weight-input"
       inputMode={whole ? 'numeric' : 'decimal'}
       enterKeyHint="done"
       autoFocus

@@ -39,7 +39,8 @@ function statusOf(streak: Streak): string {
 }
 
 /** Die Flamme als Zeichnung. Ihr Orange gehört allein der Serie. */
-function Flame() {
+/** Die Flamme der Serie. Ihr Orange kommt sonst nirgends in der App vor. */
+export function Flame() {
   return (
     <svg viewBox="0 0 24 32" aria-hidden="true">
       <path

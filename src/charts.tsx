@@ -2,7 +2,7 @@ import { useEffect, useState, type CSSProperties, type PointerEvent } from 'reac
 
 /*
  * Diagramme ohne Zusatzbibliothek. Regeln:
- * - Eine Farbe für die Daten (Bernstein). Der gewählte Wert ist kräftig, der Rest zurückgenommen.
+ * - Eine Farbe für die Daten (Espresso). Der gewählte Wert ist kräftig, der Rest zurückgenommen.
  * - Unter jedem Diagramm steht in Worten, was der gewählte Balken oder Punkt bedeutet.
  *   Antippen wählt einen anderen. Ohne Antippen ist der neueste gewählt.
  */
@@ -10,7 +10,7 @@ import { useEffect, useState, type CSSProperties, type PointerEvent } from 'reac
 export interface Tick {
   value: number
   label: string
-  /** Ziellinie statt Hilfslinie */
+  /** Ziellinie statt Hilfslinie: gestrichelt und über den Balken */
   goal?: boolean
 }
 
@@ -28,9 +28,11 @@ interface BarChartProps {
   /** Höchster Wert der Skala */
   max: number
   ticks: Tick[]
+  /** Wort rechts neben der Ziellinie, z. B. "Ziel" */
+  goalLabel?: string
 }
 
-export function BarChart({ name, bars, max, ticks }: BarChartProps) {
+export function BarChart({ name, bars, max, ticks, goalLabel }: BarChartProps) {
   const [pickedKey, setPickedKey] = useState<string | null>(null)
   const found = bars.findIndex((b) => b.key === pickedKey)
   const picked = found >= 0 ? found : bars.length - 1
@@ -38,7 +40,11 @@ export function BarChart({ name, bars, max, ticks }: BarChartProps) {
 
   return (
     <div className="chart">
-      <div className="chart__plot" role="group" aria-label={name}>
+      <div
+        className={goalLabel ? 'chart__plot has-goal' : 'chart__plot'}
+        role="group"
+        aria-label={name}
+      >
         {ticks.map((tick) => (
           <div
             key={tick.value}
@@ -46,6 +52,9 @@ export function BarChart({ name, bars, max, ticks }: BarChartProps) {
             style={{ bottom: percent(tick.value) }}
           >
             <span className="chart__tick">{tick.label}</span>
+            {tick.goal && goalLabel && (
+              <span className="chart__tick chart__tick--end">{goalLabel}</span>
+            )}
           </div>
         ))}
         <div className="chart__bars">
@@ -71,7 +80,7 @@ export function BarChart({ name, bars, max, ticks }: BarChartProps) {
           ))}
         </div>
       </div>
-      <p className="chart__readout sub num" aria-live="polite">
+      <p className="chart__readout wn-detail" aria-live="polite">
         {bars[picked]?.label}
       </p>
     </div>
@@ -160,7 +169,7 @@ export function LineChart({ name, points, min, max, ticks, hollowLabel }: LineCh
         </div>
       </div>
       <div className="chart__foot">
-        <p className="chart__readout sub num" aria-live="polite">
+        <p className="chart__readout wn-detail" aria-live="polite">
           {points[picked]?.label}
         </p>
         {hollowLabel && points.some((p) => p.hollow) && (
@@ -179,7 +188,6 @@ export function Sparkline({ points }: { points: { x: number; value: number }[] }
   if (points.length < 2) return null
   const xs = points.map((p) => p.x)
   const ys = scale(points.map((p) => p.value)).map((v) => 100 - v)
-  const last = points.length - 1
   return (
     <span className="spark" aria-hidden="true">
       <svg viewBox="0 0 100 100" preserveAspectRatio="none">
@@ -188,7 +196,6 @@ export function Sparkline({ points }: { points: { x: number; value: number }[] }
           vectorEffect="non-scaling-stroke"
         />
       </svg>
-      <span className="spark__dot" style={{ left: `${xs[last]}%`, top: `${ys[last]}%` }} />
     </span>
   )
 }

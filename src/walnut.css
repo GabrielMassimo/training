@@ -1,8 +1,7 @@
 /*
  * Design „Walnut": warmes Elfenbein, dunkles Braun, Espresso für die Hauptaktion.
- * Hier stehen die Farben und Schriften des neuen Designs und alles, was schon umgestellt ist:
- * die Startseite, die Leiste am unteren Rand und das Detailfenster.
- * Die übrigen Bildschirme stehen bis zu ihrer Umstellung in styles.css.
+ * Hier stehen die Farben, die Schriften und alle Bildschirme der App.
+ * Die gemeinsamen Animationen stehen in styles.css.
  */
 
 @font-face {
@@ -37,6 +36,13 @@
   --wn-stroke: #d7c6b7;
   --wn-track: #cbbbad;
   --wn-ivory: #fffaf3;
+  /* Mittelton: Geräte in den Figuren, die Linie im Diagramm, der Rand von Eingabefeldern */
+  --wn-mid: #937f71;
+  /* Zurückgenommene Balken im Diagramm und ihre Hilfslinien */
+  --wn-soft: #b9a799;
+  --wn-grid: #e9ddd1;
+  /* Salbeigrün: allein für den Haken an erledigten Übungen */
+  --wn-sage: #506b57;
   /* Orange und heller Kern gehören allein der Flamme der Serie. */
   --wn-fire: #ff810e;
   --wn-core: #ffd35c;
@@ -54,7 +60,7 @@
   --tabbar-h: 68px;
 }
 
-/* Grundlagen: alles im neuen Design steht in einem Element mit der Klasse .wn */
+/* Grundlagen: jeder Bildschirm und jedes Detailfenster ist ein Element mit der Klasse .wn */
 
 .wn {
   container-type: inline-size;
@@ -71,7 +77,7 @@
   margin: 0;
 }
 
-.wn :where(button, input) {
+.wn :where(button, input, textarea) {
   font: inherit;
   color: inherit;
 }
@@ -108,11 +114,6 @@
 .wn svg {
   display: block;
   flex-shrink: 0;
-}
-
-/* Hinter der Startseite liegt überall Elfenbein, auch wenn das iPhone dunkel gestellt ist. */
-body:has(.wn-home) {
-  background: var(--wn-cream);
 }
 
 /* Startseite */
@@ -235,12 +236,13 @@ body:has(.wn-home) {
   padding: 15px var(--wn-gap) calc(var(--tabbar-h) + var(--wn-bottom) + 14px);
 }
 
-/* Hauptaktion: breit, dunkel, mit Pfeil */
+/* Hauptaktion: breit und dunkel gefüllt. Es gibt eine pro Bildschirm. */
 .wn .wn-primary {
   width: 100%;
   min-height: 48px;
+  justify-content: center;
   gap: 12px;
-  padding: 9px 20px 10px 22px;
+  padding: 9px 20px 10px;
   background-color: var(--wn-espresso);
   color: var(--wn-ivory);
   border-radius: var(--wn-radius);
@@ -249,26 +251,30 @@ body:has(.wn-home) {
   font-weight: 700;
   line-height: 1.12;
   letter-spacing: -0.016em;
+  text-align: center;
+}
+
+/* Auf der Startseite steht rechts in der Hauptaktion ein Pfeil. */
+.wn .wn-primary--arrow {
+  justify-content: space-between;
+  padding-left: 22px;
+  text-align: left;
 }
 
 .wn .wn-primary:focus-visible {
   outline-color: var(--wn-ink);
 }
 
-/* Zweite Aktion im Detailfenster: gleicher Aufbau, nur umrandet */
+/* Zweite Aktion: gleiche Form, nur umrandet */
 .wn .wn-secondary {
   width: 100%;
   min-height: 48px;
   justify-content: center;
-  padding: 9px 20px 10px;
-  border: 1px solid var(--wn-espresso);
+  padding: 9px 20px;
+  border: 1.5px solid var(--wn-ink);
   border-radius: var(--wn-radius);
-  color: var(--wn-espresso);
-  font-family: var(--wn-serif);
-  font-size: 1.375rem;
-  font-weight: 700;
-  line-height: 1.12;
-  letter-spacing: -0.016em;
+  font-size: 1.125rem;
+  text-align: center;
 }
 
 /* Zurückhaltende Aktion: nur Text */
@@ -277,6 +283,18 @@ body:has(.wn-home) {
   gap: 8px;
   padding-inline: 12px;
   color: var(--wn-muted);
+}
+
+/* Knopf, der nur ein Zeichen zeigt (Pfeil, Plus): 44 × 44 als Tippfläche */
+.wn .wn-icon {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  justify-content: center;
+}
+
+.wn .wn-icon:disabled {
+  opacity: 0.3;
 }
 
 /* Die andere Einheit: eine einzige Zeile mit kleinem Foto, Name, Anzahl und Pfeil */
@@ -327,10 +345,13 @@ body:has(.wn-home) {
 }
 
 .wn-stat .wn-value {
-  font-family: var(--wn-serif);
-  font-size: 1.29rem;
-  font-weight: 700;
+  font-size: 1.19rem;
   line-height: 1.12;
+}
+
+/* Zahl, die bei einer Änderung rollt (useRoll in src/motion.tsx) */
+.wn-roll {
+  display: inline-block;
 }
 
 /* Wochenziel: Zahl und je Zieltraining ein schmales Segment */
@@ -414,7 +435,8 @@ body:has(.wn-home) {
   color: var(--wn-muted);
 }
 
-@container (max-width: 354px) {
+/* Sehr schmale Displays. Nach der Fensterbreite, denn breiter als 480 px wird der Inhalt nie. */
+@media (max-width: 354px) {
   .wn .wn-hero {
     padding-inline: 14px;
   }
@@ -567,7 +589,6 @@ html:has(.wn-dialog[open]) {
 }
 
 .wn-dialog__actions .wn-primary {
-  justify-content: center;
   font-size: 1.375rem;
 }
 
@@ -582,6 +603,47 @@ html:has(.wn-dialog[open]) {
   font-size: 0.94rem;
 }
 
+/*
+ * Abfrage am unteren Rand („Workout beenden?", „Training löschen?"): ein Detailfenster,
+ * das unten anliegt und nur aus Frage und Antworten besteht.
+ */
+.wn-dialog--sheet {
+  width: 100%;
+  max-width: 480px;
+  max-height: 92vh;
+  max-height: 92svh;
+  margin: auto auto 0;
+  padding: 30px var(--wn-gap) calc(18px + var(--wn-bottom));
+  border-radius: 24px 24px 0 0;
+  text-align: center;
+}
+
+.wn-dialog--sheet[open] {
+  animation: prompt-in 0.32s var(--ease) backwards;
+}
+
+.wn-dialog--sheet h2 {
+  margin: 0 0 8px;
+  font-size: 2.125rem;
+  line-height: 1.06;
+  letter-spacing: -0.02em;
+}
+
+.wn-dialog--sheet > p {
+  margin-top: 0;
+  font-size: 1.06rem;
+  color: var(--wn-muted);
+}
+
+.wn-dialog--sheet .wn-dialog__actions {
+  gap: 10px;
+  margin-top: 24px;
+}
+
+.wn-dialog--sheet .wn-primary {
+  font-size: 1.5rem;
+}
+
 /* Gewicht einstellen: Minus, große Zahl, Plus */
 .wn-stepper {
   display: flex;
@@ -593,10 +655,10 @@ html:has(.wn-dialog[open]) {
 
 .wn .wn-round {
   flex: none;
-  width: 54px;
-  height: 54px;
+  width: 52px;
+  height: 52px;
   justify-content: center;
-  border: 1px solid var(--wn-stroke);
+  border: 1.5px solid var(--wn-ink);
   border-radius: 50%;
 }
 
@@ -616,16 +678,22 @@ html:has(.wn-dialog[open]) {
   color: var(--wn-muted);
 }
 
-/* Das gemeinsame Eingabefeld (src/WeightInput.tsx) in den Schriften und Farben von Walnut */
+/* Das gemeinsame Eingabefeld für ein Gewicht (src/WeightInput.tsx) */
 .wn .weight-input {
   width: 150px;
+  min-width: 0;
   height: 56px;
-  border-bottom-color: var(--wn-espresso);
+  padding: 0;
+  border: none;
+  border-bottom: 1px solid var(--wn-espresso);
+  border-radius: 0;
+  background: transparent;
   color: var(--wn-ink);
   font-family: var(--wn-sans);
   font-size: 2.75rem;
   font-weight: 400;
   line-height: 1.2;
+  text-align: center;
 }
 
 .wn .weight-input:focus-visible {
@@ -637,21 +705,1340 @@ html:has(.wn-dialog[open]) {
     padding: 18px;
   }
 
+  .wn-dialog--sheet {
+    padding: 26px 14px calc(16px + var(--wn-bottom));
+  }
+
   .wn-rows > div {
     flex-wrap: wrap;
     gap: 4px;
   }
 }
 
-/* Leiste am unteren Rand. Sie zeigt den neuen Stil auf allen Bereichen. */
+/* Seiten der Bereiche Verlauf, Statistik und Übungen: Kopf, offene Listen, Leiste darunter */
+
+.wn-page {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+  max-width: 480px;
+  margin: 0 auto;
+  padding: calc(var(--wn-top) + 26px) var(--wn-gap) calc(var(--tabbar-h) + var(--wn-bottom) + 28px);
+  /* Jeder Bereich blendet beim Öffnen kurz ein, statt umzuspringen. */
+  animation: screen-in 0.24s ease-out backwards;
+}
+
+.wn-page-head {
+  display: grid;
+  gap: 5px;
+  margin-bottom: 20px;
+}
+
+/* Großer Titel einer Seite. Die Größe richtet sich nach der Breite des Inhalts. */
+.wn .wn-title {
+  font-family: var(--wn-serif);
+  font-size: 3.7rem;
+  font-size: clamp(2.6rem, 16.7cqi, 3.7rem);
+  font-weight: 400;
+  line-height: 1;
+  letter-spacing: -0.025em;
+  margin-left: -0.035em;
+  hyphens: auto;
+  overflow-wrap: anywhere;
+  -webkit-text-stroke: 0.008em;
+}
+
+/* Titel einer Einzelansicht: etwas kleiner, darf über zwei Zeilen gehen */
+.wn .wn-title--detail {
+  font-size: 3rem;
+  font-size: clamp(2.2rem, 13.6cqi, 3rem);
+  line-height: 1.02;
+  padding-bottom: 0.08em;
+}
+
+/* Zurück zur Übersicht: Pfeil und Name des Bereichs */
+.wn .wn-back {
+  align-self: flex-start;
+  justify-content: flex-start;
+  gap: 9px;
+  margin: -10px 0 14px -7px;
+  padding-right: 14px;
+  font-size: 1.19rem;
+}
+
+/* Überschrift einer Gruppe, wenn sie leichter wirken soll als .wn-label (Workouts im Bereich Übungen) */
+.wn .wn-heading {
+  font-family: var(--wn-serif);
+  font-size: 1.75rem;
+  font-weight: 400;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  -webkit-text-stroke: 0.008em;
+}
+
+/* Name in einer Liste: Datum eines Trainings, Name einer Übung */
+.wn-name {
+  font-family: var(--wn-serif);
+  font-size: 1.375rem;
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  hyphens: auto;
+  overflow-wrap: anywhere;
+}
+
+/* Im Repertoire stehen die Namen leichter, sie sind noch nicht im Workout. */
+.wn-name--plain {
+  font-size: 1.31rem;
+  font-weight: 400;
+  -webkit-text-stroke: 0.012em;
+}
+
+.wn-group {
+  padding-top: 24px;
+}
+
+/* Offene Liste: feine Linien zwischen den Einträgen */
+.wn-list > li {
+  border-bottom: 1px solid var(--wn-stroke);
+}
+
+.wn-empty {
+  display: grid;
+  gap: 6px;
+  padding: 8px 0 24px;
+  border-bottom: 1px solid var(--wn-stroke);
+}
+
+.wn-hint {
+  margin-top: 12px;
+}
+
+/* Nebenaktion am Fuß einer Seite, zum Beispiel „Training löschen" */
+.wn-page-foot {
+  display: flex;
+  justify-content: center;
+  margin-top: auto;
+  padding-top: 28px;
+}
+
+.wn-page-foot .wn-quiet,
+.wn-wk-foot .wn-quiet,
+.wn-form__actions .wn-quiet,
+.wn-dialog--sheet .wn-quiet {
+  min-height: 48px;
+  font-size: 1.125rem;
+}
+
+/* Werteliste: Name links, Wert rechts (Übungen eines Trainings) */
+.wn-values {
+  border-top: 1px solid var(--wn-stroke);
+}
+
+.wn-values > li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  min-height: 50px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--wn-stroke);
+}
+
+.wn-values > li > :first-child {
+  min-width: 0;
+  font-family: var(--wn-serif);
+  font-size: 1.44rem;
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  hyphens: auto;
+  overflow-wrap: anywhere;
+}
+
+.wn-values > li > :last-child {
+  flex: none;
+  font-size: 1.19rem;
+  white-space: nowrap;
+}
+
+.wn-values--tall > li {
+  min-height: 60px;
+}
+
+/* Schlichte Werteliste: links ein Datum statt eines Namens */
+.wn-values--plain {
+  border-top: 0;
+  margin-top: 6px;
+}
+
+.wn-values--plain > li,
+.wn .wn-vrow {
+  min-height: 44px;
+  padding: 6px 0;
+}
+
+.wn-values--plain > li > :first-child,
+.wn-vrow > :first-child {
+  font-family: var(--wn-sans);
+  font-size: 1.06rem;
+  font-weight: 400;
+  line-height: 1.35;
+  letter-spacing: 0;
+}
+
+.wn-values--plain > li > :last-child,
+.wn-vrow > :last-child {
+  flex: 0 1 auto;
+  font-size: 1.125rem;
+  white-space: normal;
+  text-align: right;
+}
+
+/* Dieselbe Zeile zum Antippen (Einträge des Körpergewichts) */
+.wn .wn-vrow {
+  width: 100%;
+  gap: 14px;
+}
+
+/* Verlauf: ein Training je Zeile, rechts Dauer und Pfeil */
+
+.wn .wn-hrow {
+  width: 100%;
+  min-height: 70px;
+  gap: 12px;
+  padding: 10px 0;
+}
+
+.wn-hrow__side {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 1.19rem;
+  white-space: nowrap;
+}
+
+/* Kalender im Verlauf: ein Punkt je Training, gefüllt für Oberkörper, Ring für Unterkörper */
+
+.wn-cal {
+  padding-bottom: 22px;
+  border-bottom: 1px solid var(--wn-stroke);
+}
+
+.wn-cal__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.wn-cal__head .wn-detail {
+  margin-top: 3px;
+}
+
+.wn-cal__nav {
+  flex: none;
+  display: flex;
+}
+
+.wn-cal__week,
+.wn-cal__days {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+}
+
+.wn-cal__week {
+  padding: 16px 0 8px;
+  font-size: 0.85rem;
+  color: var(--wn-muted);
+  text-align: center;
+}
+
+/* Beim Wechsel des Monats blenden die Tage kurz ein. */
+.wn-cal__days {
+  animation: fade-in 0.2s ease-out backwards;
+}
+
+.wn .wn-cal__day {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  min-height: 44px;
+  font-size: 1.06rem;
+}
+
+/* Der Kreis ist immer da und nur heute sichtbar, so stehen alle Zahlen gleich. */
+.wn-cal__num {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border: 1px solid transparent;
+  border-radius: 50%;
+  line-height: 1;
+}
+
+.wn-cal__day.is-today .wn-cal__num {
+  border-color: var(--wn-espresso);
+}
+
+.wn-cal__dots {
+  display: flex;
+  justify-content: center;
+  gap: 3px;
+  height: 6px;
+  margin-top: -1px;
+}
+
+.wn-dot {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--wn-espresso);
+}
+
+.wn-dot.is-ring {
+  background: none;
+  border: 1.5px solid var(--wn-espresso);
+}
+
+.wn-cal__legend {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px 30px;
+  margin-top: 16px;
+  font-size: 0.94rem;
+  color: var(--wn-muted);
+}
+
+.wn-cal__legend > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+}
+
+/* Statistik: Abschnitt mit einem Diagramm, darunter eine Linie */
+
+.wn-chartbox {
+  padding: 24px 0 20px;
+  border-bottom: 1px solid var(--wn-stroke);
+}
+
+.wn-page-head + .wn-chartbox {
+  padding-top: 0;
+}
+
+.wn-chartbox > .wn-label + .wn-detail,
+.wn-big + .wn-detail {
+  margin-top: 4px;
+}
+
+/* Abschnitt, der nur aus einer antippbaren Zeile besteht (Körpergewicht) */
+.wn-chartbox--row {
+  padding: 0;
+}
+
+/* Die große Zahl einer Einzelansicht: aktueller Wert mit Einheit */
+.wn-big {
+  font-size: 3.875rem;
+  line-height: 1.05;
+  letter-spacing: -0.035em;
+  white-space: nowrap;
+}
+
+.wn-big small {
+  margin-left: 0.4em;
+  font-size: 1.31rem;
+  letter-spacing: 0;
+}
+
+/* Zeile mit Name, kleiner Verlaufslinie und Wert. Feste Spalten, damit die Linien untereinander stehen. */
+.wn .wn-trow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 68px 96px;
+  align-items: center;
+  column-gap: 12px;
+  width: 100%;
+  min-height: 74px;
+  padding: 10px 0;
+}
+
+/* Etwas kleiner als sonst, damit auch „Schrägbankdrücken" in eine Zeile passt */
+.wn-trow .wn-name {
+  font-size: 1.31rem;
+}
+
+.wn-trow .spark {
+  grid-column: 2;
+}
+
+.wn-trow__value {
+  grid-column: 3;
+  display: grid;
+  justify-items: end;
+  gap: 2px;
+  font-size: 1.19rem;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.wn-trow__value--more {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+/* Diagramme: eine Datenfarbe, der gewählte Wert kräftig, der Rest zurückgenommen */
+
+.chart {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 14px;
+}
+
+.chart__plot {
+  position: relative;
+  height: 96px;
+  margin: 6px 0 0 26px;
+}
+
+/* Platz rechts für das Wort an der Ziellinie */
+.chart__plot.has-goal {
+  margin-right: 38px;
+}
+
+.chart__plot--line {
+  height: 150px;
+  margin-left: 42px;
+  margin-bottom: 6px;
+}
+
+.chart__grid {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 0;
+  border-top: 1px solid var(--wn-grid);
+}
+
+/* Nur die Ziellinie ist gestrichelt. Sie liegt über den Balken. */
+.chart__grid.is-goal {
+  z-index: 1;
+  border-top: 1px dashed var(--wn-muted);
+  pointer-events: none;
+}
+
+.chart__tick {
+  position: absolute;
+  top: 0;
+  right: 100%;
+  margin-right: 10px;
+  transform: translateY(-50%);
+  font-size: 0.75rem;
+  line-height: 1;
+  white-space: nowrap;
+  color: var(--wn-muted);
+}
+
+.chart__tick--end {
+  right: auto;
+  left: 100%;
+  margin: 0 0 0 9px;
+}
+
+.chart__bars {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  padding: 0 1.5%;
+}
+
+/* Die ganze Spalte ist Tippfläche, nicht nur der Balken. */
+.wn .chart__slot {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  align-items: flex-end;
+  justify-content: center;
+}
+
+.wn .chart__slot:focus-visible {
+  outline-offset: 0;
+}
+
+.chart__bar {
+  width: 58%;
+  max-width: 30px;
+  min-height: 3px;
+  border-radius: 3px 3px 0 0;
+  background: var(--wn-soft);
+  /* Beim Öffnen wachsen die Balken nacheinander von unten. */
+  transform-origin: bottom;
+  animation: bar-grow 0.5s var(--ease) backwards;
+  animation-delay: calc(var(--i, 0) * 35ms);
+}
+
+.chart__slot.is-picked .chart__bar {
+  background: var(--wn-espresso);
+}
+
+.chart__inner {
+  position: absolute;
+  inset: 0 8px;
+  touch-action: pan-y;
+}
+
+/* vergrößert die Tippfläche nach oben und unten */
+.chart__inner::before {
+  content: '';
+  position: absolute;
+  inset: -12px -8px;
+}
+
+.chart__cross {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 0;
+  border-left: 1px solid var(--wn-stroke);
+}
+
+.chart__line {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.chart__line polyline {
+  fill: none;
+  stroke: var(--wn-mid);
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+/* Der Rand in Hintergrundfarbe trennt den Punkt von der Linie. */
+.chart__dot {
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  border: 2px solid var(--wn-cream);
+  border-radius: 50%;
+  background: var(--wn-mid);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+.chart__dot.is-picked {
+  width: 17px;
+  height: 17px;
+  background: var(--wn-espresso);
+}
+
+/* Ring statt Punkt: ein Wert ohne Datum, von vor der App */
+.chart__dot.is-hollow {
+  width: 11px;
+  height: 11px;
+  border-color: var(--wn-mid);
+  background: var(--wn-cream);
+}
+
+.chart__dot.is-hollow.is-picked {
+  width: 15px;
+  height: 15px;
+  border-color: var(--wn-espresso);
+}
+
+.chart__foot {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.chart__readout {
+  min-height: 1.35em;
+}
+
+.chart__legend {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.8rem;
+  color: var(--wn-muted);
+}
+
+.chart__key {
+  width: 10px;
+  height: 10px;
+  border: 2px solid var(--wn-mid);
+  border-radius: 50%;
+}
+
+/* Direkt nach dem Öffnen zeichnet sich die Linie von links, die Punkte kommen mit ihr. */
+.chart.is-fresh .chart__line {
+  animation: line-reveal 0.6s linear backwards;
+}
+
+.chart.is-fresh .chart__dot {
+  animation: dot-in 0.25s ease-out backwards;
+  animation-delay: calc(var(--x, 0) * 6ms);
+}
+
+.chart.is-fresh .chart__cross {
+  animation: fade-in 0.3s ease-out 0.6s backwards;
+}
+
+/* Kleine Verlaufslinie in einer Listenzeile */
+.spark {
+  position: relative;
+  width: 68px;
+  height: 22px;
+}
+
+.spark svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.spark polyline {
+  fill: none;
+  stroke: var(--wn-espresso);
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+/* Training */
+
+/*
+ * Das Training liegt wie ein Blatt über den Bereichen. Beim Starten schiebt es sich
+ * von unten herein, beim Verwerfen fährt es nach unten weg. Solange es fährt,
+ * bleibt der Bildschirm darunter als .underlay stehen.
+ */
+.underlay {
+  position: fixed;
+  left: 0;
+  right: 0;
+  top: 0;
+  z-index: 0;
+}
+
+.sheet {
+  position: relative;
+  z-index: 3;
+  min-height: 100dvh;
+  background: var(--wn-cream);
+  transition: opacity 0.18s ease;
+}
+
+.sheet--in {
+  animation: sheet-in 0.42s var(--ease) backwards;
+}
+
+.sheet--out {
+  animation: sheet-out 0.3s cubic-bezier(0.4, 0, 1, 1) forwards;
+}
+
+/* Blendet aus, bevor die Zusammenfassung kommt */
+.sheet.is-leaving {
+  opacity: 0;
+}
+
+.wn-workout {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+  max-width: 480px;
+  margin: 0 auto;
+  padding: 0 var(--wn-gap) calc(var(--wn-bottom) + 20px);
+}
+
+/* Kopf: Name der Einheit, Fortschritt und Stoppuhr. Bleibt beim Scrollen stehen. */
+.wn-wk-head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0 calc(-1 * var(--wn-gap));
+  padding: calc(var(--wn-top) + 18px) var(--wn-gap) 17px;
+  background: var(--wn-cream);
+}
+
+.wn-wk-plan {
+  font-family: var(--wn-serif);
+  font-size: 1.375rem;
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+}
+
+.wn-wk-head .wn-detail {
+  margin-top: 3px;
+  font-size: 1rem;
+}
+
+.wn-wk-clock {
+  font-size: 2.44rem;
+  line-height: 1;
+  letter-spacing: -0.035em;
+}
+
+/* Fortschritt als durchgehende Linie unter dem Kopf: wächst mit jeder erledigten Übung */
+.wn-wk-progress {
+  position: absolute;
+  left: var(--wn-gap);
+  right: var(--wn-gap);
+  bottom: 0;
+  height: 3px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: var(--wn-track);
+}
+
+.wn-wk-progress span {
+  display: block;
+  height: 100%;
+  background: var(--wn-espresso);
+  transform-origin: left;
+  transition: transform 0.45s var(--ease);
+}
+
+.wn-wk-list {
+  display: flex;
+  flex-direction: column;
+}
+
+/*
+ * Eine Übung in der Liste. Der deckende Hintergrund ist nötig: Beim Auf- und Zuklappen
+ * gleiten die Zeilen über die Karte darüber.
+ */
+.item {
+  position: relative;
+  background: var(--wn-cream);
+  border-bottom: 1px solid var(--wn-stroke);
+}
+
+/* Nach „Training starten" erscheinen die Übungen nacheinander. */
+.wn-wk-list.is-fresh > .item {
+  animation: row-in 0.3s ease-out backwards;
+  animation-delay: calc(0.16s + var(--i, 0) * 45ms);
+}
+
+/*
+ * Auf- und Zuklappen. Jede Übung hat zwei Hälften, Zeile und Karte. Die offene bestimmt
+ * die Höhe, die zugeklappte liegt unsichtbar darüber und braucht keinen Platz.
+ *
+ * Die Höhe wächst dabei nicht Bild für Bild, das ruckelt auf dem iPhone. Die Liste springt
+ * sofort in die neue Anordnung, und Glide (src/motion.tsx) lässt die Zeilen von ihrem alten
+ * Platz herübergleiten. Weil jede Zeile deckt, sieht es aus, als ginge die Karte auf und zu.
+ * Bewegt werden nur transform und opacity.
+ */
+.fold {
+  display: flow-root;
+  max-height: 9999px;
+}
+
+/*
+ * Zeile und Karte liegen beim Wechsel kurz übereinander. Damit sich die Schrift nicht
+ * doppelt zeigt, geht die eine erst, dann kommt die andere: Die Zeile verschwindet schnell,
+ * die Karte bleibt etwas länger stehen, weil die Zeilen darunter sie zudecken.
+ */
+.fold--row {
+  --out: 0.08s;
+  transition: opacity 0.22s ease 0.12s;
+}
+
+.fold--card {
+  --out: 0.16s;
+  transition: opacity 0.24s ease 0.06s;
+}
+
+.fold:not(.is-open) {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  max-height: 0;
+  overflow: hidden;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition:
+    opacity var(--out) ease,
+    visibility 0s linear var(--out),
+    max-height 0s linear var(--out);
+}
+
+/*
+ * Deckt alles unterhalb der Liste ab, solange Zeilen gleiten. Sonst schaut die Karte der
+ * letzten Übung beim Zuklappen unter dem Knopf hervor. Das Blatt schneidet den Überstand ab.
+ */
+.curtain {
+  position: relative;
+  height: 0;
+}
+
+@supports (overflow: clip) {
+  .sheet {
+    overflow: clip;
+  }
+
+  .curtain::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 200vh;
+    background: var(--wn-cream);
+  }
+}
+
+/* Zugeklappte Übung: Figur, Name, Wert. Erledigte tragen einen Haken und treten zurück. */
+.wn .wn-wk-row {
+  width: 100%;
+  min-height: 51px;
+  gap: 14px;
+  padding: 5px 0;
+}
+
+.wn-wk-name {
+  flex: 1;
+  min-width: 0;
+  font-family: var(--wn-serif);
+  font-size: 1.34rem;
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  hyphens: auto;
+  overflow-wrap: anywhere;
+}
+
+.wn-wk-value {
+  flex: none;
+  font-size: 1.06rem;
+  white-space: nowrap;
+}
+
+.wn-wk-row.is-done .wn-wk-name,
+.wn-wk-row.is-done .wn-wk-value {
+  color: var(--wn-muted);
+}
+
+/* Der Haken an einer erledigten Übung: salbeigrün, direkt hinter dem Namen */
+.wn .wn-tick {
+  display: inline-block;
+  margin-left: 10px;
+  vertical-align: -0.14em;
+  color: var(--wn-sage);
+}
+
+/* Aufgeklappte Übung */
+.wn-wk-active {
+  padding: 6px 0 24px;
+}
+
+.wn-wk-move {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.wn-wk-move h2 {
+  flex: 1;
+  min-width: 0;
+  font-family: var(--wn-serif);
+  font-size: 2.5rem;
+  font-size: clamp(2rem, 11.3cqi, 2.5rem);
+  font-weight: 400;
+  line-height: 1;
+  letter-spacing: -0.025em;
+  hyphens: auto;
+  overflow-wrap: anywhere;
+  -webkit-text-stroke: 0.008em;
+}
+
+/* Lange Namen stehen kleiner, damit sie neben die Figur passen: „Hyperextensions" … */
+.wn-wk-move h2.is-long {
+  font-size: 2.1rem;
+  font-size: clamp(1.7rem, 9.5cqi, 2.1rem);
+}
+
+/* … und noch längere wie „Schrägbankdrücken" */
+.wn-wk-move h2.is-xlong {
+  font-size: 1.75rem;
+  font-size: clamp(1.45rem, 7.9cqi, 1.75rem);
+}
+
+.wn .wn-wk-move h2 button {
+  display: block;
+  width: 100%;
+  min-height: 72px;
+  padding-bottom: 0.1em;
+  letter-spacing: inherit;
+  text-align: left;
+}
+
+/* Zeile unter dem Namen: letzter Wert links, Schrittweite rechts */
+.wn-wk-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 44px;
+}
+
+.wn-wk-meta .wn-detail {
+  font-size: 1rem;
+}
+
+/* Schrittweite für Plus und Minus: unterstrichen, ein Tipp wechselt zur nächsten */
+.wn .wn-wk-step {
+  flex: none;
+  padding-left: 14px;
+  white-space: nowrap;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 5px;
+}
+
+.wn-wk-active .wn-stepper {
+  margin-top: 0;
+}
+
+.wn .wn-wk-mass {
+  min-width: 0;
+  min-height: 78px;
+  align-items: baseline;
+  justify-content: center;
+  gap: 9px;
+  padding: 0 4px;
+}
+
+.wn-wk-number {
+  display: inline-block;
+  font-size: 3.875rem;
+  line-height: 1.2;
+  letter-spacing: -0.035em;
+}
+
+.wn-wk-mass small {
+  font-size: 1.31rem;
+  color: var(--wn-muted);
+}
+
+/* Lange Zahlen bekommen eine kleinere Schrift. */
+.wn-wk-mass.is-long .wn-wk-number {
+  font-size: 2.9rem;
+}
+
+.wn-wk-active .weight-input {
+  width: 190px;
+  height: 78px;
+  font-size: 3.875rem;
+  letter-spacing: -0.035em;
+}
+
+.wn-wk-tips {
+  margin-top: 8px;
+}
+
+.wn-wk-tips h3 {
+  font-family: var(--wn-serif);
+  font-size: 1.44rem;
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+}
+
+.wn-wk-tips ul {
+  display: grid;
+  gap: 4px;
+  margin-top: 7px;
+  font-size: 0.9rem;
+}
+
+.wn-wk-tips li {
+  position: relative;
+  padding-left: 14px;
+}
+
+.wn-wk-tips li::before {
+  content: '';
+  position: absolute;
+  left: 2px;
+  top: 0.6em;
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: var(--wn-muted);
+}
+
+.wn-wk-tips p {
+  margin-top: 7px;
+  font-size: 0.845rem;
+  color: var(--wn-muted);
+}
+
+.wn-wk-active > .wn-primary,
+.wn-wk-active > .wn-secondary {
+  margin-top: 18px;
+}
+
+.wn-wk-foot {
+  /* liegt über dem Vorhang unter der Liste */
+  position: relative;
+  display: flex;
+  justify-content: center;
+  margin-top: auto;
+  padding-top: 14px;
+}
+
+/* Strichfiguren zu den Übungen: Körper, Gerät und das, was Hände oder Füße bewegen */
+
+.figure {
+  display: block;
+  flex: none;
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.figure__body,
+.figure__head {
+  stroke: var(--wn-muted);
+}
+
+.figure__gear,
+.figure__floor {
+  stroke: var(--wn-mid);
+}
+
+.figure__load {
+  stroke: var(--wn-ink);
+}
+
+.figure__dot {
+  fill: var(--wn-ink);
+  stroke: none;
+}
+
+/* Übung ohne Figur: neutrales Zeichen, damit die Liste bündig bleibt */
+.figure--none {
+  display: grid;
+  place-items: center;
+  color: var(--wn-mid);
+}
+
+/* Zusammenfassung nach dem Training */
+
+.wn-summary {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+  max-width: 480px;
+  margin: 0 auto;
+  padding: calc(var(--wn-top) + 30px) var(--wn-gap) calc(var(--wn-bottom) + 22px);
+  animation: summary-in 0.4s var(--ease) backwards;
+}
+
+.wn-sum-head {
+  display: grid;
+  justify-items: center;
+  text-align: center;
+}
+
+.wn-sum-mark {
+  display: grid;
+  place-items: center;
+  width: 50px;
+  height: 50px;
+  margin-bottom: 16px;
+  border: 1.5px solid var(--wn-espresso);
+  border-radius: 50%;
+  color: var(--wn-espresso);
+  animation: mark-in 0.45s var(--ease) 0.1s backwards;
+}
+
+.wn-sum-mark .drawn-check path {
+  animation-delay: 0.5s;
+}
+
+.wn-sum-head h1 {
+  margin-top: 4px;
+  font-family: var(--wn-serif);
+  font-size: 3.625rem;
+  font-size: clamp(2.8rem, 16.4cqi, 3.625rem);
+  font-weight: 400;
+  line-height: 1.05;
+  letter-spacing: -0.025em;
+  -webkit-text-stroke: 0.008em;
+}
+
+.wn-sum-clock {
+  font-size: 5.56rem;
+  font-size: clamp(3.6rem, 25.1cqi, 5.56rem);
+  line-height: 1.05;
+  letter-spacing: -0.04em;
+}
+
+.wn-sum-week {
+  margin-top: 28px;
+}
+
+/* Das Segment des eben beendeten Trainings füllt sich von links. */
+.wn-track .is-new {
+  position: relative;
+  overflow: hidden;
+  background: var(--wn-track);
+}
+
+.wn-track .is-new::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--wn-espresso);
+  transform-origin: left;
+  animation: bar-fill 0.5s var(--ease) 0.9s backwards;
+}
+
+/* Serie und Punkte: Bezeichnung links, Wert rechts */
+.wn-sum-rows {
+  margin-top: 10px;
+}
+
+.wn-sum-rows > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  min-height: 54px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--wn-stroke);
+}
+
+.wn-sum-rows dt {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.wn-sum-rows dt svg {
+  width: 0.72em;
+  height: 0.96em;
+}
+
+.wn-sum-rows dd {
+  margin-left: auto;
+  font-size: 1.19rem;
+  text-align: right;
+}
+
+.wn-summary .wn-values {
+  margin: 12px 0 26px;
+  border-top: 0;
+}
+
+.wn-summary .wn-values > li:last-child {
+  border-bottom: 0;
+}
+
+.wn-summary > .wn-primary {
+  margin-top: auto;
+}
+
+/* Übungen verwalten */
+
+.wn-xgroup + .wn-xgroup {
+  margin-top: 26px;
+}
+
+.wn-xgroup .wn-heading {
+  padding-bottom: 7px;
+  border-bottom: 1px solid var(--wn-stroke);
+}
+
+.wn-xnone {
+  padding: 14px 0;
+  border-bottom: 1px solid var(--wn-stroke);
+}
+
+/* Zeile mit der Übung links und eigenen Knöpfen rechts (Pfeile zum Verschieben, Plus) */
+.wn-xrow {
+  display: flex;
+  align-items: center;
+}
+
+.wn .wn-xrow__main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 14px;
+  min-height: 57px;
+  padding: 7px 0;
+}
+
+.wn-xrow__main .wn-copy {
+  gap: 1px;
+}
+
+.wn-xrow__main .wn-detail {
+  font-size: 0.88rem;
+}
+
+/* „Übung hinzufügen" am Ende eines Workouts: das Plus steht in der Spalte der Figuren */
+.wn .wn-xadd {
+  width: 100%;
+  min-height: 56px;
+  justify-content: flex-start;
+  gap: 21px;
+  padding-left: 7px;
+  font-size: 1.06rem;
+}
+
+/* „Eigene Übung" über dem Repertoire */
+.wn .wn-xown {
+  width: 100%;
+  min-height: 56px;
+  padding-right: 9px;
+  border-bottom: 1px solid var(--wn-stroke);
+}
+
+/* Formular einer Übung */
+
+.wn-form {
+  display: grid;
+  gap: 22px;
+}
+
+.wn-field {
+  display: grid;
+  gap: 9px;
+}
+
+.wn .wn-input {
+  display: block;
+  width: 100%;
+  min-height: 46px;
+  margin: 0;
+  padding: 10px 14px;
+  appearance: none;
+  background: transparent;
+  border: 1px solid var(--wn-mid);
+  border-radius: var(--wn-radius);
+  font-size: 1.06rem;
+  line-height: 1.35;
+  resize: none;
+}
+
+.wn .wn-input::placeholder {
+  color: var(--wn-muted);
+  opacity: 0.8;
+}
+
+.wn .wn-input:focus-visible {
+  outline: 2px solid var(--wn-espresso);
+  outline-offset: -1px;
+}
+
+.wn .wn-input[aria-invalid='true'] {
+  border-color: var(--wn-ink);
+  border-width: 2px;
+}
+
+/* Auswahl zwischen wenigen Möglichkeiten: runde Felder, eines ist gewählt */
+.wn-choice {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.wn-choice legend {
+  padding: 0;
+}
+
+.wn-choice__options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 34px;
+  margin-top: 4px;
+}
+
+.wn-radio {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-height: 44px;
+  font-size: 1.06rem;
+  cursor: pointer;
+}
+
+.wn-radio input {
+  appearance: none;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  margin: 0;
+  background: transparent;
+  border: 1.5px solid var(--wn-ink);
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+.wn-radio input::before {
+  content: '';
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--wn-ink);
+  transform: scale(0);
+  transition: transform 0.2s var(--ease);
+}
+
+.wn-radio input:checked::before {
+  transform: scale(1);
+}
+
+.wn-radio input:not(:checked) {
+  border-color: var(--wn-muted);
+}
+
+.wn-radio input:not(:checked) + span {
+  color: var(--wn-muted);
+}
+
+.wn-form__actions {
+  display: grid;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+/* Leiste am unteren Rand der Bereiche. Im Training und in der Zusammenfassung fehlt sie. */
 
 .tabbar {
-  /* Farben des jeweiligen Bildschirms, auf der Startseite die von Walnut */
-  --tab-bg: var(--bg);
-  --tab-ink: var(--text);
-  --tab-muted: var(--muted);
-  --tab-line: var(--line);
-
   position: fixed;
   left: 0;
   right: 0;
@@ -661,16 +2048,9 @@ html:has(.wn-dialog[open]) {
   grid-template-columns: repeat(4, minmax(0, 1fr));
   /* In breiten Fenstern bleibt die Leiste so breit wie der Inhalt. */
   padding: 6px max(0px, calc((100% - 480px) / 2)) calc(8px + var(--wn-bottom));
-  background: var(--tab-bg);
-  border-top: 1px solid var(--tab-line);
+  background: var(--wn-cream);
+  border-top: 1px solid var(--wn-stroke);
   font-family: var(--wn-sans);
-}
-
-.wn-home ~ .tabbar {
-  --tab-bg: var(--wn-cream);
-  --tab-ink: var(--wn-espresso);
-  --tab-muted: var(--wn-muted);
-  --tab-line: var(--wn-stroke);
 }
 
 .tabbar__item {
@@ -683,7 +2063,7 @@ html:has(.wn-dialog[open]) {
   padding: 5px 0;
   font-size: 0.849rem;
   line-height: 1.13;
-  color: var(--tab-muted);
+  color: var(--wn-muted);
   overflow-wrap: anywhere;
   text-align: center;
   transition: color 0.2s ease;
@@ -702,7 +2082,7 @@ html:has(.wn-dialog[open]) {
 
 /* Der gewählte Bereich: kräftigere Schrift und gefülltes Zeichen */
 .tabbar__item[aria-current='page'] {
-  color: var(--tab-ink);
+  color: var(--wn-espresso);
   -webkit-text-stroke: 0.025em;
 }
 
@@ -712,11 +2092,53 @@ html:has(.wn-dialog[open]) {
 
 /* Linie im gefüllten Kalender: in Hintergrundfarbe, sonst wäre sie nicht zu sehen */
 .tabbar__item[aria-current='page'] .tabbar__cut {
-  stroke: var(--tab-bg);
+  stroke: var(--wn-cream);
 }
 
 .tabbar__item:focus-visible {
   outline-offset: -3px;
+}
+
+/* Sehr schmale Displays: engerer Rand, etwas kleinere Schrift */
+@media (max-width: 354px) {
+  .wn-page,
+  .wn-workout,
+  .wn-summary {
+    padding-inline: 14px;
+  }
+
+  .wn-wk-head {
+    margin-inline: -14px;
+    padding-inline: 14px;
+  }
+
+  .wn-wk-progress {
+    left: 14px;
+    right: 14px;
+  }
+
+  .wn-wk-move .figure {
+    width: 96px;
+    height: 96px;
+  }
+
+  .wn-wk-number,
+  .wn-wk-active .weight-input {
+    font-size: 3.1rem;
+  }
+
+  .wn-wk-active .weight-input {
+    width: 150px;
+  }
+
+  .wn .wn-trow {
+    grid-template-columns: minmax(0, 1fr) 54px 92px;
+    column-gap: 8px;
+  }
+
+  .spark {
+    width: 54px;
+  }
 }
 
 /* „Bewegung reduzieren": auch der Hintergrund des Detailfensters steht sofort. */

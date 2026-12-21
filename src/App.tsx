@@ -30,6 +30,13 @@ function topOf(tab: Tab): View {
   return { tab }
 }
 
+/** true = in dem Bereich ist eine Einzelansicht offen, nicht seine Übersicht */
+function hasDetail(view: View): boolean {
+  if (view.tab === 'history') return view.sessionId !== null
+  if (view.tab === 'stats' || view.tab === 'exercises') return view.detail !== null
+  return false
+}
+
 /**
  * Wie der Workout-Bildschirm gerade steht:
  * in = schiebt sich von unten über den Startbildschirm, open = ist danach offen,
@@ -38,7 +45,7 @@ function topOf(tab: Tab): View {
  */
 type Sheet = null | 'in' | 'open' | 'out'
 
-/** So lange fährt das Blatt beim Verwerfen nach unten (siehe `sheet-out` in src/styles.css). */
+/** So lange fährt das Blatt beim Verwerfen nach unten (siehe `.sheet--out` in src/walnut.css). */
 const SHEET_OUT_MS = 300
 /** So lange blendet das Workout aus, bevor die Zusammenfassung kommt. */
 const LEAVE_MS = 180
@@ -60,10 +67,28 @@ export function App() {
   const [underTop, setUnderTop] = useState(0)
   const [leaving, setLeaving] = useState(false)
   const busy = useRef(false)
+  // Wo die Übersicht eines Bereichs stand, als daraus eine Einzelansicht geöffnet wurde
+  const listTop = useRef<{ tab: Tab; y: number } | null>(null)
+  // Dorthin springt die Seite beim nächsten Wechsel. null = nach oben
+  const restoreTo = useRef<number | null>(null)
 
-  // Jeder Bildschirmwechsel beginnt oben.
-  useEffect(() => {
-    window.scrollTo(0, 0)
+  const go = (next: View) => {
+    restoreTo.current = null
+    if (next.tab !== view.tab) {
+      listTop.current = null
+    } else if (!hasDetail(view) && hasDetail(next)) {
+      listTop.current = { tab: view.tab, y: window.scrollY }
+    } else if (hasDetail(view) && !hasDetail(next) && listTop.current?.tab === next.tab) {
+      restoreTo.current = listTop.current.y
+    }
+    setView(next)
+  }
+
+  // Jeder Bildschirmwechsel beginnt oben. Nur wer aus einer Einzelansicht zurückkommt,
+  // steht wieder an der Stelle der Übersicht, an der er vorher war.
+  useLayoutEffect(() => {
+    window.scrollTo(0, restoreTo.current ?? 0)
+    restoreTo.current = null
   }, [view])
 
   // Auch Workout und Zusammenfassung beginnen oben, noch bevor sie zu sehen sind.
@@ -127,9 +152,9 @@ export function App() {
     if (event.target === event.currentTarget && event.animationName === 'sheet-in') setSheet('open')
   }
 
-  const openSession = (sessionId: string | null) => setView({ tab: 'history', sessionId })
-  const openStats = (detail: StatsDetail) => setView({ tab: 'stats', detail })
-  const openExercises = (detail: ExercisesDetail) => setView({ tab: 'exercises', detail })
+  const openSession = (sessionId: string | null) => go({ tab: 'history', sessionId })
+  const openStats = (detail: StatsDetail) => go({ tab: 'stats', detail })
+  const openExercises = (detail: ExercisesDetail) => go({ tab: 'exercises', detail })
 
   if (summaryId) return <Summary sessionId={summaryId} onClose={() => setSummaryId(null)} />
   if (running === undefined) return null
@@ -152,7 +177,7 @@ export function App() {
           {view.tab === 'history' && <History sessionId={view.sessionId} onSelect={openSession} />}
           {view.tab === 'stats' && <Stats detail={view.detail} onSelect={openStats} />}
           {view.tab === 'exercises' && <Exercises detail={view.detail} onSelect={openExercises} />}
-          <TabBar tab={view.tab} onChange={(tab) => setView(topOf(tab))} />
+          <TabBar tab={view.tab} onChange={(tab) => go(topOf(tab))} />
         </div>
       )}
       {running && (

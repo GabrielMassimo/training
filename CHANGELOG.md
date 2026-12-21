@@ -4,6 +4,21 @@ Alle spürbaren Änderungen an der App, die neuesten oben.
 
 ## 2026-12-21
 
+### Neues Design in allen Bereichen (noch nicht online)
+
+- Workout, Zusammenfassung, Verlauf, Statistik und Übungen sehen jetzt aus wie die Startseite: helles Elfenbein, dunkles Braun, feine Linien statt Karten.
+- Workout: Oben bleiben Name, Stand („2 von 6 erledigt") und Stoppuhr stehen, darunter zeigt eine durchgehende Linie den Fortschritt. Eine Übung ist offen, mit großer Zahl, Plus und Minus. Erledigte Übungen bekommen einen grünen Haken neben dem Namen. Die Schrittweite steht unterstrichen rechts, ein Tipp wechselt sie.
+- „Workout beenden" öffnet ein Fenster am unteren Rand mit „Beenden und speichern", „Weiter trainieren" und „Workout verwerfen". Nach „Weiter trainieren" steht alles wie vorher.
+- Zusammenfassung: Haken und Dauer stehen in der Mitte, darunter Wochenziel, Serie, Punkte und die erledigten Übungen.
+- Verlauf: Kalender und Liste als offene Zeilen. Gehst du aus einem Training zurück, stehen Monat und Stelle der Liste wie vorher. Das gilt auch in der Statistik und bei den Übungen.
+- Statistik: Diagramme in Braun, das Wochenziel als gestrichelte Linie mit dem Wort „Ziel". Die Übungen stehen als Zeilen mit kleiner Verlaufslinie und dem Wert rechts.
+- Übungen: Ein Tipp auf die Zeile öffnet das Bearbeiten, die Pfeile daneben verschieben. Bei einer eigenen Übung wählst du Workout und Messart über runde Auswahlpunkte.
+- Löschen und Entfernen fragen in einem Fenster am unteren Rand nach.
+- Die Figuren zu den Übungen sind jetzt braun, nicht mehr bernsteinfarben.
+- Die ganze App ist immer hell, auch wenn das iPhone dunkel gestellt ist.
+- Neues Foto der Beinpresse auf der Startseite. Die Zahl beim Wochenziel steht dort in derselben Schrift wie die übrigen Zahlen.
+- An den Trainingsdaten und am Speichern hat sich nichts geändert. Die Animationen sind geblieben.
+
 ### Neues Design „Walnut": Startseite (noch nicht online)
 
 - Die Startseite hat ein neues Gesicht. Oben steht ein Foto aus dem Studio bis an die Ränder, darin das Datum, die Serie und die nächste Einheit: beim Oberkörper die Hantelbank, beim Unterkörper die Beinpresse.
@@ -14,7 +29,6 @@ Alle spürbaren Änderungen an der App, die neuesten oben.
 - Die letzten Trainings und „Daten sichern" stehen weiter unten.
 - Neue Schriften (Cormorant Garamond und DM Sans) und neue Farben: warmes Elfenbein, dunkles Braun, Espresso.
 - Die Leiste unten hat neue Zeichen. Beim gewählten Bereich ist das Zeichen gefüllt.
-- Verlauf, Statistik, Übungen, Workout und Zusammenfassung sehen noch aus wie bisher. Sie folgen Schritt für Schritt.
 - An den Trainingsdaten, der Serie und den Punkten hat sich nichts geändert.
 
 ## 2026-12-20

@@ -47,51 +47,53 @@ export function Calendar({ month, sessions, onMonth, onOpen }: Props) {
   const first = sessions.reduce((min, s) => Math.min(min, s.startedAt), now)
 
   return (
-    <section className="cal" aria-label="Kalender">
-      <div className="cal__head">
+    <section className="wn-cal" aria-label="Kalender">
+      <div className="wn-cal__head">
         <div>
-          <h2 className="cal__title">{formatMonth(month)}</h2>
-          <p className="sub num">
+          <h2 className="wn-label">{formatMonth(month)}</h2>
+          <p className="wn-detail">
             {count === 0 ? 'Kein Training' : count === 1 ? '1 Training' : `${count} Trainings`}
           </p>
         </div>
-        <div className="cal__nav">
+        <div className="wn-cal__nav">
           <button
-            className="cal__arrow"
+            type="button"
+            className="wn-icon"
             onClick={() => onMonth(addMonths(month, -1))}
             disabled={month <= startOfMonth(first)}
             aria-label="Monat davor"
           >
-            <ChevronLeft size={20} strokeWidth={1.5} aria-hidden="true" />
+            <ChevronLeft size={24} strokeWidth={1.5} aria-hidden="true" />
           </button>
           <button
-            className="cal__arrow"
+            type="button"
+            className="wn-icon"
             onClick={() => onMonth(next)}
             disabled={month >= startOfMonth(now)}
             aria-label="Monat danach"
           >
-            <ChevronRight size={20} strokeWidth={1.5} aria-hidden="true" />
+            <ChevronRight size={24} strokeWidth={1.5} aria-hidden="true" />
           </button>
         </div>
       </div>
 
-      <div className="cal__week" aria-hidden="true">
+      <div className="wn-cal__week" aria-hidden="true">
         {WEEKDAYS.map((name) => (
           <span key={name}>{name}</span>
         ))}
       </div>
 
-      <div className="cal__days" key={month}>
+      <div className="wn-cal__days" key={month}>
         {days.map((day, i) => {
           if (day === null) return <span key={i} />
           const list = byDay.get(day) ?? []
-          const className = `cal__day${list.length > 0 ? ' is-on' : ''}${day === today ? ' is-today' : ''}`
+          const className = day === today ? 'wn-cal__day is-today' : 'wn-cal__day'
           const inner = (
             <>
-              <span className="cal__num num">{new Date(day).getDate()}</span>
-              <span className="cal__dots" aria-hidden="true">
+              <span className="wn-cal__num">{new Date(day).getDate()}</span>
+              <span className="wn-cal__dots" aria-hidden="true">
                 {list.slice(0, 3).map((s) => (
-                  <span key={s.id} className={s.workout === 'lower' ? 'cal__dot is-ring' : 'cal__dot'} />
+                  <span key={s.id} className={s.workout === 'lower' ? 'wn-dot is-ring' : 'wn-dot'} />
                 ))}
               </span>
             </>
@@ -106,6 +108,7 @@ export function Calendar({ month, sessions, onMonth, onOpen }: Props) {
           return (
             <button
               key={i}
+              type="button"
               className={className}
               // Gab es an einem Tag zwei Trainings, öffnet sich das spätere.
               onClick={() => onOpen(list[list.length - 1].id)}
@@ -117,13 +120,13 @@ export function Calendar({ month, sessions, onMonth, onOpen }: Props) {
         })}
       </div>
 
-      <p className="cal__legend">
-        <span className="cal__key">
-          <span className="cal__dot" aria-hidden="true" />
+      <p className="wn-cal__legend">
+        <span>
+          <span className="wn-dot" aria-hidden="true" />
           {WORKOUT_NAMES.upper}
         </span>
-        <span className="cal__key">
-          <span className="cal__dot is-ring" aria-hidden="true" />
+        <span>
+          <span className="wn-dot is-ring" aria-hidden="true" />
           {WORKOUT_NAMES.lower}
         </span>
       </p>

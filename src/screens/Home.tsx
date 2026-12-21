@@ -72,7 +72,7 @@ export function Home({ onStart, onOpenSession }: Props) {
       <div className="wn-main">
         <button
           type="button"
-          className="wn-primary"
+          className="wn-primary wn-primary--arrow"
           onClick={() => onStart(next)}
           disabled={counts[next] === 0}
         >

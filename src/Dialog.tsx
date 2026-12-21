@@ -1,4 +1,4 @@
-import { useId, useLayoutEffect, useRef, type MouseEvent, type ReactNode } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, type MouseEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { X } from 'lucide-react'
 
@@ -9,6 +9,11 @@ interface Props {
   eyebrow?: string
   /** true = weiter oben statt mittig, für Fenster mit Tastatur */
   top?: boolean
+  /**
+   * true = Abfrage am unteren Rand statt Fenster in der Mitte, für Rückfragen wie
+   * „Workout beenden?". Sie hat kein Kreuz: Ihre Knöpfe sind die Antworten.
+   */
+  sheet?: boolean
   onClose: () => void
   children: ReactNode
 }
@@ -21,17 +26,27 @@ interface Props {
  * Das Fenster hängt direkt an der Seite und nicht an der Stelle, die es geöffnet hat.
  * So übernimmt es keine Schrift oder Farbe von dort, etwa die helle Schrift im Bildkopf.
  */
-export function Dialog({ title, eyebrow, top, onClose, children }: Props) {
+export function Dialog({ title, eyebrow, top, sheet, onClose, children }: Props) {
   const ref = useRef<HTMLDialogElement>(null)
+  const opener = useRef<HTMLElement | null>(null)
   const id = useId()
 
   // Gleich mit dem Tipp öffnen, damit das iPhone die Tastatur für ein Eingabefeld zeigt.
   useLayoutEffect(() => {
     const el = ref.current
     if (!el || el.open) return
+    opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
     el.showModal()
     el.querySelector<HTMLElement>('[data-autofocus]')?.focus()
   }, [])
+
+  // Nach dem Schließen steht der Fokus wieder auf dem Knopf, der das Fenster geöffnet hat.
+  useEffect(
+    () => () => {
+      if (opener.current?.isConnected) opener.current.focus({ preventScroll: true })
+    },
+    [],
+  )
 
   const outside = (event: MouseEvent<HTMLDialogElement>) => {
     // Nur Tipps auf den abgedunkelten Rand zählen, nicht solche auf den Rand im Fenster.
@@ -48,14 +63,16 @@ export function Dialog({ title, eyebrow, top, onClose, children }: Props) {
   return createPortal(
     <dialog
       ref={ref}
-      className={top ? 'wn wn-dialog wn-dialog--top' : 'wn wn-dialog'}
+      className={`wn wn-dialog${top ? ' wn-dialog--top' : ''}${sheet ? ' wn-dialog--sheet' : ''}`}
       aria-labelledby={id}
       onClose={onClose}
       onClick={outside}
     >
-      <button type="button" className="wn-dialog__close" onClick={onClose} aria-label="Schließen">
-        <X size={22} strokeWidth={1.5} aria-hidden="true" />
-      </button>
+      {!sheet && (
+        <button type="button" className="wn-dialog__close" onClick={onClose} aria-label="Schließen">
+          <X size={22} strokeWidth={1.5} aria-hidden="true" />
+        </button>
+      )}
       {eyebrow && <p className="wn-dialog__eyebrow">{eyebrow}</p>}
       <h2 id={id}>{title}</h2>
       {children}

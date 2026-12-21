@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
-import { WORKOUT_NAMES, type BodyWeight, type Unit, type WorkoutId } from '../db'
+import { WORKOUT_NAMES, type BodyWeight, type WorkoutId } from '../db'
 import { deleteBodyWeight } from '../actions'
 import {
   loadBodyWeights,
@@ -10,9 +10,11 @@ import {
   WEEK_GOAL,
   type DurationItem,
   type ExerciseTrend,
+  type Stats as StatsData,
   type WeekCount,
 } from '../queries'
 import { BarChart, LineChart, Sparkline, barScale, lineScale } from '../charts'
+import { Dialog } from '../Dialog'
 import {
   formatAmount,
   formatDay,
@@ -35,10 +37,16 @@ interface Props {
 }
 
 export function Stats({ detail, onSelect }: Props) {
+  // Die Zahlen laden hier und nicht erst in der Übersicht. So steht sie beim Zurückkommen
+  // sofort wieder da, und die Seite kann an ihre alte Stelle zurück (siehe src/App.tsx).
+  const stats = useLiveQuery(loadStats, [])
+  const body = useLiveQuery(loadBodyWeights, [])
+
   const back = () => onSelect(null)
   if (detail?.kind === 'exercise') return <ExerciseDetail exerciseId={detail.id} onBack={back} />
   if (detail?.kind === 'body') return <BodyDetail onBack={back} />
-  return <Overview onSelect={onSelect} />
+  if (!stats || !body) return null
+  return <Overview stats={stats} body={body} onSelect={onSelect} />
 }
 
 const countTrainings = (n: number) =>
@@ -105,24 +113,27 @@ const curveOfBody = (entries: BodyWeight[]) =>
     entries.map((e) => ({ key: e.id, t: e.measuredAt, weight: e.weight })),
   )
 
-function Overview({ onSelect }: { onSelect: (detail: StatsDetail) => void }) {
-  const stats = useLiveQuery(loadStats, [])
-  const body = useLiveQuery(loadBodyWeights, [])
-  if (!stats || !body) return null
-
+function Overview({
+  stats,
+  body,
+  onSelect,
+}: {
+  stats: StatsData
+  body: BodyWeight[]
+  onSelect: (detail: StatsDetail) => void
+}) {
   const workouts: WorkoutId[] = ['upper', 'lower']
 
   return (
-    <main className="screen screen--tabs">
-      <header className="home-head">
-        <p className="sub num">{stats.total === 1 ? '1 Training' : `${stats.total} Trainings`}</p>
-        <h1>Statistik</h1>
+    <main className="wn wn-page">
+      <header className="wn-page-head">
+        <h1 className="wn-title">Statistik</h1>
       </header>
 
       {stats.total === 0 ? (
-        <section className="empty">
-          <h2>Noch keine Trainings</h2>
-          <p className="sub">
+        <section className="wn-empty">
+          <h2 className="wn-label">Noch keine Trainings</h2>
+          <p className="wn-detail">
             Trainings pro Woche und Trainingsdauer erscheinen nach deinem ersten Training.
           </p>
         </section>
@@ -148,7 +159,6 @@ function Overview({ onSelect }: { onSelect: (detail: StatsDetail) => void }) {
 }
 
 function Weeks({ weeks, average }: { weeks: WeekCount[]; average: number | null }) {
-  const current = weeks[weeks.length - 1]
   const label = (week: WeekCount, i: number) => {
     const back = weeks.length - 1 - i
     const when =
@@ -160,15 +170,19 @@ function Weeks({ weeks, average }: { weeks: WeekCount[]; average: number | null 
     return `${when} · ${countTrainings(week.count)}`
   }
 
+  const max = Math.max(WEEK_GOAL, ...weeks.map((w) => w.count))
+  // Beschriftung an jeder Zahl, bei sehr vielen Trainings nur an jeder zweiten
+  const step = max <= 6 ? 1 : 2
+  const ticks = Array.from({ length: Math.floor(max / step) + 1 }, (_, i) => i * step)
+
   return (
-    <section className="stat">
-      <h2 className="section-title">Trainings pro Woche</h2>
-      <div className="bigfig">
-        <p className="bigfig__value">{formatDecimal(average ?? current.count)}</p>
-        <p className="sub">
-          {average === null ? 'diese Woche' : 'pro Woche im Schnitt'} · Ziel {WEEK_GOAL}
-        </p>
-      </div>
+    <section className="wn-chartbox">
+      <h2 className="wn-label">Trainings pro Woche</h2>
+      <p className="wn-detail">
+        {average === null
+          ? `Ziel ${WEEK_GOAL} pro Woche`
+          : `Im Schnitt ${formatDecimal(average)} pro Woche · Ziel ${WEEK_GOAL}`}
+      </p>
       <BarChart
         name="Trainings pro Woche"
         bars={weeks.map((week, i) => ({
@@ -176,8 +190,14 @@ function Weeks({ weeks, average }: { weeks: WeekCount[]; average: number | null 
           value: week.count,
           label: label(week, i),
         }))}
-        max={Math.max(WEEK_GOAL, ...weeks.map((w) => w.count))}
-        ticks={[{ value: WEEK_GOAL, label: 'Ziel', goal: true }]}
+        max={max}
+        ticks={[
+          ...ticks
+            .filter((value) => value !== WEEK_GOAL)
+            .map((value) => ({ value, label: String(value) })),
+          { value: WEEK_GOAL, label: String(WEEK_GOAL), goal: true },
+        ]}
+        goalLabel="Ziel"
       />
     </section>
   )
@@ -191,19 +211,13 @@ function Durations({ items }: { items: DurationItem[] }) {
   )
 
   return (
-    <section className="stat">
-      <h2 className="section-title">Trainingsdauer</h2>
-      <div className="bigfig">
-        <p className="bigfig__value">
-          {toMinutes(average)}
-          <span className="bigfig__unit">Min.</span>
-        </p>
-        <p className="sub">
-          {items.length === 1
-            ? 'beim letzten Training'
-            : `im Schnitt der letzten ${items.length} Trainings`}
-        </p>
-      </div>
+    <section className="wn-chartbox">
+      <h2 className="wn-label">Trainingsdauer</h2>
+      <p className="wn-detail">
+        {items.length === 1
+          ? `${toMinutes(average)} Min. beim letzten Training`
+          : `Im Schnitt ${toMinutes(average)} Min. bei den letzten ${items.length} Trainings`}
+      </p>
       {/* Ein einzelner Balken sagt nicht mehr als die Zahl darüber. */}
       {items.length > 1 && (
         <BarChart
@@ -214,33 +228,38 @@ function Durations({ items }: { items: DurationItem[] }) {
             label: `${formatShortDate(item.startedAt)} · ${WORKOUT_NAMES[item.workout]} · ${formatMinutes(item.ms)}`,
           }))}
           max={scale.max}
-          ticks={scale.ticks.map((value) => ({ value, label: String(value) }))}
+          ticks={[0, ...scale.ticks].map((value) => ({ value, label: String(value) }))}
         />
       )}
     </section>
   )
 }
 
-/** Körpergewicht in der Übersicht: letzter Wert, Veränderung und kleine Verlaufslinie. */
+/** Körpergewicht in der Übersicht: Veränderung, kleine Verlaufslinie und letzter Wert. */
 function Body({ entries, onOpen }: { entries: BodyWeight[]; onOpen: () => void }) {
   if (entries.length === 0) return null
   const first = entries[0]
   const last = entries[entries.length - 1]
   return (
-    <section>
-      <h2 className="section-title">Körpergewicht</h2>
-      <button className="hrow" onClick={onOpen} aria-label="Körpergewicht: Verlauf ansehen">
-        <span className="hrow__main">
-          <span className="hrow__title">{formatKg(last.weight)} kg</span>
-          <span className="sub num">
+    <section className="wn-chartbox wn-chartbox--row">
+      <button
+        type="button"
+        className="wn-trow"
+        onClick={onOpen}
+        aria-label="Körpergewicht: Verlauf ansehen"
+      >
+        <span className="wn-copy">
+          <span className="wn-label">Körpergewicht</span>
+          <span className="wn-detail">
             {entries.length === 1
               ? `eingetragen ${formatLastTime(last.measuredAt, Date.now())}`
               : `${formatDelta(last.weight - first.weight)} seit ${formatDay(first.measuredAt)}`}
           </span>
         </span>
-        <span className="hrow__side">
-          <Sparkline points={curveOfBody(entries).map((p) => ({ x: p.x, value: p.weight }))} />
-          <ChevronRight size={18} strokeWidth={1.5} aria-hidden="true" />
+        <Sparkline points={curveOfBody(entries).map((p) => ({ x: p.x, value: p.weight }))} />
+        <span className="wn-trow__value wn-trow__value--more">
+          {formatKg(last.weight)} kg
+          <ChevronRight size={22} strokeWidth={1.5} aria-hidden="true" />
         </span>
       </button>
     </section>
@@ -256,38 +275,30 @@ interface TrendsProps {
 function Trends({ workout, trends, onSelect }: TrendsProps) {
   if (trends.length === 0) return null
   return (
-    <section>
-      <h2 className="section-title">Übungen {WORKOUT_NAMES[workout]}</h2>
-      <ul>
+    <section className="wn-group">
+      <h2 className="wn-label">Übungen {WORKOUT_NAMES[workout]}</h2>
+      <ul className="wn-list">
         {trends.map((trend) => {
           const curve = curveOfTrend(trend)
           const first = curve[0]
           const last = curve[curve.length - 1]
           return (
             <li key={trend.id}>
-              <button className="hrow" onClick={() => onSelect(trend.id)}>
-                <span className="hrow__main">
-                  <span className="hrow__title">{trend.name}</span>
-                  <span className="sub num">
-                    {trend.removed && 'nicht mehr dabei · '}
-                    {curve.length === 1 ? (
-                      first.t === null ? (
-                        'vor der App'
-                      ) : (
-                        '1 Training'
-                      )
-                    ) : (
-                      <>
-                        <Delta change={last.weight - first.weight} unit={trend.unit} /> seit{' '}
-                        {first.t === null ? 'Beginn' : formatDay(first.t)}
-                      </>
-                    )}
-                  </span>
+              <button type="button" className="wn-trow" onClick={() => onSelect(trend.id)}>
+                <span className="wn-copy">
+                  <span className="wn-name">{trend.name}</span>
+                  {trend.removed && <span className="wn-detail">nicht mehr dabei</span>}
                 </span>
-                <span className="hrow__side num">
-                  <Sparkline points={curve.map((p) => ({ x: p.x, value: p.weight }))} />
-                  <span className="hrow__value">{formatAmount(last.weight, trend.unit)}</span>
-                  <ChevronRight size={18} strokeWidth={1.5} aria-hidden="true" />
+                <Sparkline points={curve.map((p) => ({ x: p.x, value: p.weight }))} />
+                <span className="wn-trow__value">
+                  {formatAmount(last.weight, trend.unit)}
+                  <span className="wn-detail">
+                    {curve.length === 1
+                      ? first.t === null
+                        ? 'vor der App'
+                        : '1 Training'
+                      : formatDelta(last.weight - first.weight, trend.unit)}
+                  </span>
                 </span>
               </button>
             </li>
@@ -295,13 +306,6 @@ function Trends({ workout, trends, onSelect }: TrendsProps) {
         })}
       </ul>
     </section>
-  )
-}
-
-/** Veränderung mit Vorzeichen. Eine Steigerung ist grün. */
-function Delta({ change, unit }: { change: number; unit: Unit }) {
-  return (
-    <span className={change > 0 ? 'delta is-up' : 'delta'}>{formatDelta(change, unit)}</span>
   )
 }
 
@@ -326,19 +330,19 @@ function ExerciseDetail({ exerciseId, onBack }: { exerciseId: string; onBack: ()
   )
 
   return (
-    <main className="screen screen--tabs">
-      <button className="back" onClick={onBack}>
-        <ChevronLeft size={20} strokeWidth={1.5} aria-hidden="true" />
+    <main className="wn wn-page">
+      <button type="button" className="wn-back" onClick={onBack}>
+        <ChevronLeft size={24} strokeWidth={1.5} aria-hidden="true" />
         Statistik
       </button>
 
-      <header className="home-head">
-        <p className="accent-label">
+      <header className="wn-page-head">
+        <p className="wn-detail">
           {WORKOUT_NAMES[trend.workout]}
           {trend.removed && ' · nicht mehr dabei'}
         </p>
-        <h1>{trend.name}</h1>
-        <p className="sub num">
+        <h1 className="wn-title wn-title--detail">{trend.name}</h1>
+        <p className="wn-detail">
           {points.length === 0
             ? 'Noch kein Training in der App'
             : points.length === 1
@@ -347,27 +351,20 @@ function ExerciseDetail({ exerciseId, onBack }: { exerciseId: string; onBack: ()
         </p>
       </header>
 
-      <section className="stat">
-        <div className="bigfig">
-          <p className="bigfig__value">
-            {formatKg(last.weight)}
-            <span className="bigfig__unit">{unitLabel(unit)}</span>
-          </p>
-          <p className="sub num">
-            {curve.length === 1 ? (
-              first.t === null ? (
-                'Stand vor der App. Nach dem ersten Training erscheint hier der Verlauf.'
-              ) : (
-                'Nach dem zweiten Training erscheint hier der Verlauf.'
-              )
-            ) : (
-              <>
-                <Delta change={last.weight - first.weight} unit={trend.unit} /> seit{' '}
-                {first.t === null ? 'Beginn' : 'dem ersten Training'}
-              </>
-            )}
-          </p>
-        </div>
+      <section className="wn-chartbox">
+        <p className="wn-big">
+          {formatKg(last.weight)}
+          <small>{unitLabel(unit)}</small>
+        </p>
+        <p className="wn-detail">
+          {curve.length === 1
+            ? first.t === null
+              ? 'Stand vor der App. Nach dem ersten Training erscheint hier der Verlauf.'
+              : 'Nach dem zweiten Training erscheint hier der Verlauf.'
+            : `${formatDelta(last.weight - first.weight, unit)} seit ${
+                first.t === null ? 'Beginn' : 'dem ersten Training'
+              }`}
+        </p>
         {curve.length > 1 && (
           <LineChart
             name={`Verlauf ${trend.name}: von ${formatAmount(first.weight, unit)} auf ${formatAmount(last.weight, unit)}`}
@@ -386,19 +383,19 @@ function ExerciseDetail({ exerciseId, onBack }: { exerciseId: string; onBack: ()
         )}
       </section>
 
-      <section>
-        <h2 className="section-title">Alle Werte</h2>
-        <ul className="summary__list summary__list--flush">
+      <section className="wn-group">
+        <h2 className="wn-label">Alle Werte</h2>
+        <ul className="wn-values wn-values--plain">
           {[...points].reverse().map((p) => (
             <li key={p.sessionId}>
               <span>{formatShortDate(p.t)}</span>
-              <span className="num">{formatAmount(p.weight, unit)}</span>
+              <span>{formatAmount(p.weight, unit)}</span>
             </li>
           ))}
           {earlier.length > 0 && (
             <li>
               <span>Vor der App</span>
-              <span className="num">
+              <span>
                 {earlier.map(formatKg).join(' → ')} {unitLabel(unit)}
               </span>
             </li>
@@ -413,16 +410,11 @@ function ExerciseDetail({ exerciseId, onBack }: { exerciseId: string; onBack: ()
 function BodyDetail({ onBack }: { onBack: () => void }) {
   const entries = useLiveQuery(loadBodyWeights, [])
   const [pickedId, setPickedId] = useState<string | null>(null)
-  const panel = useRef<HTMLDivElement>(null)
   const empty = entries?.length === 0
 
   useEffect(() => {
     if (empty) onBack()
   }, [empty, onBack])
-
-  useEffect(() => {
-    if (pickedId) panel.current?.scrollIntoView({ block: 'end', behavior: 'smooth' })
-  }, [pickedId])
 
   if (!entries || entries.length === 0) return null
 
@@ -441,33 +433,31 @@ function BodyDetail({ onBack }: { onBack: () => void }) {
   }
 
   return (
-    <main className="screen screen--tabs">
-      <button className="back" onClick={onBack}>
-        <ChevronLeft size={20} strokeWidth={1.5} aria-hidden="true" />
+    <main className="wn wn-page">
+      <button type="button" className="wn-back" onClick={onBack}>
+        <ChevronLeft size={24} strokeWidth={1.5} aria-hidden="true" />
         Statistik
       </button>
 
-      <header className="home-head">
-        <h1>Körpergewicht</h1>
-        <p className="sub num">
+      <header className="wn-page-head">
+        <h1 className="wn-title wn-title--detail">Körpergewicht</h1>
+        <p className="wn-detail">
           {entries.length === 1
             ? '1 Eintrag'
             : `${entries.length} Einträge seit ${formatDay(first.measuredAt)}`}
         </p>
       </header>
 
-      <section className="stat">
-        <div className="bigfig">
-          <p className="bigfig__value">
-            {formatKg(last.weight)}
-            <span className="bigfig__unit">kg</span>
-          </p>
-          <p className="sub num">
-            {entries.length === 1
-              ? 'Nach dem zweiten Eintrag erscheint hier der Verlauf.'
-              : `${formatDelta(last.weight - first.weight)} seit dem ersten Eintrag`}
-          </p>
-        </div>
+      <section className="wn-chartbox">
+        <p className="wn-big">
+          {formatKg(last.weight)}
+          <small>kg</small>
+        </p>
+        <p className="wn-detail">
+          {entries.length === 1
+            ? 'Nach dem zweiten Eintrag erscheint hier der Verlauf.'
+            : `${formatDelta(last.weight - first.weight)} seit dem ersten Eintrag`}
+        </p>
         {entries.length > 1 && (
           <LineChart
             name={`Körpergewicht: von ${formatKg(first.weight)} kg auf ${formatKg(last.weight)} kg`}
@@ -484,38 +474,36 @@ function BodyDetail({ onBack }: { onBack: () => void }) {
         )}
       </section>
 
-      <section>
-        <h2 className="section-title">Alle Werte</h2>
-        <ul>
+      <section className="wn-group">
+        <h2 className="wn-label">Alle Werte</h2>
+        <ul className="wn-list">
           {[...entries].reverse().map((e) => (
             <li key={e.id}>
-              <button
-                className={e.id === pickedId ? 'vrow is-picked' : 'vrow'}
-                onClick={() => setPickedId(e.id === pickedId ? null : e.id)}
-              >
+              <button type="button" className="wn-vrow" onClick={() => setPickedId(e.id)}>
                 <span>{formatShortDate(e.measuredAt)}</span>
-                <span className="num">{formatKg(e.weight)} kg</span>
+                <span>{formatKg(e.weight)} kg</span>
               </button>
             </li>
           ))}
         </ul>
-        {!picked && <p className="sub hint">Tippe auf einen Eintrag, um ihn zu löschen.</p>}
+        <p className="wn-detail wn-hint">Tippe auf einen Eintrag, um ihn zu löschen.</p>
       </section>
 
       {picked && (
-        <div className="panel" ref={panel} role="group" aria-label="Eintrag löschen">
-          <p className="panel__title">Eintrag löschen?</p>
-          <p className="sub num">
-            {formatShortDate(picked.measuredAt)} · {formatKg(picked.weight)} kg. Das lässt sich
-            nicht rückgängig machen.
+        <Dialog sheet title="Eintrag löschen?" onClose={() => setPickedId(null)}>
+          <p>
+            {formatShortDate(picked.measuredAt)} · {formatKg(picked.weight)} kg. Das lässt sich nicht
+            rückgängig machen.
           </p>
-          <button className="btn btn--primary" onClick={() => remove(picked.id)}>
-            Endgültig löschen
-          </button>
-          <button className="btn btn--outline" onClick={() => setPickedId(null)}>
-            Behalten
-          </button>
-        </div>
+          <div className="wn-dialog__actions">
+            <button type="button" className="wn-primary" onClick={() => remove(picked.id)}>
+              Endgültig löschen
+            </button>
+            <button type="button" className="wn-secondary" onClick={() => setPickedId(null)}>
+              Behalten
+            </button>
+          </div>
+        </Dialog>
       )}
     </main>
   )

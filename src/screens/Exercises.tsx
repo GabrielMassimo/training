@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
+import { useEffect, useId, useState, type KeyboardEvent } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { ChevronDown, ChevronLeft, ChevronUp, Plus } from 'lucide-react'
 import { db, isActive, WORKOUT_NAMES, type Exercise, type Unit, type WorkoutId } from '../db'
@@ -11,6 +11,7 @@ import {
   updateExercise,
 } from '../actions'
 import { AREA_NAMES, AREA_ORDER, CATALOG } from '../catalog'
+import { Dialog } from '../Dialog'
 import { ExerciseFigure } from '../ExerciseFigure'
 import { formatAmount } from '../format'
 
@@ -29,17 +30,12 @@ interface Props {
 const WORKOUTS: WorkoutId[] = ['upper', 'lower']
 
 export function Exercises({ detail, onSelect }: Props) {
+  // Die Übungen laden hier und nicht erst in der Übersicht. So steht sie beim Zurückkommen
+  // sofort wieder da, und die Seite kann an ihre alte Stelle zurück (siehe src/App.tsx).
+  const all = useLiveQuery(() => db.exercises.toArray(), [])
+
   const home = () => onSelect(null)
   if (detail?.kind === 'edit') return <EditExercise id={detail.id} onBack={home} />
-  if (detail?.kind === 'add') {
-    return (
-      <AddExercise
-        workout={detail.workout}
-        onBack={home}
-        onNew={() => onSelect({ kind: 'new', workout: detail.workout })}
-      />
-    )
-  }
   if (detail?.kind === 'new') {
     return (
       <ExerciseForm
@@ -50,7 +46,18 @@ export function Exercises({ detail, onSelect }: Props) {
       />
     )
   }
-  return <Overview onSelect={onSelect} />
+  if (!all) return null
+  if (detail?.kind === 'add') {
+    return (
+      <AddExercise
+        all={all}
+        workout={detail.workout}
+        onBack={home}
+        onNew={() => onSelect({ kind: 'new', workout: detail.workout })}
+      />
+    )
+  }
+  return <Overview all={all} onSelect={onSelect} />
 }
 
 /** "Zuletzt 47,5 kg" oder der Hinweis, dass es noch keinen Wert gibt */
@@ -60,70 +67,75 @@ function lastValue(exercise: Exercise): string {
 }
 
 /** Alle Übungen der beiden Workouts in ihrer Reihenfolge, mit Pfeilen zum Verschieben. */
-function Overview({ onSelect }: { onSelect: (detail: ExercisesDetail) => void }) {
-  const all = useLiveQuery(() => db.exercises.toArray(), [])
-  if (!all) return null
-
+function Overview({
+  all,
+  onSelect,
+}: {
+  all: Exercise[]
+  onSelect: (detail: ExercisesDetail) => void
+}) {
   const active = all.filter(isActive)
   const listOf = (workout: WorkoutId) =>
     active.filter((e) => e.workout === workout).sort((a, b) => a.position - b.position)
 
   return (
-    <main className="screen screen--tabs">
-      <header className="home-head">
-        <p className="sub num">{active.length === 1 ? '1 Übung' : `${active.length} Übungen`}</p>
-        <h1>Übungen</h1>
+    <main className="wn wn-page">
+      <header className="wn-page-head">
+        <h1 className="wn-title">Übungen</h1>
       </header>
-
-      <p className="sub">
-        Tippe auf eine Übung, um sie zu bearbeiten. Die Pfeile ändern die Reihenfolge im Workout.
-      </p>
 
       {WORKOUTS.map((workout) => {
         const list = listOf(workout)
         return (
-          <section key={workout}>
-            <h2 className="section-title">{WORKOUT_NAMES[workout]}</h2>
-            {list.length === 0 && <p className="sub xrow__none">Noch keine Übung in diesem Workout.</p>}
-            <ul>
+          <section key={workout} className="wn-xgroup">
+            <h2 className="wn-heading">{WORKOUT_NAMES[workout]}</h2>
+            {list.length === 0 && (
+              <p className="wn-detail wn-xnone">Noch keine Übung in diesem Workout.</p>
+            )}
+            <ul className="wn-list">
               {list.map((exercise, i) => (
-                <li key={exercise.id} className="xrow">
+                // Die Zeile öffnet das Bearbeiten, die Pfeile daneben sind eigene Knöpfe.
+                <li key={exercise.id} className="wn-xrow">
                   <button
-                    className="xrow__main"
+                    type="button"
+                    className="wn-xrow__main"
                     onClick={() => onSelect({ kind: 'edit', id: exercise.id })}
                     aria-label={`${exercise.name} bearbeiten`}
                   >
                     <ExerciseFigure id={exercise.id} size={40} placeholder />
-                    <span className="xrow__text">
-                      <span className="hrow__title">{exercise.name}</span>
-                      <span className="sub num">{lastValue(exercise)}</span>
+                    <span className="wn-copy">
+                      <span className="wn-name">{exercise.name}</span>
+                      <span className="wn-detail">{lastValue(exercise)}</span>
                     </span>
                   </button>
                   <button
-                    className="xrow__move"
+                    type="button"
+                    className="wn-icon"
                     disabled={i === 0}
                     onClick={() => moveExercise(exercise.id, -1)}
                     aria-label={`${exercise.name} nach oben schieben`}
                   >
-                    <ChevronUp size={20} strokeWidth={1.5} aria-hidden="true" />
+                    <ChevronUp size={24} strokeWidth={1.5} aria-hidden="true" />
                   </button>
                   <button
-                    className="xrow__move"
+                    type="button"
+                    className="wn-icon"
                     disabled={i === list.length - 1}
                     onClick={() => moveExercise(exercise.id, 1)}
                     aria-label={`${exercise.name} nach unten schieben`}
                   >
-                    <ChevronDown size={20} strokeWidth={1.5} aria-hidden="true" />
+                    <ChevronDown size={24} strokeWidth={1.5} aria-hidden="true" />
                   </button>
                 </li>
               ))}
             </ul>
             <button
-              className="btn btn--outline xrow__add"
+              type="button"
+              className="wn-xadd"
               onClick={() => onSelect({ kind: 'add', workout })}
               aria-label={`Übung zu ${WORKOUT_NAMES[workout]} hinzufügen`}
             >
-              <Plus size={18} strokeWidth={1.5} aria-hidden="true" />
+              <Plus size={26} strokeWidth={1.5} aria-hidden="true" />
               Übung hinzufügen
             </button>
           </section>
@@ -134,16 +146,14 @@ function Overview({ onSelect }: { onSelect: (detail: ExercisesDetail) => void })
 }
 
 interface AddProps {
+  all: Exercise[]
   workout: WorkoutId
   onBack: () => void
   onNew: () => void
 }
 
 /** Grundrepertoire zum Aufnehmen ins Workout, dazu früher entfernte Übungen und die eigene Übung. */
-function AddExercise({ workout, onBack, onNew }: AddProps) {
-  const all = useLiveQuery(() => db.exercises.toArray(), [])
-  if (!all) return null
-
+function AddExercise({ all, workout, onBack, onNew }: AddProps) {
   const byId = new Map(all.map((e) => [e.id, e]))
   const removed = all
     .filter((e) => !isActive(e))
@@ -158,40 +168,42 @@ function AddExercise({ workout, onBack, onNew }: AddProps) {
     .filter((group) => group.items.length > 0)
 
   return (
-    <main className="screen screen--tabs">
-      <button className="back" onClick={onBack}>
-        <ChevronLeft size={20} strokeWidth={1.5} aria-hidden="true" />
+    <main className="wn wn-page">
+      <button type="button" className="wn-back" onClick={onBack}>
+        <ChevronLeft size={24} strokeWidth={1.5} aria-hidden="true" />
         Übungen
       </button>
 
-      <header className="home-head">
-        <p className="accent-label">{WORKOUT_NAMES[workout]}</p>
-        <h1>Übung hinzufügen</h1>
+      <header className="wn-page-head">
+        <p className="wn-detail">{WORKOUT_NAMES[workout]}</p>
+        <h1 className="wn-title wn-title--detail">Übung hinzufügen</h1>
       </header>
 
-      <button className="btn btn--outline" onClick={onNew}>
-        Eigene Übung anlegen
+      <button type="button" className="wn-xown" onClick={onNew} aria-label="Eigene Übung anlegen">
+        <span className="wn-label">Eigene Übung</span>
+        <Plus size={26} strokeWidth={1.5} aria-hidden="true" />
       </button>
 
       {removed.length > 0 && (
-        <section>
-          <h2 className="section-title">Früher dabei</h2>
-          <ul>
+        <section className="wn-group">
+          <h2 className="wn-label">Früher dabei</h2>
+          <ul className="wn-list">
             {removed.map((exercise) => (
-              <li key={exercise.id} className="xrow">
-                <div className="xrow__main">
+              <li key={exercise.id} className="wn-xrow">
+                <div className="wn-xrow__main">
                   <ExerciseFigure id={exercise.id} size={40} placeholder />
-                  <span className="xrow__text">
-                    <span className="hrow__title">{exercise.name}</span>
-                    <span className="sub num">{lastValue(exercise)}</span>
+                  <span className="wn-copy">
+                    <span className="wn-name wn-name--plain">{exercise.name}</span>
+                    <span className="wn-detail">{lastValue(exercise)}</span>
                   </span>
                 </div>
                 <button
-                  className="btn btn--quiet"
+                  type="button"
+                  className="wn-icon"
                   onClick={() => restoreExercise(exercise.id, workout)}
                   aria-label={`${exercise.name} wieder aufnehmen`}
                 >
-                  Aufnehmen
+                  <Plus size={26} strokeWidth={1.5} aria-hidden="true" />
                 </button>
               </li>
             ))}
@@ -200,31 +212,34 @@ function AddExercise({ workout, onBack, onNew }: AddProps) {
       )}
 
       {groups.map(({ area, items }) => (
-        <section key={area}>
-          <h2 className="section-title">{AREA_NAMES[area]}</h2>
-          <ul>
+        <section key={area} className="wn-group">
+          <h2 className="wn-label">{AREA_NAMES[area]}</h2>
+          <ul className="wn-list">
             {items.map((item) => {
               const existing = byId.get(item.id)
               return (
-                <li key={item.id} className="xrow">
-                  <div className="xrow__main">
+                <li key={item.id} className="wn-xrow">
+                  <div className="wn-xrow__main">
                     <ExerciseFigure id={item.id} size={40} placeholder />
-                    <span className="xrow__text">
-                      <span className="hrow__title">{item.name}</span>
+                    <span className="wn-copy">
+                      <span className="wn-name wn-name--plain">{item.name}</span>
                       {existing ? (
-                        <span className="sub">Schon dabei · {WORKOUT_NAMES[existing.workout]}</span>
+                        <span className="wn-detail">
+                          Schon dabei · {WORKOUT_NAMES[existing.workout]}
+                        </span>
                       ) : (
-                        item.unit === 'reps' && <span className="sub">mit Wiederholungen</span>
+                        item.unit === 'reps' && <span className="wn-detail">mit Wiederholungen</span>
                       )}
                     </span>
                   </div>
                   {!existing && (
                     <button
-                      className="btn btn--quiet"
+                      type="button"
+                      className="wn-icon"
                       onClick={() => addFromCatalog(item, workout)}
                       aria-label={`${item.name} hinzufügen`}
                     >
-                      Hinzufügen
+                      <Plus size={26} strokeWidth={1.5} aria-hidden="true" />
                     </button>
                   )}
                 </li>
@@ -268,26 +283,26 @@ interface ChoiceProps<T extends string> {
   onChange: (value: T) => void
 }
 
-/** Auswahl zwischen wenigen Möglichkeiten, nebeneinander als Knöpfe */
+/** Auswahl zwischen wenigen Möglichkeiten: runde Felder nebeneinander, eines ist gewählt. */
 function Choice<T extends string>({ label, value, options, onChange }: ChoiceProps<T>) {
+  const name = useId()
   return (
-    <div className="field" role="group" aria-label={label}>
-      <span className="field__label" aria-hidden="true">
-        {label}
-      </span>
-      <div className="seg">
+    <fieldset className="wn-choice">
+      <legend className="wn-label">{label}</legend>
+      <div className="wn-choice__options">
         {options.map((option) => (
-          <button
-            key={option.id}
-            className={option.id === value ? 'seg__item is-on' : 'seg__item'}
-            aria-pressed={option.id === value}
-            onClick={() => onChange(option.id)}
-          >
-            {option.label}
-          </button>
+          <label key={option.id} className="wn-radio">
+            <input
+              type="radio"
+              name={name}
+              checked={option.id === value}
+              onChange={() => onChange(option.id)}
+            />
+            <span>{option.label}</span>
+          </label>
         ))}
       </div>
-    </div>
+    </fieldset>
   )
 }
 
@@ -309,12 +324,6 @@ function ExerciseForm({ exercise, workout: initialWorkout, backLabel, onBack, on
   const [setting, setSetting] = useState(exercise?.setting ?? '')
   const [nameMissing, setNameMissing] = useState(false)
   const [confirming, setConfirming] = useState(false)
-  const panel = useRef<HTMLDivElement>(null)
-
-  // Die Rückfrage klappt unten auf: ins Bild holen, damit nichts verdeckt ist.
-  useEffect(() => {
-    if (confirming) panel.current?.scrollIntoView({ block: 'end', behavior: 'smooth' })
-  }, [confirming])
 
   // "Fertig" auf der Tastatur schließt nur die Tastatur. Gespeichert wird mit dem Knopf.
   const closeKeyboard = (e: KeyboardEvent<HTMLInputElement | HTMLTextAreaElement>) => {
@@ -336,28 +345,29 @@ function ExerciseForm({ exercise, workout: initialWorkout, backLabel, onBack, on
 
   const remove = async () => {
     if (!exercise) return
+    setConfirming(false)
     await removeExercise(exercise.id)
     onSaved()
   }
 
   return (
-    <main className="screen screen--tabs">
-      <button className="back" onClick={onBack}>
-        <ChevronLeft size={20} strokeWidth={1.5} aria-hidden="true" />
+    <main className="wn wn-page">
+      <button type="button" className="wn-back" onClick={onBack}>
+        <ChevronLeft size={24} strokeWidth={1.5} aria-hidden="true" />
         {backLabel}
       </button>
 
-      <header className="home-head">
-        <p className="accent-label">{exercise ? 'Übung bearbeiten' : 'Eigene Übung'}</p>
-        <h1>{exercise ? exercise.name : 'Neue Übung'}</h1>
-        {exercise && <p className="sub num">{lastValue(exercise)}</p>}
+      <header className="wn-page-head">
+        <p className="wn-detail">{exercise ? 'Übung bearbeiten' : 'Eigene Übung'}</p>
+        <h1 className="wn-title wn-title--detail">{exercise ? exercise.name : 'Neue Übung'}</h1>
+        {exercise && <p className="wn-detail">{lastValue(exercise)}</p>}
       </header>
 
-      <div className="form">
-        <label className="field">
-          <span className="field__label">Name</span>
+      <div className="wn-form">
+        <label className="wn-field">
+          <span className="wn-label">Name</span>
           <input
-            className="input"
+            className="wn-input"
             value={name}
             maxLength={40}
             autoComplete="off"
@@ -370,7 +380,7 @@ function ExerciseForm({ exercise, workout: initialWorkout, backLabel, onBack, on
             onKeyDown={closeKeyboard}
           />
           {nameMissing && (
-            <span className="sub" role="alert">
+            <span className="wn-detail" role="alert">
               Bitte einen Namen eingeben.
             </span>
           )}
@@ -383,6 +393,7 @@ function ExerciseForm({ exercise, workout: initialWorkout, backLabel, onBack, on
           onChange={setWorkout}
         />
 
+        {/* Die Einheit lässt sich später nicht mehr ändern, deshalb nur beim Anlegen. */}
         {!exercise && (
           <Choice
             label="Festgehalten wird"
@@ -395,15 +406,15 @@ function ExerciseForm({ exercise, workout: initialWorkout, backLabel, onBack, on
           />
         )}
 
-        <div className="field" role="group" aria-label="Darauf achten">
-          <span className="field__label" aria-hidden="true">
+        <div className="wn-field" role="group" aria-label="Darauf achten">
+          <span className="wn-label" aria-hidden="true">
             Darauf achten
           </span>
           {/* Mehrzeilig, damit auch ein längerer Tipp ganz zu lesen ist */}
           {tips.map((tip, i) => (
             <textarea
               key={i}
-              className="input"
+              className="wn-input"
               rows={2}
               value={tip}
               maxLength={80}
@@ -417,10 +428,10 @@ function ExerciseForm({ exercise, workout: initialWorkout, backLabel, onBack, on
           ))}
         </div>
 
-        <label className="field">
-          <span className="field__label">Geräte-Einstellung</span>
+        <label className="wn-field">
+          <span className="wn-label">Geräte-Einstellung</span>
           <input
-            className="input"
+            className="wn-input"
             value={setting}
             maxLength={40}
             autoComplete="off"
@@ -431,35 +442,35 @@ function ExerciseForm({ exercise, workout: initialWorkout, backLabel, onBack, on
           />
         </label>
 
-        {confirming ? (
-          <div className="panel" ref={panel} role="group" aria-label="Übung entfernen">
-            <p className="panel__title">Übung entfernen?</p>
-            <p className="sub">
-              Sie verschwindet aus dem Workout. Bisherige Werte bleiben in Verlauf und Statistik.
-            </p>
-            <button className="btn btn--primary" onClick={remove}>
+        <div className="wn-form__actions">
+          <button type="button" className="wn-primary" onClick={save}>
+            {exercise ? 'Speichern' : 'Übung anlegen'}
+          </button>
+          {exercise ? (
+            <button type="button" className="wn-quiet" onClick={() => setConfirming(true)}>
+              Übung entfernen
+            </button>
+          ) : (
+            <button type="button" className="wn-quiet" onClick={onBack}>
+              Abbrechen
+            </button>
+          )}
+        </div>
+      </div>
+
+      {confirming && (
+        <Dialog sheet title="Übung entfernen?" onClose={() => setConfirming(false)}>
+          <p>Sie verschwindet aus dem Workout. Bisherige Werte bleiben in Verlauf und Statistik.</p>
+          <div className="wn-dialog__actions">
+            <button type="button" className="wn-primary" onClick={remove}>
               Entfernen
             </button>
-            <button className="btn btn--outline" onClick={() => setConfirming(false)}>
+            <button type="button" className="wn-secondary" onClick={() => setConfirming(false)}>
               Behalten
             </button>
           </div>
-        ) : (
-          <div className="form__actions">
-            <button className="btn btn--primary" onClick={save}>
-              {exercise ? 'Speichern' : 'Übung anlegen'}
-            </button>
-            <button className="btn btn--text" onClick={onBack}>
-              Abbrechen
-            </button>
-            {exercise && (
-              <button className="btn btn--text" onClick={() => setConfirming(true)}>
-                Übung entfernen
-              </button>
-            )}
-          </div>
-        )}
-      </div>
+        </Dialog>
+      )}
     </main>
   )
 }
