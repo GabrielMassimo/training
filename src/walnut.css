@@ -1,0 +1,727 @@
+/*
+ * Design „Walnut": warmes Elfenbein, dunkles Braun, Espresso für die Hauptaktion.
+ * Hier stehen die Farben und Schriften des neuen Designs und alles, was schon umgestellt ist:
+ * die Startseite, die Leiste am unteren Rand und das Detailfenster.
+ * Die übrigen Bildschirme stehen bis zu ihrer Umstellung in styles.css.
+ */
+
+@font-face {
+  font-family: 'Walnut Serif';
+  src: url('./fonts/cormorant-garamond.woff') format('woff');
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Walnut Serif';
+  src: url('./fonts/cormorant-garamond-bold.woff') format('woff');
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Walnut Sans';
+  src: url('./fonts/dm-sans.woff') format('woff');
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+
+:root {
+  --wn-cream: #f8efe6;
+  --wn-ink: #32190e;
+  --wn-espresso: #482611;
+  --wn-muted: #705847;
+  --wn-stroke: #d7c6b7;
+  --wn-track: #cbbbad;
+  --wn-ivory: #fffaf3;
+  /* Orange und heller Kern gehören allein der Flamme der Serie. */
+  --wn-fire: #ff810e;
+  --wn-core: #ffd35c;
+  /* Dunkel über dem Foto und hinter einem Detailfenster, als RGB-Werte für rgb(… / Deckkraft) */
+  --wn-shade: 23 11 3;
+
+  --wn-gap: 18px;
+  --wn-radius: 11px;
+  --wn-serif: 'Walnut Serif', 'Iowan Old Style', Georgia, serif;
+  --wn-sans: 'Walnut Sans', -apple-system, system-ui, sans-serif;
+  --wn-top: env(safe-area-inset-top, 0px);
+  --wn-bottom: env(safe-area-inset-bottom, 0px);
+
+  /* Höhe der Leiste am unteren Rand, ohne den sicheren Bereich darunter */
+  --tabbar-h: 68px;
+}
+
+/* Grundlagen: alles im neuen Design steht in einem Element mit der Klasse .wn */
+
+.wn {
+  container-type: inline-size;
+  background-color: var(--wn-cream);
+  color: var(--wn-ink);
+  color-scheme: light;
+  /* Die Kurzform setzt die Ziffernform zurück. Deshalb steht sie nur hier, direkt davor. */
+  font: 400 1rem/1.35 var(--wn-sans);
+  font-variant-numeric: lining-nums tabular-nums;
+  text-align: left;
+}
+
+.wn :where(h1, h2, h3, p, figure, dl, dd) {
+  margin: 0;
+}
+
+.wn :where(button, input) {
+  font: inherit;
+  color: inherit;
+}
+
+.wn button {
+  appearance: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: none;
+  border: 0;
+  border-radius: 0;
+  cursor: pointer;
+  min-height: 44px;
+  padding: 0;
+  text-align: inherit;
+  touch-action: manipulation;
+}
+
+.wn button:active {
+  opacity: 0.8;
+}
+
+.wn :focus-visible {
+  outline: 3px solid currentColor;
+  outline-offset: 3px;
+}
+
+.wn button:disabled {
+  opacity: 0.52;
+  cursor: default;
+}
+
+.wn svg {
+  display: block;
+  flex-shrink: 0;
+}
+
+/* Hinter der Startseite liegt überall Elfenbein, auch wenn das iPhone dunkel gestellt ist. */
+body:has(.wn-home) {
+  background: var(--wn-cream);
+}
+
+/* Startseite */
+
+.wn-home {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+  max-width: 480px;
+  margin: 0 auto;
+  animation: fade-in 0.24s ease-out backwards;
+}
+
+/* Bildkopf: Foto bis an die Ränder, oben Datum und Flamme, unten der Name der Einheit */
+
+.wn .wn-hero {
+  isolation: isolate;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 48px;
+  color: var(--wn-ivory);
+  min-height: 365px;
+  min-height: clamp(256px, min(calc(100cqi + var(--wn-top)), 49svh), 470px);
+  padding: calc(12px + var(--wn-top)) calc(var(--wn-gap) + 4px) 15px;
+  /* Fällt das Foto aus, steht der Text auf Espresso. */
+  background: var(--wn-espresso);
+}
+
+.wn-hero > img,
+.wn-hero::after {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  inset: 0;
+  z-index: -2;
+  object-fit: cover;
+  object-position: 50% 52%;
+  pointer-events: none;
+}
+
+/* Dunkler Verlauf oben und unten, damit die helle Schrift auf dem Foto lesbar bleibt */
+.wn-hero::after {
+  content: '';
+  z-index: -1;
+  background: linear-gradient(
+    180deg,
+    rgb(var(--wn-shade) / 0.75),
+    rgb(var(--wn-shade) / 0.45) 18%,
+    transparent 38%,
+    transparent 53%,
+    rgb(var(--wn-shade) / 0.62) 80%,
+    rgb(var(--wn-shade) / 0.77)
+  );
+}
+
+.wn-head,
+.wn-stat,
+.wn-weight,
+.wn-other {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.wn-head {
+  flex-wrap: wrap;
+  column-gap: 8px;
+  line-height: 1.15;
+  font-family: var(--wn-serif);
+  font-size: 1.375rem;
+  font-size: clamp(1.13rem, 5.63cqi, 1.52rem);
+  font-weight: 400;
+  -webkit-text-stroke: 0.012em;
+}
+
+/* Flamme mit der Wochenserie: öffnet die Einzelheiten zur Serie */
+.wn .wn-fire {
+  gap: 7px;
+  margin-inline-start: auto;
+  white-space: nowrap;
+  padding-inline: 3px;
+}
+
+.wn-fire svg {
+  width: 1em;
+  height: 1.33em;
+}
+
+.wn-flame__body {
+  fill: var(--wn-fire);
+}
+
+.wn-flame__core {
+  fill: var(--wn-core);
+}
+
+.wn-hero h1 {
+  font-family: var(--wn-serif);
+  font-size: 3.65rem;
+  font-weight: 400;
+  line-height: 0.99;
+  font-size: clamp(2.6rem, 15.2cqi, 4.35rem);
+  letter-spacing: -0.025em;
+  margin-left: -0.035em;
+  overflow-wrap: anywhere;
+  -webkit-text-stroke: 0.008em;
+}
+
+.wn-sub {
+  font-size: 1.19rem;
+  margin: 3px 0 0 2px;
+}
+
+.wn-main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  padding: 15px var(--wn-gap) calc(var(--tabbar-h) + var(--wn-bottom) + 14px);
+}
+
+/* Hauptaktion: breit, dunkel, mit Pfeil */
+.wn .wn-primary {
+  width: 100%;
+  min-height: 48px;
+  gap: 12px;
+  padding: 9px 20px 10px 22px;
+  background-color: var(--wn-espresso);
+  color: var(--wn-ivory);
+  border-radius: var(--wn-radius);
+  font-family: var(--wn-serif);
+  font-size: 1.56rem;
+  font-weight: 700;
+  line-height: 1.12;
+  letter-spacing: -0.016em;
+}
+
+.wn .wn-primary:focus-visible {
+  outline-color: var(--wn-ink);
+}
+
+/* Zweite Aktion im Detailfenster: gleicher Aufbau, nur umrandet */
+.wn .wn-secondary {
+  width: 100%;
+  min-height: 48px;
+  justify-content: center;
+  padding: 9px 20px 10px;
+  border: 1px solid var(--wn-espresso);
+  border-radius: var(--wn-radius);
+  color: var(--wn-espresso);
+  font-family: var(--wn-serif);
+  font-size: 1.375rem;
+  font-weight: 700;
+  line-height: 1.12;
+  letter-spacing: -0.016em;
+}
+
+/* Zurückhaltende Aktion: nur Text */
+.wn .wn-quiet {
+  justify-content: center;
+  gap: 8px;
+  padding-inline: 12px;
+  color: var(--wn-muted);
+}
+
+/* Die andere Einheit: eine einzige Zeile mit kleinem Foto, Name, Anzahl und Pfeil */
+.wn .wn-other {
+  width: 100%;
+  padding: 15px 0 13px;
+  gap: clamp(10px, 4.6cqi, 19px);
+  border-bottom: 1px solid var(--wn-stroke);
+}
+
+.wn-other img {
+  display: block;
+  width: 34%;
+  max-width: 134px;
+  aspect-ratio: 1.59;
+  object-fit: cover;
+  border-radius: var(--wn-radius);
+  /* Solange das Foto lädt oder falls es ausfällt, steht dort eine ruhige Fläche. */
+  background: var(--wn-track);
+}
+
+.wn-copy {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 3px;
+  overflow-wrap: anywhere;
+}
+
+.wn .wn-label {
+  font-family: var(--wn-serif);
+  font-size: 1.5rem;
+  font-weight: 700;
+  line-height: 1.08;
+  letter-spacing: -0.025em;
+  overflow-wrap: anywhere;
+}
+
+/* Nebenangabe unter einer Überschrift, zum Beispiel wann zuletzt gewogen wurde */
+.wn-detail {
+  font-size: 0.94rem;
+  color: var(--wn-muted);
+}
+
+.wn-stat {
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.wn-stat .wn-value {
+  font-family: var(--wn-serif);
+  font-size: 1.29rem;
+  font-weight: 700;
+  line-height: 1.12;
+}
+
+/* Wochenziel: Zahl und je Zieltraining ein schmales Segment */
+.wn-week {
+  padding: 12px 0 18px;
+  border-bottom: 1px solid var(--wn-stroke);
+}
+
+.wn-track {
+  display: flex;
+  gap: 7px;
+  height: 6px;
+  margin-top: 15px;
+}
+
+.wn-track span {
+  flex: 1;
+  background: var(--wn-track);
+  border-radius: 3px;
+}
+
+.wn-track .is-on {
+  background: var(--wn-espresso);
+}
+
+.wn-week .wn-detail {
+  margin-top: 12px;
+}
+
+/* Körpergewicht: eine schlichte Zeile */
+.wn-weight {
+  width: 100%;
+  min-height: 61px;
+  padding-block: 9px;
+  flex-wrap: wrap;
+  column-gap: 10px;
+}
+
+.wn-weight button {
+  gap: 10px;
+  margin-left: auto;
+}
+
+/* Letzte Trainings: offene Liste mit feinen Linien, Werte rechts */
+.wn-recent {
+  padding-top: 16px;
+  border-top: 1px solid var(--wn-stroke);
+}
+
+.wn-recent ul {
+  margin-top: 6px;
+}
+
+.wn .wn-row {
+  width: 100%;
+  min-height: 48px;
+  gap: 12px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--wn-stroke);
+}
+
+.wn-row span:last-child {
+  flex: none;
+  color: var(--wn-muted);
+}
+
+/* „Daten sichern" bleibt unten im Inhalt erreichbar, ohne sich aufzudrängen. */
+.wn-foot {
+  margin-top: auto;
+  padding-top: 18px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  text-align: center;
+}
+
+.wn-foot p {
+  min-height: 1.35em;
+  font-size: 0.9rem;
+  color: var(--wn-muted);
+}
+
+@container (max-width: 354px) {
+  .wn .wn-hero {
+    padding-inline: 14px;
+  }
+
+  .wn-main {
+    padding-inline: 14px;
+  }
+
+  .wn .wn-label {
+    font-size: 1.315rem;
+  }
+
+  .wn-other img {
+    width: 28%;
+  }
+
+  .wn .wn-primary {
+    font-size: 1.375rem;
+  }
+
+  .wn .wn-other {
+    gap: 10px;
+  }
+}
+
+@media (max-height: 700px) {
+  .wn .wn-hero {
+    min-height: clamp(215px, 42svh, 294px);
+    gap: 35px;
+  }
+
+  .wn .wn-other {
+    padding-block: 10px;
+  }
+
+  .wn-week {
+    padding-block: 10px;
+  }
+
+  .wn-track {
+    margin-top: 10px;
+  }
+}
+
+/* Detailfenster (src/Dialog.tsx): liegt über der Seite, der Rest ist so lange nicht bedienbar */
+
+.wn-dialog {
+  width: min(91vw, 388px);
+  max-height: 85vh;
+  max-height: 85svh;
+  margin: auto;
+  padding: 24px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  color: var(--wn-ink);
+  background: var(--wn-cream);
+  border: 0;
+  border-radius: 19px;
+}
+
+/* Weiter oben, damit die Tastatur des iPhones die Knöpfe nicht verdeckt */
+.wn-dialog--top {
+  margin-top: max(24px, 11svh);
+}
+
+.wn-dialog[open] {
+  animation: rise-in 0.28s var(--ease) backwards;
+}
+
+.wn-dialog::backdrop {
+  /* Der Hintergrund erbt auf älteren iPhones keine Variablen, deshalb steht der Wert hier fest. */
+  background: rgb(25 12 4 / 0.51);
+  animation: fade-in 0.2s ease-out backwards;
+}
+
+/* Solange ein Detailfenster offen ist, scrollt die Seite dahinter nicht mit. */
+html:has(.wn-dialog[open]) {
+  overflow: hidden;
+}
+
+.wn .wn-dialog__close {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 44px;
+  justify-content: center;
+}
+
+.wn-dialog__eyebrow {
+  margin-right: 28px;
+  font-size: 0.85rem;
+  color: var(--wn-muted);
+}
+
+.wn-dialog h2 {
+  margin: 10px 0 18px;
+  font-family: var(--wn-serif);
+  font-size: 2.65rem;
+  font-weight: 400;
+  line-height: 1;
+  letter-spacing: -0.03em;
+  overflow-wrap: anywhere;
+}
+
+.wn-dialog h3 {
+  margin-top: 20px;
+  font-family: var(--wn-serif);
+  font-size: 1.5rem;
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+}
+
+.wn-dialog > p {
+  margin-top: 15px;
+}
+
+/* Zeilen mit Bezeichnung links und Wert rechts */
+.wn-rows {
+  border-top: 1px solid var(--wn-stroke);
+}
+
+.wn-rows > div {
+  display: flex;
+  gap: 12px;
+  align-items: baseline;
+  justify-content: space-between;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--wn-stroke);
+}
+
+.wn-rows dd {
+  white-space: nowrap;
+}
+
+.wn-rules {
+  display: grid;
+  gap: 8px;
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.94rem;
+  color: var(--wn-muted);
+}
+
+.wn-dialog__actions {
+  display: grid;
+  gap: 6px;
+  margin-top: 22px;
+}
+
+.wn-dialog__actions .wn-primary {
+  justify-content: center;
+  font-size: 1.375rem;
+}
+
+.wn-dialog .wn-hint {
+  font-size: 0.9rem;
+  color: var(--wn-muted);
+  text-align: center;
+}
+
+.wn-dialog .wn-error {
+  margin-top: 10px;
+  font-size: 0.94rem;
+}
+
+/* Gewicht einstellen: Minus, große Zahl, Plus */
+.wn-stepper {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 18px;
+}
+
+.wn .wn-round {
+  flex: none;
+  width: 54px;
+  height: 54px;
+  justify-content: center;
+  border: 1px solid var(--wn-stroke);
+  border-radius: 50%;
+}
+
+.wn .wn-amount {
+  min-width: 0;
+  min-height: 56px;
+  align-items: baseline;
+  justify-content: center;
+  gap: 6px;
+  padding: 0 8px;
+  font-size: 2.75rem;
+  line-height: 1.2;
+}
+
+.wn-amount small {
+  font-size: 1rem;
+  color: var(--wn-muted);
+}
+
+/* Das gemeinsame Eingabefeld (src/WeightInput.tsx) in den Schriften und Farben von Walnut */
+.wn .weight-input {
+  width: 150px;
+  height: 56px;
+  border-bottom-color: var(--wn-espresso);
+  color: var(--wn-ink);
+  font-family: var(--wn-sans);
+  font-size: 2.75rem;
+  font-weight: 400;
+  line-height: 1.2;
+}
+
+.wn .weight-input:focus-visible {
+  outline: none;
+}
+
+@media (max-width: 360px) {
+  .wn-dialog {
+    padding: 18px;
+  }
+
+  .wn-rows > div {
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+}
+
+/* Leiste am unteren Rand. Sie zeigt den neuen Stil auf allen Bereichen. */
+
+.tabbar {
+  /* Farben des jeweiligen Bildschirms, auf der Startseite die von Walnut */
+  --tab-bg: var(--bg);
+  --tab-ink: var(--text);
+  --tab-muted: var(--muted);
+  --tab-line: var(--line);
+
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  /* In breiten Fenstern bleibt die Leiste so breit wie der Inhalt. */
+  padding: 6px max(0px, calc((100% - 480px) / 2)) calc(8px + var(--wn-bottom));
+  background: var(--tab-bg);
+  border-top: 1px solid var(--tab-line);
+  font-family: var(--wn-sans);
+}
+
+.wn-home ~ .tabbar {
+  --tab-bg: var(--wn-cream);
+  --tab-ink: var(--wn-espresso);
+  --tab-muted: var(--wn-muted);
+  --tab-line: var(--wn-stroke);
+}
+
+.tabbar__item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 44px;
+  padding: 5px 0;
+  font-size: 0.849rem;
+  line-height: 1.13;
+  color: var(--tab-muted);
+  overflow-wrap: anywhere;
+  text-align: center;
+  transition: color 0.2s ease;
+}
+
+.tabbar__item svg {
+  display: block;
+  width: 24px;
+  height: 24px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.55;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+/* Der gewählte Bereich: kräftigere Schrift und gefülltes Zeichen */
+.tabbar__item[aria-current='page'] {
+  color: var(--tab-ink);
+  -webkit-text-stroke: 0.025em;
+}
+
+.tabbar__item[aria-current='page'] svg {
+  fill: currentColor;
+}
+
+/* Linie im gefüllten Kalender: in Hintergrundfarbe, sonst wäre sie nicht zu sehen */
+.tabbar__item[aria-current='page'] .tabbar__cut {
+  stroke: var(--tab-bg);
+}
+
+.tabbar__item:focus-visible {
+  outline-offset: -3px;
+}
+
+/* „Bewegung reduzieren": auch der Hintergrund des Detailfensters steht sofort. */
+@media (prefers-reduced-motion: reduce) {
+  .wn-dialog::backdrop {
+    animation-duration: 0.01ms !important;
+  }
+}

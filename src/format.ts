@@ -88,6 +88,22 @@ const monthYear = new Intl.DateTimeFormat('de-DE', { month: 'long', year: 'numer
 const clockTime = new Intl.DateTimeFormat('de-DE', { hour: '2-digit', minute: '2-digit' })
 
 export const formatLongDate = (t: number) => longDate.format(t)
+
+const headDate = new Intl.DateTimeFormat('de-DE', { weekday: 'short', day: 'numeric', month: 'long' })
+
+/** "So, 20. Dezember": Wochentag kurz und ohne Punkt, Monat ausgeschrieben */
+export function formatHeadDate(t: number): string {
+  const parts = headDate.formatToParts(t)
+  const part = (type: string) => parts.find((p) => p.type === type)?.value ?? ''
+  return `${part('weekday').replace('.', '')}, ${part('day')}. ${part('month')}`
+}
+
+/** "2026-12-20": der Tag in der Schreibweise, die Programme lesen */
+export function isoDay(t: number): string {
+  const d = new Date(t)
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+}
 export const formatShortDate = (t: number) => shortDate.format(t)
 /** "Samstag, 19. Dezember 2026" */
 export const formatFullDate = (t: number) => fullDate.format(t)

@@ -25,6 +25,8 @@ export function WeightInput({ initial, onCommit, onCancel, onChange, label, whol
       inputMode={whole ? 'numeric' : 'decimal'}
       enterKeyHint="done"
       autoFocus
+      // Ein Detailfenster setzt den Cursor damit selbst, sobald es offen ist (src/Dialog.tsx).
+      data-autofocus
       value={text}
       placeholder="0"
       aria-label={label ?? 'Gewicht in Kilo'}

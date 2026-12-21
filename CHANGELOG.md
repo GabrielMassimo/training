@@ -2,6 +2,21 @@
 
 Alle spürbaren Änderungen an der App, die neuesten oben.
 
+## 2026-12-21
+
+### Neues Design „Walnut": Startseite (noch nicht online)
+
+- Die Startseite hat ein neues Gesicht. Oben steht ein Foto aus dem Studio bis an die Ränder, darin das Datum, die Serie und die nächste Einheit: beim Oberkörper die Hantelbank, beim Unterkörper die Beinpresse.
+- Die Serie steht jetzt oben rechts als Flamme mit der Zahl der Trainings in Folge. Ein Tipp darauf öffnet ein Fenster mit allem, was vorher in der Karte „Serie" stand: Wochen in Folge, Punkte, die Regeln und „Urlaub beginnen".
+- Unter dem Foto: ein großer Knopf „Training starten" für die nächste Einheit, darunter die andere Einheit als Zeile mit kleinem Foto. Ein Tipp auf die Zeile startet sie.
+- „Diese Woche" zeigt das Wochenziel als Zahl und drei Segmente. Fehlt der Serie noch ein Training oder läuft ein Urlaub, steht es klein darunter.
+- Körpergewicht ist eine schlichte Zeile. „Eintragen" öffnet ein Fenster mit Plus, Minus und direkter Eingabe wie bisher.
+- Die letzten Trainings und „Daten sichern" stehen weiter unten.
+- Neue Schriften (Cormorant Garamond und DM Sans) und neue Farben: warmes Elfenbein, dunkles Braun, Espresso.
+- Die Leiste unten hat neue Zeichen. Beim gewählten Bereich ist das Zeichen gefüllt.
+- Verlauf, Statistik, Übungen, Workout und Zusammenfassung sehen noch aus wie bisher. Sie folgen Schritt für Schritt.
+- An den Trainingsdaten, der Serie und den Punkten hat sich nichts geändert.
+
 ## 2026-12-20
 
 ### Serie, Punkte und Urlaub

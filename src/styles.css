@@ -1,4 +1,7 @@
-/* Design "Apotheke": cremefarbener Grund, warmes Schwarz, Bernstein als Akzent. */
+/*
+ * Bisheriges Design „Apotheke": cremefarbener Grund, warmes Schwarz, Bernstein als Akzent.
+ * Es gilt noch für alle Bildschirme, die nicht auf „Walnut" umgestellt sind (siehe walnut.css).
+ */
 
 @font-face {
   font-family: 'Source Serif 4 Variable';
@@ -254,75 +257,7 @@ input:focus-visible {
   gap: 4px;
 }
 
-/* Serie: Wochen und Trainings in Folge, gesammelte Punkte */
-
-.streak {
-  gap: 14px;
-  padding: 14px 14px 18px 18px;
-}
-
-.streak__head {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 12px;
-}
-
-.streak__figures {
-  display: flex;
-  gap: 32px;
-}
-
-.streak__figure {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.streak__value {
-  font-family: var(--serif);
-  font-size: 30px;
-  font-weight: 500;
-  line-height: 1.1;
-}
-
-.streak__label {
-  font-size: 13px;
-  color: var(--muted);
-}
-
-.streak__more {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  margin-top: 4px;
-  padding: 16px 4px 0 0;
-  border-top: 1px solid var(--line);
-  font-size: 15px;
-  animation: fade-in 0.2s ease-out backwards;
-}
-
-.streak__title {
-  margin-bottom: 6px;
-  font-size: 13px;
-  letter-spacing: 0.02em;
-  color: var(--muted);
-}
-
-.streak__rules {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  font-size: 14px;
-  color: var(--muted);
-}
-
-.streak__hint {
-  padding: 6px 8px 0;
-  text-align: center;
-}
-
-/* Startseite */
+/* Wochenziel in der Zusammenfassung, Kopf und Zwischentitel der Bereiche */
 
 .home-head {
   display: flex;
@@ -385,10 +320,6 @@ input:focus-visible {
   display: inline-block;
 }
 
-.recent {
-  margin-top: 8px;
-}
-
 .section-title {
   font-family: var(--sans);
   font-size: 13px;
@@ -399,59 +330,10 @@ input:focus-visible {
   border-bottom: 1px solid var(--line);
 }
 
-.recent__row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  width: 100%;
-  min-height: 48px;
-  padding: 8px 2px;
-  border-bottom: 1px solid var(--line);
-  font-size: 15px;
-  text-align: left;
-}
-
-.recent__row .num {
-  flex: none;
-  color: var(--muted);
-}
-
-/* Leiste am unteren Rand */
+/* Platz für die Leiste am unteren Rand (sie selbst steht in walnut.css) */
 
 .screen--tabs {
-  padding-bottom: calc(env(safe-area-inset-bottom) + 58px + 24px);
-}
-
-.tabbar {
-  position: fixed;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  z-index: 2;
-  display: flex;
-  justify-content: center;
-  padding-bottom: env(safe-area-inset-bottom);
-  background: var(--bg);
-  border-top: 1px solid var(--line);
-}
-
-.tabbar__item {
-  flex: 1;
-  max-width: 240px;
-  min-height: 58px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 3px;
-  font-size: 12px;
-  color: var(--muted);
-  transition: color 0.2s ease;
-}
-
-.tabbar__item.is-active {
-  color: var(--text);
+  padding-bottom: calc(env(safe-area-inset-bottom) + var(--tabbar-h) + 24px);
 }
 
 /* Verlauf */
@@ -947,25 +829,6 @@ button.cal__day:active .cal__num {
   border-radius: 50%;
   background: var(--accent);
   transform: translate(-50%, -50%);
-}
-
-.home-foot {
-  margin-top: auto;
-  padding-top: 16px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 2px;
-  text-align: center;
-}
-
-.home-foot .btn {
-  width: auto;
-  gap: 8px;
-}
-
-.home-foot .sub {
-  min-height: 20px;
 }
 
 /* Workout */
