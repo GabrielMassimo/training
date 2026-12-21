@@ -33,23 +33,26 @@ GitHub Pages gibt es im kostenlosen Tarif nur für öffentliche Repos. Deshalb g
 - `src/db.ts` – Datenbank und Datentypen
 - `src/seed.ts` – Startübungen mit Gewichten und Tipps
 - `src/catalog.ts` – Grundrepertoire zum Hinzufügen: die Startübungen und 16 weitere übliche Übungen, jede mit drei Tipps, nach Körperbereich geordnet
-- `src/actions.ts` – alles, was Daten verändert (Workout starten, Gewicht setzen, beenden, Training löschen, Körpergewicht eintragen und löschen, Urlaub beginnen und beenden, Übungen hinzufügen, bearbeiten, verschieben und entfernen)
+- `src/actions.ts` – alles, was Daten verändert (Workout starten, Gewicht setzen, beenden, Training löschen, Körpergewicht eintragen und löschen, Urlaub beginnen und beenden, Übungen hinzufügen, bearbeiten, verschieben und entfernen, Dehnrunde festhalten)
 - `src/backup.ts` – Sicherungsdatei erstellen („Daten sichern")
-- `src/queries.ts` – alles, was Daten nur liest (ein Training mit seinen Übungen, Liste aller Trainings, Zahlen für die Statistik, Körpergewicht), das Wochenziel `WEEK_GOAL` und der Abstand fürs Wiegen `WEIGH_EVERY_DAYS`
+- `src/queries.ts` – alles, was Daten nur liest (ein Training mit seinen Übungen, Liste aller Trainings, Zahlen für die Statistik, Körpergewicht, letzte Dehnrunde), das Wochenziel `WEEK_GOAL` und der Abstand fürs Wiegen `WEIGH_EVERY_DAYS`
 - `src/streak.ts` – Serie und Punkte: die Regeln als Zahlen (`STREAK_MIN`, `POINTS_…`), die Berechnung (`computeStreak`) und die Abfrage (`loadStreak`)
+- `src/stretching.ts` – die Dehnrunde für zu Hause: sechs Übungen mit Dauer, Seiten und zwei Hinweisen (`STRETCHES`), daraus die Abschnitte der Runde (`STEPS`, Übungen je Seite zählen zweimal), die Zeit zum Einrichten (`PREP_SECONDS`) und die Dehnzeit, ab der eine Runde zählt (`MIN_ROUND_SECONDS`)
 - `src/format.ts` – Zahlen, Zeiten, Datum in deutscher Schreibweise
 - `src/Calendar.tsx` – Monatskalender im Verlauf: ein Punkt je Training (gefüllt für Oberkörper, Ring für Unterkörper), ein Tipp auf den Tag öffnet das Training
 - `src/StreakFlame.tsx` – Flamme mit den Trainings in Folge oben rechts im Bildkopf des Startbildschirms. Ein Tipp öffnet das Detailfenster mit Wochen in Folge, Punkten, den Regeln und dem Schalter für den Urlaub. Die Zeichnung der Flamme (`Flame`) nutzt auch die Zusammenfassung.
 - `src/Dialog.tsx` – Detailfenster (Serie, Körpergewicht): liegt über der Seite, schließt mit Kreuz, Escape oder einem Tipp daneben. Mit `sheet` sitzt es als Rückfrage am unteren Rand, ohne Kreuz (Workout beenden, Training löschen, Übung entfernen, Eintrag löschen). Nach dem Schließen liegt der Fokus wieder auf dem Knopf, der es geöffnet hat.
 - `src/BodyWeightRow.tsx` – Zeile „Körpergewicht" auf dem Startbildschirm: letzter Wert, Hinweis nach einer Woche, Eintragen im Detailfenster
+- `src/StretchRow.tsx` – Zeile „Dehnen" auf dem Startbildschirm: zeigt, ob heute gedehnt wurde, und startet die Runde
 - `src/WeightInput.tsx` – Eingabefeld für ein Gewicht, gemeinsam für Workout und Körpergewicht
 - `src/motion.tsx` – Helfer für Bewegung: Zahl rollt bei einer Änderung (`useRoll`), Zahl zählt hoch (`useCountUp`), Haken zeichnet sich (`DrawnCheck`), Elemente gleiten an ihren neuen Platz (`Glide`), Abfrage von „Bewegung reduzieren" (`reducedMotion`)
-- `src/TabBar.tsx` – Leiste am unteren Rand (Start, Verlauf, Statistik, Übungen). Während eines Workouts und in der Zusammenfassung ist sie ausgeblendet.
+- `src/tone.ts` – kurze Töne für den Dehn-Timer. Sie werden im Gerät erzeugt (Web Audio), eine Tondatei gibt es nicht. `unlockTone` muss direkt in einem Tipp laufen, sonst bleibt das iPhone still.
+- `src/TabBar.tsx` – Leiste am unteren Rand (Start, Verlauf, Statistik, Übungen). Während eines Workouts, in der Zusammenfassung und beim Dehnen ist sie ausgeblendet.
 - `src/charts.tsx` – Diagramme (Balken, Linie, kleine Verlaufslinie), selbst gebaut ohne Zusatzbibliothek
-- `src/figures.ts` – Strichfiguren zu den 32 Übungen des Repertoires: pro Übung eine Funktion, die aus dem Stand der Bewegung (0 bis 1) die Linien berechnet
+- `src/figures.ts` – Strichfiguren zu den 32 Übungen des Repertoires und zu den sechs Dehnübungen: pro Übung eine Funktion, die aus dem Stand der Bewegung (0 bis 1) die Linien berechnet
 - `src/ExerciseFigure.tsx` – zeichnet eine Figur, still oder bewegt
-- `src/screens/` – die Bildschirme (Start, Verlauf, Statistik, Übungen, Workout, Zusammenfassung)
-- `src/App.tsx` – hält fest, welcher Bereich und welche Detailansicht offen ist, und führt das Workout als Blatt. Öffnet sich eine Detailansicht, merkt sich `go` die Scrollstelle der Übersicht und stellt sie beim Zurückgehen wieder her.
+- `src/screens/` – die Bildschirme (Start, Verlauf, Statistik, Übungen, Workout, Zusammenfassung, Dehnen)
+- `src/App.tsx` – hält fest, welcher Bereich und welche Detailansicht offen ist, und führt das Workout als Blatt. Öffnet sich eine Detailansicht, merkt sich `go` die Scrollstelle der Übersicht und stellt sie beim Zurückgehen wieder her. Die Dehnrunde liegt wie die Zusammenfassung allein auf dem Bildschirm (`stretching`).
 - `src/walnut.css` – das Design „Walnut": Farben und Schriften als Variablen (`--wn-…`), Schaltflächen, Detailfenster, Leiste und alle Bildschirme. Alles Neue kommt hierhin.
 - `src/styles.css` – nur die Grundlagen (Zurücksetzen der Browser-Vorgaben, Fokusrahmen) und die gemeinsamen Animationen (`fade-in`, `rise-in` …)
 - `src/images/` – die zwei Studiofotos der Startseite (Oberkörper: Hantelbank, Unterkörper: Beinpresse)
@@ -76,6 +79,9 @@ GitHub Pages gibt es im kostenlosen Tarif nur für öffentliche Repos. Deshalb g
 - Die Erinnerung ans Wiegen ist ein Hinweis auf dem Startbildschirm, sobald der letzte Eintrag `WEIGH_EVERY_DAYS` (7) Tage oder länger her ist. Echte Mitteilungen aufs iPhone gibt es nicht, dafür bräuchte es einen Server.
 - Serie und Punkte werden nie gespeichert, sondern jedes Mal aus den Trainings und Urlauben berechnet (`computeStreak` in `src/streak.ts`). Eine Woche (Montag bis Sonntag) zählt ab `STREAK_MIN` (2) Trainings. Eine Woche mit weniger lässt die Serie reißen, außer sie läuft noch oder liegt ganz oder teilweise in einem Urlaub. Punkte: 10 je Training, dazu 2 für jede Woche, die die Serie vor dieser Woche schon gedauert hat (höchstens 20), und 10 extra für das Training, mit dem das Wochenziel erreicht ist. Die Texte in der App nennen diese Zahlen aus den Konstanten, nie fest.
 - Urlaube stehen in der Tabelle `vacations` (Version 5). Es läuft höchstens einer (`endedAt: null`). Er endet von Hand oder mit dem nächsten beendeten Training (`finishWorkout`). Endet er am selben Tag, an dem er begonnen hat, wird er gelöscht, damit die Woche nicht als Urlaubswoche gilt.
+- Dehnrunden stehen in der Tabelle `stretchRounds` (Version 6): ein Eintrag je zu Ende gebrachter Runde, mit der wirklich gedehnten Zeit in Sekunden (`seconds`, ohne Einrichten und ohne Übersprungenes). Gespeichert wird erst ab `MIN_ROUND_SECONDS` (60) gedehnten Sekunden, eine abgebrochene Runde nie. Dehnrunden zählen nicht für Serie, Punkte und Wochenziel und stehen weder im Verlauf noch in der Statistik. Die Sicherung nimmt sie mit (Version 4 der Datei).
+- Der Dehn-Timer rechnet wie die Stoppuhr aus Zeitpunkten (`endsAt` in `src/screens/Stretching.tsx`), nie mit einem Zähler. Er läuft nur, solange die App zu sehen ist: Verschwindet sie vom Bildschirm, hält er an. Eine laufende Runde steht nicht in der Datenbank und überlebt ein Schließen der App nicht.
+- Die Dehnübungen stehen fest in `src/stretching.ts`. In der App ändern lassen sie sich nicht.
 - Wird ein Training gelöscht, bestimmt `deleteSession` das letzte Gewicht der betroffenen Übungen neu aus dem jüngsten verbleibenden Training. Gibt es keines mehr, bleibt das Gewicht stehen.
 
 ## Design „Walnut"
@@ -136,6 +142,9 @@ Umgesetzt am 21.12.2026 nach den Entwürfen des Besitzers. Für Statistik und Ü
 - Verlauf und Übungen: offene, fein getrennte Listen mit rechts ausgerichteten Werten. In der Liste der Übungen öffnet die Zeile das Bearbeiten, die beiden Pfeile daneben verschieben. Jede dieser Flächen ist mindestens 44 × 44 px groß.
 - Geht man aus einer Detailansicht zurück, stehen Monat und Scrollstelle der Übersicht wie vorher (`go` in `src/App.tsx`).
 - Statistik: Fortschritt steht als Zahl da. Diagramme haben eine Datenfarbe: Der gewählte Balken oder Punkt ist Espresso, die übrigen Balken `--wn-soft`, die Linie `--wn-mid`. Hilfslinien dünn und durchgezogen (`--wn-grid`), nur die Ziellinie gestrichelt und mit „Ziel" beschriftet. Darunter steht in Worten, was gewählt ist; Antippen wählt einen anderen. Die Flamme steht ausschließlich für die Serie.
+- Dehnen: eigener Bildschirm ohne Leiste (`.wn-stretch`). Oben stehen der Stand („Übung 3 von 6") und die Restzeit, darunter die Fortschrittslinie der ganzen Runde. In der Mitte Figur, Name, Seite und die große Uhr, unten „Pausieren" als Hauptaktion, darunter „Überspringen" und „Dehnen beenden" als Text. Beim Einrichten steht „Bereit machen" über der Uhr und die Zahl ist gedämpft, beim Dehnen steht „Dehnen" und die Zahl ist dunkel. Der Name hat immer Platz für zwei Zeilen und die Zeile für die Seite bleibt frei, damit die Uhr beim Wechsel nicht springt. Der Abschluss nutzt die Klassen der Zusammenfassung. Die Zeile auf der Startseite ist gebaut wie die fürs Körpergewicht.
+- Ton beim Dehnen: ein Ton, wenn das Dehnen beginnt, zwei fallende am Ende eines Abschnitts, drei steigende am Ende der Runde. Er richtet sich nach dem Stummschalter des iPhones und unterbricht keine Musik. Einen Schalter dafür gibt es in der App nicht.
+- Der Bildschirm bleibt beim Dehnen an, solange die Zeit läuft (`navigator.wakeLock`, in `useAwake`). Kann das Gerät das nicht, geht es ohne weiter.
 - Bewusste Abweichungen von den Entwürfen, dem Besitzer gemeldet und von ihm mit den neuen Bereichen angenommen (21.12.2026): Die Wahl „Festgehalten wird" (kg oder Wiederholungen) steht im Formular der eigenen Übung, nicht auf der Seite „Übung hinzufügen". Die Statistik zeigt die Durchschnitte weiter als kleine Zeile. Die Ränder der Eingabefelder sind etwas dunkler als im Entwurf, damit man sie gut sieht.
 - Die Oberfläche bleibt deutsch. Präzise Bezeichnungen wie „Training fortsetzen", „Gewicht eintragen" und „Daten sichern". Hilfe nur dort, wo sie für die nächste Handlung nötig ist. Texte kurz, ohne Ausrufezeichen, Knöpfe beginnen mit einem Verb.
 - Bilder kann der Besitzer hier nicht erzeugen. Er lässt Entwürfe und Fotos in ChatGPT erstellen, mit Prompts von hier (`docs/walnut-prompts.md`), und lädt das Ergebnis hoch. Eine Vorlage ist ein Bild und keine Datenquelle: Beispielwerte daraus (Datum, Gewichte, Anzahlen) kommen nie in die App.
@@ -162,7 +171,7 @@ Umgesetzt am 21.12.2026 nach den Entwürfen des Besitzers. Für Statistik und Ü
 
 ### Figuren zu den Übungen
 
-- Die Figur gehört zur Kennung der Übung (`id`). Eine neue Übung im Repertoire (`src/catalog.ts`) bekommt auch eine Figur in `src/figures.ts`. Eigene Übungen haben keine.
+- Die Figur gehört zur Kennung der Übung (`id`). Eine neue Übung im Repertoire (`src/catalog.ts`) bekommt auch eine Figur in `src/figures.ts`. Eigene Übungen haben keine. Die Figuren der Dehnübungen haben Kennungen, die mit `dehnen-` beginnen, und stehen immer still.
 - Drei Farben: Körper in gedämpftem Braun (`--wn-muted`), Gerät (Bank, Sitz, Seil) dünn in `--wn-mid`, das, was Hände oder Füße bewegen (Stange, Griff, Hantel, Polster), kräftig in Textfarbe (`--wn-ink`).
 - Bewegt ist nur die Figur auf der aufgeklappten Übungskarte im Workout. Überall sonst steht sie still. Bei „Bewegung reduzieren" steht sie immer still.
 - Neue Figuren vor dem Hochladen am Anfang, in der Mitte und am Ende der Bewegung ansehen, groß und klein.
@@ -184,7 +193,8 @@ Umgesetzt am 21.12.2026 nach den Entwürfen des Besitzers. Für Statistik und Ü
    - ✅ Startseite mit Bildkopf, Flamme für die Serie, Detailfenstern und neuer Leiste. Vom Besitzer in der Vorschau abgenommen.
    - ✅ Workout, Zusammenfassung, Verlauf, Statistik und Übungen nach den Entwürfen des Besitzers, dazu das neue Foto der Beinpresse. Vom Besitzer anhand der Bildschirmfotos abgenommen.
    - ✅ Online seit 21.12.2026, vom Besitzer freigegeben. Er hat die App danach auf dem iPhone angesehen und für gut befunden („Ja, alles gut", 21.12.2026).
-8. Sync mit Supabase
+8. ✅ Dehnen für zu Hause: Zeile auf der Startseite, Runde mit sechs Übungen, Timer mit Ton, Abschluss. Am 21.12.2026 vom Besitzer freigegeben („Ja, so bauen") und gebaut. Noch nicht online, vom Besitzer noch nicht ausprobiert.
+9. Sync mit Supabase
 
 ## GitHub
 
@@ -201,8 +211,9 @@ Umgesetzt am 21.12.2026 nach den Entwürfen des Besitzers. Für Statistik und Ü
 - Die Animationen im neuen Design hat hier niemand in Bewegung geprüft, die Vorschau lief im Hintergrund. Der Besitzer hat die App am 21.12.2026 auf dem iPhone insgesamt für gut befunden, zu den Animationen aber nichts Einzelnes gesagt.
 - Statusleiste: Nach der Umstellung auf `black-translucent` hat der Besitzer die App auf dem iPhone für gut befunden (21.12.2026), die Statusleiste aber nicht einzeln erwähnt. Manche iPhones lesen die Einstellung nur beim Hinzufügen zum Homescreen. Die App trotzdem nie zum Ausprobieren vom Homescreen löschen lassen: Dabei gehen die Trainingsdaten verloren, und die Sicherungsdatei lässt sich in der App noch nicht wieder einlesen.
 - Serie: Dass eine Woche ab 2 Trainings zählt, war ein Vorschlag. Der Besitzer hat die Zahl noch nicht ausdrücklich bestätigt (Stand 20.12.2026).
-- Dehnen (gewünscht am 20.12.2026, am 21.12.2026 als nächstes Feature bestellt, noch nicht gebaut). Wunsch des Besitzers: für zu Hause, jeden Abend etwa 5 bis 8 Minuten, er steht am Anfang und will beweglicher werden. Getrennt von den Gym-Workouts. Ein Timer je Übung soll zeigen, wie lange er dehnt.
-  - Vorschlag vom 21.12.2026 (derselbe wie am 20.12.), Antwort des Besitzers offen: Katze-Kuh 45 s, Kindhaltung 45 s, Hüftbeuger im Ausfallschritt 40 s je Seite, Vorbeuge im Sitzen 60 s, Gesäß im Liegen (Knöchel aufs Knie) 40 s je Seite, Brust am Türrahmen 30 s je Seite. Reine Dehnzeit 6:10 Minuten, mit 5 s Vorlauf je Abschnitt rund 7 Minuten.
-  - Vorgeschlagener Ablauf: Zeile „Dehnen" auf der Startseite, eigener Bildschirm ohne Leiste. Vor jedem Abschnitt 5 s zum Einrichten, dann läuft der Countdown und springt von selbst weiter, mit kurzem Ton beim Wechsel. Pause, Überspringen und Abbrechen. Je Übung eine stehende Figur und zwei kurze Hinweise. Zählt nicht für Serie, Punkte und Wochenziel. Jeder Abend mit Dehnen wird gespeichert (neue Tabelle, neue `db.version`). Die Übungen stehen zunächst fest im Code.
-  - Vor dem Bauen prüfen: Ton und „Bildschirm bleibt an" in der Homescreen-App des iPhones.
+- Dehnen: gewünscht am 20.12.2026 (für zu Hause, jeden Abend etwa 5 bis 8 Minuten, der Besitzer steht am Anfang und will beweglicher werden), am 21.12.2026 nach dem Vorschlag freigegeben und gebaut. Noch offen:
+  - Der Besitzer hat die Runde noch nicht ausprobiert, weder in der Vorschau noch auf dem iPhone.
+  - Zwei Abweichungen vom freigegebenen Vorschlag, dem Besitzer gemeldet, Antwort offen: Vor der ersten Übung bleiben 10 statt 5 Sekunden zum Einrichten und vor dem Türrahmen 15, weil man dort erst aufstehen muss. Eine Runde zählt erst ab einer Minute Dehnzeit.
+  - Auf dem iPhone nicht geprüft: der Ton und „Bildschirm bleibt an". Laut WebKit funktioniert das Anlassen des Bildschirms in Homescreen-Apps erst mit neuerem iOS (genannt wird 18.4). In der Vorschau hier lehnt der Browser es ab, der Timer läuft dann trotzdem.
+  - Bearbeiten der Dehnübungen in der App wäre ein späterer Schritt, bestellt ist er nicht.
 - Neue Nutzer starten mit den Übungen und Gewichten des Besitzers (`src/seed.ts`). Für das Teilen mit Freunden wäre ein Start ohne Gewichte sinnvoll, entschieden ist das nicht.
