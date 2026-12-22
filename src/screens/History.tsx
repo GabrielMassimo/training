@@ -154,7 +154,10 @@ function SessionDetail({ sessionId, onBack }: { sessionId: string; onBack: () =>
       <ul className="wn-values wn-values--tall">
         {rows.map((row) => (
           <li key={row.id}>
-            <span>{row.name}</span>
+            <span>
+              {row.name}
+              {row.beaten !== null && <small className="wn-best">Neuer Bestwert</small>}
+            </span>
             <span>{formatAmount(row.weight, row.unit)}</span>
           </li>
         ))}

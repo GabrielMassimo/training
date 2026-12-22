@@ -27,11 +27,33 @@ export interface SessionRow {
   /** Gewicht in kg oder Wiederholungen, je nach unit */
   weight: number
   unit: Unit
+  /** Der bisherige Bestwert, den dieses Training übertroffen hat. null = kein neuer Bestwert. */
+  beaten: number | null
 }
 
 export interface SessionDetails {
   session: Session
   rows: SessionRow[]
+}
+
+/**
+ * Der höchste Wert jeder Übung vor einem Training. Es zählen alle beendeten Trainings davor
+ * und die Gewichte von vor der App. Übungen ohne früheren Wert fehlen in der Liste.
+ */
+async function bestBefore(session: Session, exercises: Exercise[]): Promise<Map<string, number>> {
+  const best = new Map<string, number>()
+  const note = (id: string, weight: number) => best.set(id, Math.max(best.get(id) ?? weight, weight))
+
+  for (const exercise of exercises) exercise.earlier?.forEach((w) => note(exercise.id, w))
+
+  const before = new Set(
+    (await finishedSessions()).filter((s) => s.startedAt < session.startedAt).map((s) => s.id),
+  )
+  const ids = exercises.map((ex) => ex.id)
+  for (const entry of await db.entries.where('exerciseId').anyOf(ids).toArray()) {
+    if (entry.done && before.has(entry.sessionId)) note(entry.exerciseId, entry.weight)
+  }
+  return best
 }
 
 /** Ein Training mit seinen erledigten Übungen, in der Reihenfolge des Workouts. null = nicht gefunden. */
@@ -42,14 +64,20 @@ export async function loadSession(sessionId: string): Promise<SessionDetails | n
     (e) => e.done,
   )
   const exercises = await db.exercises.bulkGet(entries.map((e) => e.exerciseId))
+  const best = await bestBefore(session, exercises.filter((ex) => ex !== undefined))
   const rows = entries
-    .map((entry, i) => ({
-      id: entry.id,
-      name: exercises[i]?.name ?? 'Entfernte Übung',
-      position: exercises[i]?.position ?? Number.MAX_SAFE_INTEGER,
-      weight: entry.weight,
-      unit: exercises[i]?.unit ?? 'kg',
-    }))
+    .map((entry, i) => {
+      // Zum ersten Mal trainiert heißt: Es gibt nichts zu übertreffen.
+      const before = best.get(entry.exerciseId)
+      return {
+        id: entry.id,
+        name: exercises[i]?.name ?? 'Entfernte Übung',
+        position: exercises[i]?.position ?? Number.MAX_SAFE_INTEGER,
+        weight: entry.weight,
+        unit: exercises[i]?.unit ?? 'kg',
+        beaten: before !== undefined && entry.weight > before ? before : null,
+      }
+    })
     .sort((a, b) => a.position - b.position)
   return { session, rows }
 }

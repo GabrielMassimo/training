@@ -4,6 +4,12 @@ Alle spürbaren Änderungen an der App, die neuesten oben.
 
 ## 2026-12-22
 
+### Neue Bestwerte
+
+- Hast du bei einer Übung mehr geschafft als je zuvor, steht das nach dem Training ganz oben: „Neuer Bestwert", mit dem neuen Wert in Grün und dem bisherigen darunter.
+- Verglichen wird mit allen früheren Trainings und mit deinen Gewichten von vor der App. Beim ersten Mal gibt es noch keinen Bestwert, weil der Vergleich fehlt.
+- Im Verlauf steht „Neuer Bestwert" auch bei älteren Trainings, wenn es damals einer war.
+
 ### Startseite: nur die Zahl neben der Flamme
 
 - Neben der Flamme steht jetzt nur noch die Zahl deiner Trainings in Folge, ohne das Wort „Trainings". Ein Tipp darauf öffnet wie bisher die Einzelheiten.

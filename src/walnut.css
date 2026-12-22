@@ -945,6 +945,18 @@ html:has(.wn-dialog[open]) {
   min-height: 60px;
 }
 
+/* „Neuer Bestwert" unter dem Namen der Übung, in der Ansicht eines Trainings */
+.wn-best {
+  display: block;
+  margin-top: 3px;
+  font-family: var(--wn-sans);
+  font-size: 0.94rem;
+  font-weight: 400;
+  line-height: 1.3;
+  letter-spacing: 0;
+  color: var(--wn-sage);
+}
+
 /* Schlichte Werteliste: links ein Datum statt eines Namens */
 .wn-values--plain {
   border-top: 0;
@@ -1887,8 +1899,43 @@ html:has(.wn-dialog[open]) {
   letter-spacing: -0.04em;
 }
 
-.wn-sum-week {
+.wn-sum-week,
+.wn-sum-best {
   margin-top: 28px;
+}
+
+/* Waren alle Übungen neue Bestwerte, folgt gleich der Knopf: Abstand halten. */
+.wn-sum-week:nth-last-child(2) {
+  margin-bottom: 26px;
+}
+
+/* Neue Bestwerte: links Übung und bisheriger Bestwert, rechts der neue Wert in Grün */
+.wn-sum-best ul {
+  margin-top: 8px;
+  border-top: 1px solid var(--wn-stroke);
+}
+
+.wn-sum-best li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  min-height: 62px;
+  padding: 9px 0;
+  border-bottom: 1px solid var(--wn-stroke);
+}
+
+.wn-sum-best__value {
+  flex: none;
+  font-size: 1.5rem;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+  color: var(--wn-sage);
+}
+
+.wn-sum-others > .wn-label {
+  margin-top: 26px;
 }
 
 /* Das Segment des eben beendeten Trainings füllt sich von links. */

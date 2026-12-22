@@ -1,8 +1,14 @@
 import { useEffect, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { WORKOUT_NAMES } from '../db'
-import { countWeek, loadSession, WEEK_GOAL, type SessionDetails } from '../queries'
-import { formatAmount, formatClock, formatCount, formatLongDate } from '../format'
+import {
+  countWeek,
+  loadSession,
+  WEEK_GOAL,
+  type SessionDetails,
+  type SessionRow,
+} from '../queries'
+import { formatAmount, formatClock, formatCount, formatKg, formatLongDate, unitLabel } from '../format'
 import { loadStreak, type Streak } from '../streak'
 import { Flame } from '../StreakFlame'
 import { DrawnCheck, reducedMotion, useCountUp, useRoll } from '../motion'
@@ -60,6 +66,10 @@ function SummaryBody({
   const shownPoints = counted === weekCount ? streak.points : streak.points - earned
   const pointsRef = useRoll<HTMLSpanElement>(shownPoints)
 
+  // Neue Bestwerte stehen oben für sich, die übrigen Übungen unten. So steht jede genau einmal da.
+  const records = rows.filter((row) => row.beaten !== null)
+  const others = rows.filter((row) => row.beaten === null)
+
   return (
     <main className="wn wn-summary">
       <header className="wn-sum-head">
@@ -75,6 +85,19 @@ function SummaryBody({
         </p>
         <p className="wn-detail">Trainingsdauer</p>
       </header>
+
+      {records.length > 0 && (
+        <section className="wn-sum-best">
+          <h2 className="wn-label">
+            {records.length === 1 ? 'Neuer Bestwert' : `${records.length} neue Bestwerte`}
+          </h2>
+          <ul>
+            {records.map((row) => (
+              <BestRow key={row.id} row={row} reached={counted === weekCount} />
+            ))}
+          </ul>
+        </section>
+      )}
 
       <section className="wn-sum-week" aria-label="Wochenziel, Serie und Punkte">
         <div className="wn-stat">
@@ -118,18 +141,44 @@ function SummaryBody({
         </dl>
       </section>
 
-      <ul className="wn-values">
-        {rows.map((row) => (
-          <li key={row.id}>
-            <span>{row.name}</span>
-            <span>{formatAmount(row.weight, row.unit)}</span>
-          </li>
-        ))}
-      </ul>
+      {others.length > 0 && (
+        <section className="wn-sum-others">
+          {records.length > 0 && <h2 className="wn-label">Weitere Übungen</h2>}
+          <ul className="wn-values">
+            {others.map((row) => (
+              <li key={row.id}>
+                <span>{row.name}</span>
+                <span>{formatAmount(row.weight, row.unit)}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       <button type="button" className="wn-primary" onClick={onClose}>
         Fertig
       </button>
     </main>
+  )
+}
+
+/** Ein neuer Bestwert: Die Zahl rollt vom bisherigen Bestwert auf den neuen. */
+function BestRow({ row, reached }: { row: SessionRow; reached: boolean }) {
+  const before = row.beaten ?? row.weight
+  const shown = reached ? row.weight : before
+  const ref = useRoll<HTMLSpanElement>(shown)
+  return (
+    <li>
+      <span className="wn-copy">
+        <span className="wn-name">{row.name}</span>
+        <span className="wn-detail">bisher {formatAmount(before, row.unit)}</span>
+      </span>
+      <span className="wn-sum-best__value" aria-label={formatAmount(row.weight, row.unit)}>
+        <span ref={ref} className="wn-roll">
+          {formatKg(shown)}
+        </span>{' '}
+        {unitLabel(row.unit)}
+      </span>
+    </li>
   )
 }
