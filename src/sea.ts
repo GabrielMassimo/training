@@ -28,49 +28,51 @@ const BLEND = 0.8
 /** So dumpf klingt die Welle, wenn das Wasser ruht (Hertz) */
 const CALM_CUT = 560
 
+/** Schreibt Rauschen in die Liste. Als eine Schleife am Stück, denn es sind rund zwei Millionen Werte. */
+type Noise = (out: Float32Array) => void
+
 /** Füllt eine Schleife mit Rauschen, links und rechts verschieden. Das klingt weit. */
-function noiseLoop(audio: BaseAudioContext, seconds: number, make: () => () => number): AudioBuffer {
+function noiseLoop(audio: BaseAudioContext, seconds: number, noise: Noise): AudioBuffer {
   const rate = audio.sampleRate
   const length = Math.floor(seconds * rate)
   const blend = Math.floor(BLEND * rate)
   const buffer = audio.createBuffer(2, length, rate)
+  // Vorweg ein Stück, in dem sich das Rauschen einpendelt, hinten eines für den Übergang
+  const settle = 4000
+  const raw = new Float32Array(settle + length + blend)
   for (let side = 0; side < 2; side++) {
+    noise(raw)
     const data = buffer.getChannelData(side)
-    const next = make()
-    // Kurz vorlaufen lassen, bis sich das Rauschen eingependelt hat
-    for (let i = 0; i < 4000; i++) next()
-    for (let i = 0; i < length; i++) data[i] = next()
+    data.set(raw.subarray(settle, settle + length))
     // Was nach dem Ende käme, wird in den Anfang geblendet.
     for (let i = 0; i < blend; i++) {
       const share = (i / blend) * (Math.PI / 2)
-      data[i] = data[i] * Math.sin(share) + next() * Math.cos(share)
+      data[i] = data[i] * Math.sin(share) + raw[settle + length + i] * Math.cos(share)
     }
   }
   return buffer
 }
 
-const white = () => Math.random() * 2 - 1
-
 /** Dumpfes Rauschen, wie fernes Grollen */
-const brown = () => {
+const brown: Noise = (out) => {
   let last = 0
-  return () => {
-    last = (last + 0.02 * white()) / 1.02
-    return last * 3.5
+  for (let i = 0; i < out.length; i++) {
+    last = (last + 0.02 * (Math.random() * 2 - 1)) / 1.02
+    out[i] = last * 3.5
   }
 }
 
 /** Rauschen, in dem Tiefen und Höhen gleich stark klingen, wie eine Welle */
-const pink = () => {
+const pink: Noise = (out) => {
   let a = 0
   let b = 0
   let c = 0
-  return () => {
-    const w = white()
+  for (let i = 0; i < out.length; i++) {
+    const w = Math.random() * 2 - 1
     a = 0.99765 * a + w * 0.099046
     b = 0.963 * b + w * 0.2965164
     c = 0.57 * c + w * 1.0526913
-    return (a + b + c + w * 0.1848) * 0.16
+    out[i] = (a + b + c + w * 0.1848) * 0.16
   }
 }
 
@@ -78,19 +80,19 @@ const pink = () => {
  * Weiches Zischen: Rauschen ohne die schärfsten Höhen, das ganz langsam auf- und abschwillt. Keine
  * einzelnen Bläschen einbauen: Kurze Spitzen hört man als Knistern (gemeldet am 22.12.2026).
  */
-const hiss = () => {
+const hiss: Noise = (out) => {
   let soft = 0
   let level = 0.8
   let target = 0.8
   let wait = 0
-  return () => {
+  for (let i = 0; i < out.length; i++) {
     if (wait-- <= 0) {
       target = 0.65 + Math.random() * 0.35
-      wait = 6000 + Math.random() * 12000
+      wait = Math.floor(6000 + Math.random() * 12000)
     }
     level += (target - level) * 0.0002
-    soft += 0.5 * (white() - soft)
-    return soft * level
+    soft += 0.5 * (Math.random() * 2 - 1 - soft)
+    out[i] = soft * level
   }
 }
 
@@ -99,9 +101,9 @@ export function createSea(audio: BaseAudioContext): Sea {
   master.gain.value = 0
   master.connect(audio.destination)
 
-  const layer = (seconds: number, make: () => () => number, type: BiquadFilterType, cut: number) => {
+  const layer = (seconds: number, noise: Noise, type: BiquadFilterType, cut: number) => {
     const source = audio.createBufferSource()
-    source.buffer = noiseLoop(audio, seconds, make)
+    source.buffer = noiseLoop(audio, seconds, noise)
     source.loop = true
     const filter = audio.createBiquadFilter()
     filter.type = type

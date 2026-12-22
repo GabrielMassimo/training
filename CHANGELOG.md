@@ -11,6 +11,7 @@ Alle spürbaren Änderungen an der App, die neuesten oben.
 - Dazu rauscht das Meer im Takt deines Atems. „Meer" und „Töne" lassen sich unten einzeln aus- und einschalten, die App merkt sich beides.
 - Auf der Seite „Atmen" stehen nur noch die vier Übungen, die Hinweise darunter sind weg.
 - Behoben: Im Meeresrauschen war ein Knistern zu hören. Der Schaum rauscht jetzt weich.
+- Behoben: Beim Verlassen der App konnte das Meer in seltenen Fällen weiterrauschen. Jetzt verstummt es immer.
 
 ### Atmen: vier Übungen mit pulsierendem Kreis
 

@@ -409,6 +409,8 @@ function Circle({
     if (!running) return
     let frame = 0
     const loop = () => {
+      // Schon angehalten, nur noch nicht neu gezeichnet: Ein Bild mehr würde das Rauschen wieder wecken.
+      if (time.current.startedAt === null) return
       if (draw()) {
         frame = requestAnimationFrame(loop)
       } else {
