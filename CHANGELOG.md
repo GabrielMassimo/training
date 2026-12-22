@@ -17,6 +17,12 @@ Alle spürbaren Änderungen an der App, die neuesten oben.
 - Das geht auch vom Oberkörper in den Unterkörper und zurück. Am Rand scrollt die Liste mit.
 - Neben jeder Übung steht ein Papierkorb. Er entfernt sie nach einer Rückfrage direkt aus der Übersicht. Bisherige Werte bleiben erhalten, und unter „Übung hinzufügen" holst du sie zurück.
 
+### Dehnen: gezeichnete Figuren
+
+- Statt Strichmännchen macht jetzt ein gezeichneter Körper die Übungen vor, größer und mit Kopf, T-Shirt und Hose.
+- An der Stelle, an der du die Dehnung spüren sollst, leuchtet die Figur auf. Darunter steht, was gedehnt wird, zum Beispiel „Dehnt: Hüfte vorn".
+- Die Figur geht wie bisher einmal in die Dehnung und hält sie. Dabei atmet sie ruhig.
+
 ## 2026-12-21
 
 ### Startseite: braune Felder bei Dehnen und Körpergewicht

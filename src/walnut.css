@@ -49,6 +49,16 @@
   --wn-sage: #566d50;
   --wn-sage-mid: #a1ac8c;
   --wn-sage-soft: #d9dbc7;
+  /* Die gezeichneten Körper beim Dehnen. „far" ist die abgewandte Seite. */
+  --wn-skin: #d29b76;
+  --wn-skin-far: #b98260;
+  --wn-shirt: #7f9271;
+  --wn-sleeve: #8d9f7f;
+  --wn-shirt-far: #677a5b;
+  --wn-shorts: #5a3521;
+  --wn-shorts-far: #442516;
+  /* Warme Stelle an der Figur: Hier spürt man die Dehnung. */
+  --wn-glow: #f0824a;
   /* Orange und heller Kern gehören allein der Flamme der Serie. */
   --wn-fire: #ff810e;
   --wn-core: #ffd35c;
@@ -696,6 +706,7 @@ html:has(.wn-dialog[open]) {
 }
 
 .wn-dialog--sheet > p {
+  text-wrap: balance;
   margin-top: 0;
   font-size: 1.06rem;
   color: var(--wn-muted);
@@ -1810,25 +1821,6 @@ html:has(.wn-dialog[open]) {
   stroke: var(--wn-ink);
 }
 
-/* Dehnfiguren: Arm und Bein der abgewandten Seite sind heller, darunter liegt eine Matte. */
-.figure__far {
-  stroke: var(--wn-soft);
-}
-
-.figure__mat {
-  stroke: var(--wn-stroke);
-}
-
-/* Der gefüllte Kopf verdeckt, was hinter ihm liegt. */
-.figure--stretch .figure__head {
-  fill: var(--wn-cream);
-}
-
-/* Die andere Seite einer Dehnung: dieselbe Figur, seitenverkehrt */
-.figure--mirrored {
-  transform: scaleX(-1);
-}
-
 .figure__dot {
   fill: var(--wn-ink);
   stroke: none;
@@ -2014,13 +2006,87 @@ html:has(.wn-dialog[open]) {
 }
 
 /*
- * Die Figur nimmt den Platz, den Text und Uhr übrig lassen: mindestens 76 px, höchstens 172 px
- * (FIGURE_SIZE in src/screens/Stretching.tsx). Die Zeichnung bleibt dabei mittig.
+ * Der gezeichnete Körper (src/StretchFigure.tsx) nimmt den Platz, den Text und Uhr übrig lassen:
+ * mindestens 84 px, höchstens so viel, dass er die Breite füllt. Die Zeichnung bleibt dabei mittig.
  */
-.wn-st-body .figure {
-  flex: 1 1 76px;
-  min-height: 76px;
-  max-height: 172px;
+.stretch-figure {
+  flex: 1 1 84px;
+  width: 100%;
+  min-height: 84px;
+  max-height: 206px;
+}
+
+/* Die andere Seite einer Dehnung: dieselbe Figur, seitenverkehrt */
+.stretch-figure.is-mirrored {
+  transform: scaleX(-1);
+}
+
+/* Am Türrahmen ist nur der Oberkörper zu sehen, unten läuft das Bild weich aus. */
+.stretch-figure.is-cropped {
+  -webkit-mask-image: linear-gradient(#000 84%, transparent);
+  mask-image: linear-gradient(#000 84%, transparent);
+}
+
+.stretch-figure__mat {
+  fill: var(--wn-sage-soft);
+}
+
+.stretch-figure__frame {
+  fill: var(--wn-stroke);
+}
+
+.stretch-figure__skin {
+  fill: var(--wn-skin);
+}
+
+.stretch-figure__skin-far {
+  fill: var(--wn-skin-far);
+}
+
+.stretch-figure__shirt {
+  fill: var(--wn-shirt);
+}
+
+.stretch-figure__sleeve {
+  fill: var(--wn-sleeve);
+}
+
+.stretch-figure__shirt-far {
+  fill: var(--wn-shirt-far);
+}
+
+.stretch-figure__shorts {
+  fill: var(--wn-shorts);
+}
+
+.stretch-figure__shorts-far {
+  fill: var(--wn-shorts-far);
+}
+
+.stretch-figure__hair {
+  fill: var(--wn-ink);
+}
+
+.stretch-figure__glow {
+  fill: var(--wn-glow);
+}
+
+/* Wo man die Dehnung spürt. Der Punkt davor hat die Farbe der leuchtenden Stelle. */
+.wn-st-feel {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+  font-size: 0.94rem;
+  color: var(--wn-muted);
+}
+
+.wn-st-feel::before {
+  content: '';
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--wn-glow);
 }
 
 /* Der Name hat immer Platz für zwei Zeilen, damit die Uhr beim Wechsel nicht springt. */
@@ -2128,8 +2194,12 @@ html:has(.wn-dialog[open]) {
   }
 }
 
-/* Sehr niedrige Displays: Der Kopf rückt zusammen. */
+/* Sehr niedrige Displays: Der Kopf rückt zusammen, die Zeile unter der Figur entfällt. */
 @media (max-height: 600px) {
+  .wn-st-feel {
+    display: none;
+  }
+
   .wn-st-head {
     padding-bottom: 12px;
   }

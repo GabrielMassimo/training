@@ -2,10 +2,11 @@
 //
 // Jede Figur ist eine Funktion: Sie bekommt den Stand der Bewegung (0 = Anfang,
 // 1 = Ende) und liefert die Linien dazu. Gezeichnet wird auf einem Feld von
-// 48 × 48 Einheiten (Dehnfiguren: 48 × 40), der Boden liegt bei y = 45,6. Von der Seite gesehen schaut
-// die Figur nach rechts. Am Ende wird jede Figur in die Mitte des Feldes gerückt.
+// 48 × 48 Einheiten, der Boden liegt bei y = 45,6. Von der Seite gesehen schaut die Figur
+// nach rechts. Am Ende wird jede Figur in die Mitte des Feldes gerückt.
+// Die Körper zu den Dehnübungen stehen in src/stretchFigures.ts.
 //
-// Farben: Körper in gedämpftem Braun, Gerät (Bank, Sitz, Seil, Türrahmen) dünn,
+// Farben: Körper in gedämpftem Braun, Gerät (Bank, Sitz, Seil) dünn,
 // das, was die Hände oder Füße bewegen (Stange, Griff, Hantel), kräftig in Textfarbe.
 
 export type Pt = [number, number]
@@ -18,19 +19,15 @@ interface Dot {
 interface Pose {
   gear?: Pt[][]
   load?: Pt[][]
-  /** Arm und Bein der abgewandten Seite: heller gezeichnet, sie liegen hinter dem Körper. */
-  far?: Pt[][]
   body: Pt[][]
   head: Pt
   dots?: Dot[]
   /** false: Die Figur hängt, es gibt keinen Boden. */
   floor?: boolean
-  /** Matte statt Bodenlinie, von x bis x. */
-  mat?: [number, number]
 }
 
 export interface Shape {
-  role: 'floor' | 'mat' | 'gear' | 'load' | 'far' | 'body' | 'head' | 'dot'
+  role: 'floor' | 'gear' | 'load' | 'body' | 'head' | 'dot'
   /** Bei Linien: die Punkte. */
   points?: string
   /** Bei Kreisen: Mitte und Radius. */
@@ -42,20 +39,6 @@ export interface Shape {
 export interface Figure {
   /** Stand der Bewegung für das Standbild. */
   still: number
-  /** Höhe des Zeichenfelds in Einheiten, die Breite ist immer 48. Dehnfiguren haben ein niedrigeres Feld. */
-  height: number
-  /** Dauer von Anfang zu Ende und zurück in Millisekunden. Fehlt sie, gilt die übliche. */
-  period?: number
-  /**
-   * Nur Dehnfiguren. 'flow': Die Figur wechselt ruhig hin und her. 'hold': Sie geht einmal
-   * in die Dehnung und hält sie. Der Kopf einer Dehnfigur ist gefüllt und verdeckt, was hinter ihm liegt.
-   */
-  stretch?: 'flow' | 'hold'
-  /**
-   * Nur 'hold': So viel von der Bewegung gibt die Figur beim Halten im Takt des Atmens nach.
-   * Fehlt der Wert, gilt der übliche. Bei einem langen Weg in die Dehnung ist er kleiner.
-   */
-  breath?: number
   shapes: (t: number) => Shape[]
 }
 
@@ -71,14 +54,14 @@ const FLOOR = 45.6
 const RAD = Math.PI / 180
 
 /** Punkt in der Entfernung len von p. 0 Grad zeigt nach rechts, 90 Grad nach unten. */
-const at = (p: Pt, deg: number, len: number): Pt => [
+export const at = (p: Pt, deg: number, len: number): Pt => [
   p[0] + len * Math.cos(deg * RAD),
   p[1] + len * Math.sin(deg * RAD),
 ]
 
-const mix = (a: number, b: number, t: number) => a + (b - a) * t
+export const mix = (a: number, b: number, t: number) => a + (b - a) * t
 
-const mixPt = (a: Pt, b: Pt, t: number): Pt => [mix(a[0], b[0], t), mix(a[1], b[1], t)]
+export const mixPt = (a: Pt, b: Pt, t: number): Pt => [mix(a[0], b[0], t), mix(a[1], b[1], t)]
 
 /** Punkt auf dem Weg von a nach b, len von a entfernt. */
 function toward(a: Pt, b: Pt, len: number): Pt {
@@ -90,7 +73,7 @@ function toward(a: Pt, b: Pt, len: number): Pt {
  * Zwei Glieder von a nach b mit einem Gelenk dazwischen. side legt fest, auf welche
  * Seite das Gelenk ausweicht. Liegt b zu weit weg, endet das Glied gestreckt davor.
  */
-function limb(a: Pt, b: Pt, l1: number, l2: number, side: 1 | -1): Pt[] {
+export function limb(a: Pt, b: Pt, l1: number, l2: number, side: 1 | -1): Pt[] {
   const dx = b[0] - a[0]
   const dy = b[1] - a[1]
   const dist = Math.hypot(dx, dy) || 0.01
@@ -125,20 +108,6 @@ const standingLegs = (hip: Pt): Pt[] => [
   [hip[0] + 3.2, 44],
   [hip[0] + 5.4, 44.4],
 ]
-
-/** Bogen von a nach b, in der Mitte um bulge gewölbt: für einen runden oder hängenden Rücken. */
-function arc(a: Pt, b: Pt, bulge: number): Pt[] {
-  const dx = b[0] - a[0]
-  const dy = b[1] - a[1]
-  const len = Math.hypot(dx, dy) || 1
-  // Senkrecht zur Strecke. Zeigt sie nach rechts, wölbt ein positiver Wert nach oben.
-  const nx = dy / len
-  const ny = -dx / len
-  return [0, 0.2, 0.4, 0.6, 0.8, 1].map((s): Pt => {
-    const k = 4 * s * (1 - s) * bulge
-    return [a[0] + dx * s + nx * k, a[1] + dy * s + ny * k]
-  })
-}
 
 type Raw = (t: number) => Pose
 
@@ -237,13 +206,10 @@ const curl =
     }
   }
 
-type Entry = { still: number; pose: Raw } & Pick<Figure, 'period' | 'stretch' | 'breath'>
-
-/**
- * Dehnfiguren knien, sitzen und liegen: Sie sind breiter als hoch. In einem niedrigeren Feld
- * bleibt über und unter ihnen weniger leer, und sie erscheinen bei gleicher Höhe größer.
- */
-const STRETCH_HEIGHT = 40
+interface Entry {
+  still: number
+  pose: Raw
+}
 
 const RAW: Record<string, Entry> = {
   // Sitzend, das Polster im Rücken nach hinten drücken
@@ -943,170 +909,17 @@ const RAW: Record<string, Entry> = {
       }
     },
   },
-
-  // --- Dehnen (src/stretching.ts) ---
-  // 0 ist die lockere Haltung, 1 die gedehnte. Der abgewandte Arm und das abgewandte Bein
-  // sind heller, unter der Figur liegt eine Matte. 'hold': Die Figur geht einmal in die
-  // Dehnung und hält sie. 'flow' (Katze-Kuh): Sie wechselt die ganze Zeit hin und her.
-
-  'dehnen-katze-kuh': {
-    // 0 = Kuh: Rücken hängt durch, Blick nach vorn. 1 = Katze: Rücken rund, Kopf hängt.
-    still: 1,
-    period: 7000,
-    stretch: 'flow',
-    pose: (t) => {
-      const hip: Pt = [14, 36]
-      const shoulder: Pt = [24.4, 31.9]
-      return {
-        mat: [2, 31],
-        far: [
-          [hip, [16.6, 44], [8.8, 44.2]],
-          arm(shoulder, [27.2, 44.2], 1),
-        ],
-        body: [
-          arc(hip, shoulder, mix(-1.8, 3, t)),
-          [hip, [14.4, 44], [6.6, 44.2], [3.8, 44.6]],
-          arm(shoulder, [25, 44.2], 1),
-        ],
-        head: at(shoulder, mix(-35, 30, t), NECK),
-      }
-    },
-  },
-  'dehnen-kindhaltung': {
-    // 0 = auf Händen und Knien. 1 = Gesäß auf den Fersen, Stirn fast am Boden.
-    still: 1,
-    stretch: 'hold',
-    breath: 0.05,
-    pose: (t) => {
-      const knee: Pt = [23, 44]
-      // Die Hüfte wandert im Bogen um das Knie nach hinten, die Hände schieben sich nach vorn.
-      const hip = at(knee, mix(-92, -152.5, t), THIGH)
-      const shoulder = at(hip, mix(-21.5, -10.3, t), mix(11, 10.7, t))
-      const hand = mixPt([33.6, 44.2], [38.2, 43.6], t)
-      return {
-        mat: [10, 41],
-        body: [
-          [[12.4, 44.6], [15, 44.2], knee, hip],
-          arc(hip, shoulder, mix(0.7, 2, t)),
-          // Der Arm liegt am Ende lang nach vorn und verschwindet hinter dem Kopf.
-          arm(shoulder, hand, 1),
-        ],
-        head: at(shoulder, mix(-25, 52, t), mix(NECK, 4.7, t)),
-      }
-    },
-  },
-  'dehnen-hueftbeuger': {
-    // 0 = aufrecht im Kniestand. 1 = Becken nach vorn und unten geschoben.
-    still: 1,
-    stretch: 'hold',
-    pose: (t) => {
-      const hip = mixPt([21.4, 36.7], [23.9, 38.4], t)
-      const shoulder: Pt = [hip[0] + 0.5, hip[1] - TORSO]
-      const front = leg(hip, [31.2, 44], -1)
-      return {
-        mat: [5, 37],
-        // Das hintere Bein kniet. Es gehört zur abgewandten Seite.
-        far: [
-          [hip, [18.2, 44], [10.2, 44.3], [7.6, 44.6]],
-          arm(shoulder, [hip[0] + 1.6, hip[1] - 0.6], 1),
-        ],
-        body: [
-          [shoulder, hip],
-          [...front, [34.6, 44]],
-          arm(shoulder, [front[1][0] - 0.8, front[1][1] - 0.4], 1),
-        ],
-        head: at(shoulder, -86, NECK),
-      }
-    },
-  },
-  'dehnen-vorbeuge': {
-    // 0 = aufrecht im Sitzen, Hände an den Knien. 1 = nach vorn geneigt, Hände an den Knöcheln.
-    still: 1,
-    stretch: 'hold',
-    pose: (t) => {
-      const hip: Pt = [12, 43.2]
-      const lean = mix(-76, -52, t)
-      const shoulder = at(hip, lean, TORSO)
-      const hand = mixPt([23.2, 40.2], [27.9, 41.4], t)
-      return {
-        mat: [7, 33],
-        far: [
-          [hip, [20.8, 41], [28.6, 42.8], [29.4, 39.7]],
-          arm(shoulder, [hand[0] + 1.2, hand[1] - 0.5], -1),
-        ],
-        body: [
-          [hip, shoulder],
-          [hip, [19.8, 41.4], [27.6, 43.2], [28.4, 40.1]],
-          arm(shoulder, hand, -1),
-        ],
-        // Der Kopf bleibt in der Linie des Rückens und frei über dem Arm.
-        head: at(shoulder, lean + 2, NECK),
-      }
-    },
-  },
-  'dehnen-gesaess': {
-    // 0 = Beine locker angestellt. 1 = beide Beine zur Brust gezogen.
-    still: 1,
-    stretch: 'hold',
-    pose: (t) => {
-      const shoulder: Pt = [12, 43.2]
-      const hip: Pt = [23, 43.2]
-      // Das vordere Bein wird herangezogen. Der Knöchel des anderen liegt quer auf seinem Oberschenkel.
-      const knee = at(hip, mix(-96, -122, t), THIGH)
-      const ankle = at(knee, mix(8, -10, t), SHIN)
-      const rest = toward(knee, hip, 1.7)
-      const crossAnkle: Pt = [rest[0] - 1.3, rest[1] - 0.3]
-      const crossKnee = at(hip, mix(-34, -50, t), mix(6.9, 5.6, t))
-      return {
-        mat: [3, 34],
-        far: [[hip, crossKnee, crossAnkle, [crossAnkle[0] - 1.5, crossAnkle[1] - 1.7]]],
-        body: [
-          [shoulder, hip],
-          [hip, knee, ankle, at(ankle, -85, FOOT)],
-          arm(shoulder, toward(knee, ankle, 1.6), -1),
-        ],
-        head: [8.1, 42.4],
-      }
-    },
-  },
-  'dehnen-brust': {
-    // Von vorn. 0 = aufrecht neben dem Rahmen. 1 = vom Arm weggelehnt, die Brust öffnet sich.
-    still: 1,
-    stretch: 'hold',
-    pose: (t) => {
-      const neck: Pt = [mix(22.6, 19.6, t), mix(21.4, 21.8, t)]
-      const hip: Pt = [mix(21.8, 20.4, t), 32.5]
-      return {
-        gear: [
-          [
-            [9.4, FLOOR],
-            [9.4, 12.4],
-            [29.8, 12.4],
-            [29.8, FLOOR],
-          ],
-        ],
-        body: [
-          [neck, hip],
-          // Der Unterarm liegt am Rahmen und bleibt dort, der Körper lehnt sich weg.
-          [[28.2, 15.6], [27.6, 21.6], neck, [neck[0] - 2.6, 27.4], [neck[0] - 3.2, 33.3]],
-          [[15.4, 44.4], [17.6, 44], hip, [24, 44], [26.2, 44.4]],
-        ],
-        head: [neck[0] - mix(0, 0.3, t), neck[1] - 3.9],
-      }
-    },
-  },
 }
 
 const round = (n: number) => Math.round(n * 100) / 100
 
 /** Rückt die Figur in die Mitte des Feldes, passt die Größe an und macht aus den Punkten fertige Formen. */
-function prepare({ pose: raw, still, period, stretch, breath }: Entry): Figure {
+function prepare({ pose: raw, still }: Entry): Figure {
   let minX = Infinity
   let maxX = -Infinity
   let minY = Infinity
   let maxY = -Infinity
   let floor = true
-  let mat: [number, number] | null = null
   const grow = (p: Pt, pad: number) => {
     minX = Math.min(minX, p[0] - pad)
     maxX = Math.max(maxX, p[0] + pad)
@@ -1116,8 +929,7 @@ function prepare({ pose: raw, still, period, stretch, breath }: Entry): Figure {
   for (const t of [0, 0.25, 0.5, 0.75, 1]) {
     const pose = raw(t)
     if (pose.floor === false) floor = false
-    if (pose.mat) mat = pose.mat
-    for (const line of [...(pose.gear ?? []), ...(pose.load ?? []), ...(pose.far ?? []), ...pose.body]) {
+    for (const line of [...(pose.gear ?? []), ...(pose.load ?? []), ...pose.body]) {
       for (const p of line) grow(p, 0.8)
     }
     grow(pose.head, HEAD_R + 0.8)
@@ -1127,28 +939,17 @@ function prepare({ pose: raw, still, period, stretch, breath }: Entry): Figure {
     [minX - 1, FLOOR],
     [maxX + 1, FLOOR],
   ]
-  // Die Matte liegt knapp unter der Figur und ersetzt die Bodenlinie.
-  const matRange = mat as [number, number] | null
-  const matLine: Pt[] | null = matRange && [
-    [matRange[0], FLOOR + 0.3],
-    [matRange[1], FLOOR + 0.3],
-  ]
-  if (matLine) {
-    minX = Math.min(minX, matRange![0] - 1.2)
-    maxX = Math.max(maxX, matRange![1] + 1.2)
-    maxY = Math.max(maxY, FLOOR + 1.3)
-  } else if (floor) {
+  if (floor) {
     minX -= 1
     maxX += 1
     maxY = Math.max(maxY, FLOOR + 0.5)
   }
   // Kleine Figuren etwas vergrößern, damit sie das Feld besser füllen.
-  const height = stretch ? STRETCH_HEIGHT : 48
-  const scale = Math.min(1.3, 45 / (maxX - minX), (height - 3) / (maxY - minY))
+  const scale = Math.min(1.3, 45 / (maxX - minX), 45 / (maxY - minY))
   const midX = (minX + maxX) / 2
   const midY = (minY + maxY) / 2
   const place = (p: Pt) =>
-    `${round(24 + (p[0] - midX) * scale)},${round(height / 2 + (p[1] - midY) * scale)}`
+    `${round(24 + (p[0] - midX) * scale)},${round(24 + (p[1] - midY) * scale)}`
   const line = (role: Shape['role'], points: Pt[]): Shape => ({
     role,
     points: points.map(place).join(' '),
@@ -1156,22 +957,17 @@ function prepare({ pose: raw, still, period, stretch, breath }: Entry): Figure {
   const circle = (role: Shape['role'], c: Pt, r: number): Shape => ({
     role,
     cx: round(24 + (c[0] - midX) * scale),
-    cy: round(height / 2 + (c[1] - midY) * scale),
+    cy: round(24 + (c[1] - midY) * scale),
     r: round(r * scale),
   })
   return {
     still,
-    height,
-    period,
-    stretch,
-    breath,
     shapes: (t) => {
       const pose = raw(t)
       return [
-        ...(matLine ? [line('mat', matLine)] : floor ? [line('floor', floorLine)] : []),
+        ...(floor ? [line('floor', floorLine)] : []),
         ...(pose.gear ?? []).map((l) => line('gear', l)),
         ...(pose.load ?? []).map((l) => line('load', l)),
-        ...(pose.far ?? []).map((l) => line('far', l)),
         ...pose.body.map((l) => line('body', l)),
         circle('head', pose.head, HEAD_R),
         ...(pose.dots ?? []).map((d) => circle('dot', d.at, d.r)),

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { saveStretchRound } from '../actions'
 import { Dialog } from '../Dialog'
-import { ExerciseFigure } from '../ExerciseFigure'
+import { StretchFigure } from '../StretchFigure'
 import { formatClock, formatLongDate } from '../format'
 import { DrawnCheck } from '../motion'
 import { MIN_ROUND_SECONDS, STEPS, STRETCHES } from '../stretching'
@@ -28,13 +28,6 @@ interface Run {
 
 /** So oft schaut der Timer auf die Uhr, in Millisekunden */
 const TICK_MS = 200
-
-/**
- * Größe und Strichstärke der Figur in px. Wird der Platz knapp, verkleinert das CSS
- * beides zusammen (`.wn-st-body .figure` in src/walnut.css, dort steht dieselbe Größe).
- */
-const FIGURE_SIZE = 172
-const FIGURE_WEIGHT = 3.25
 
 const phaseMs = (index: number, phase: Phase) =>
   (phase === 'prep' ? STEPS[index].prep : STEPS[index].seconds) * 1000
@@ -296,14 +289,13 @@ export function Stretching({ onClose }: Props) {
 
       <div className="wn-st-body">
         {/* Mit jedem Abschnitt neu: Die Figur beginnt wieder in der lockeren Haltung. */}
-        <ExerciseFigure
+        <StretchFigure
           key={run.index}
           id={step.stretch.id}
-          size={FIGURE_SIZE}
-          weight={FIGURE_WEIGHT}
-          animated={running}
-          mirrored={step.second}
+          running={running}
+          second={step.second}
         />
+        <p className="wn-st-feel">Dehnt: {step.stretch.feel}</p>
         <h1 className="wn-st-name">
           <span>{step.stretch.name}</span>
         </h1>
