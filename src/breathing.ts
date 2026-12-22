@@ -82,6 +82,8 @@ export interface BreathMoment {
   phase: number
   /** Sekunden seit Beginn des Abschnitts */
   into: number
+  /** Wie viel vom Abschnitt vorbei ist, 0 bis 1 */
+  share: number
   /** Wie weit der Kreis offen ist: 0 = ausgeatmet, 1 = eingeatmet */
   open: number
 }
@@ -100,5 +102,5 @@ export function momentOf(breath: Breath, seconds: number): BreathMoment | null {
   // Der Atem beginnt und endet weich, in der Mitte fließt er am schnellsten.
   const share = Math.min(1, into / breath.beat[phase])
   const soft = (1 - Math.cos(Math.PI * share)) / 2
-  return { round, phase, into, open: [soft, 1, 1 - soft, 0][phase] }
+  return { round, phase, into, share, open: [soft, 1, 1 - soft, 0][phase] }
 }

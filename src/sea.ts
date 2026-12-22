@@ -1,0 +1,159 @@
+/*
+ * Meeresrauschen, das dem Atem folgt: Beim Einatmen rollt die Welle heran, beim Ausatmen bricht sie
+ * und läuft zischend zurück. Es wird wie die Töne im Gerät erzeugt (Web Audio), aus Rauschen und
+ * Filtern. Eine Tondatei gibt es nicht, deshalb geht es auch ohne Netz.
+ *
+ * Drei Schichten: `deep` ist das ferne, gleichmäßige Grollen, `wash` die Welle selbst und `fizz`
+ * der Schaum, der auf dem Sand zerplatzt.
+ */
+
+export type SeaPhase = 'calm' | 'in' | 'full' | 'out' | 'empty'
+
+export interface Sea {
+  /** Der neue Abschnitt des Atems und wie viele Sekunden er noch dauert */
+  breathe: (phase: SeaPhase, seconds: number) => void
+  /** Blendet das Rauschen ein (1) oder aus (0) */
+  fade: (to: 0 | 1, seconds: number) => void
+  /** Blendet aus und beendet das Rauschen */
+  stop: (seconds: number) => void
+}
+
+/** Gesamte Lautstärke, 1 wäre voll. Leise genug, dass die Töne zum Atmen darüber zu hören sind. */
+const VOLUME = 0.45
+/** Länge der Schleifen in Sekunden. Sie sind verschieden lang, damit sich nichts hörbar wiederholt. */
+const LOOPS = { deep: 11, wash: 8.3, fizz: 6.7 }
+/** So lange gehen Ende und Anfang einer Schleife ineinander über, damit man die Naht nicht hört. */
+const BLEND = 0.8
+
+/** So dumpf klingt die Welle, wenn das Wasser ruht (Hertz) */
+const CALM_CUT = 560
+
+/** Füllt eine Schleife mit Rauschen, links und rechts verschieden. Das klingt weit. */
+function noiseLoop(audio: BaseAudioContext, seconds: number, make: () => () => number): AudioBuffer {
+  const rate = audio.sampleRate
+  const length = Math.floor(seconds * rate)
+  const blend = Math.floor(BLEND * rate)
+  const buffer = audio.createBuffer(2, length, rate)
+  for (let side = 0; side < 2; side++) {
+    const data = buffer.getChannelData(side)
+    const next = make()
+    // Kurz vorlaufen lassen, bis sich das Rauschen eingependelt hat
+    for (let i = 0; i < 4000; i++) next()
+    for (let i = 0; i < length; i++) data[i] = next()
+    // Was nach dem Ende käme, wird in den Anfang geblendet.
+    for (let i = 0; i < blend; i++) {
+      const share = (i / blend) * (Math.PI / 2)
+      data[i] = data[i] * Math.sin(share) + next() * Math.cos(share)
+    }
+  }
+  return buffer
+}
+
+const white = () => Math.random() * 2 - 1
+
+/** Dumpfes Rauschen, wie fernes Grollen */
+const brown = () => {
+  let last = 0
+  return () => {
+    last = (last + 0.02 * white()) / 1.02
+    return last * 3.5
+  }
+}
+
+/** Rauschen, in dem Tiefen und Höhen gleich stark klingen, wie eine Welle */
+const pink = () => {
+  let a = 0
+  let b = 0
+  let c = 0
+  return () => {
+    const w = white()
+    a = 0.99765 * a + w * 0.099046
+    b = 0.963 * b + w * 0.2965164
+    c = 0.57 * c + w * 1.0526913
+    return (a + b + c + w * 0.1848) * 0.16
+  }
+}
+
+/** Zischen aus vielen kleinen Bläschen */
+const sizzle = () => {
+  let level = 0
+  return () => {
+    level *= 0.9988
+    if (Math.random() < 0.0016) level = Math.min(1, level + 0.25 + Math.random() * 0.5)
+    return white() * (0.25 + level) * 0.5
+  }
+}
+
+export function createSea(audio: BaseAudioContext): Sea {
+  const master = audio.createGain()
+  master.gain.value = 0
+  master.connect(audio.destination)
+
+  const layer = (seconds: number, make: () => () => number, type: BiquadFilterType, cut: number) => {
+    const source = audio.createBufferSource()
+    source.buffer = noiseLoop(audio, seconds, make)
+    source.loop = true
+    const filter = audio.createBiquadFilter()
+    filter.type = type
+    filter.frequency.value = cut
+    filter.Q.value = 0.4
+    const gain = audio.createGain()
+    gain.gain.value = 0
+    source.connect(filter)
+    filter.connect(gain)
+    gain.connect(master)
+    source.start()
+    return { source, cut: filter.frequency, gain: gain.gain }
+  }
+
+  const deep = layer(LOOPS.deep, brown, 'lowpass', 400)
+  const wash = layer(LOOPS.wash, pink, 'lowpass', CALM_CUT)
+  const fizz = layer(LOOPS.fizz, sizzle, 'highpass', 3200)
+  deep.gain.value = 0.22
+  wash.gain.value = 0.05
+
+  /** Führt einen Regler vom jetzigen Stand aus durch die Punkte [Sekunden ab jetzt, Wert]. */
+  const glide = (param: AudioParam, points: [number, number][]) => {
+    const now = audio.currentTime
+    const from = param.value
+    param.cancelScheduledValues(now)
+    param.setValueAtTime(from, now)
+    for (const [after, value] of points) param.linearRampToValueAtTime(value, now + after)
+  }
+
+  return {
+    breathe(phase, seconds) {
+      const t = Math.max(0.3, seconds)
+      // Keine Welle ist wie die andere.
+      const size = 0.85 + Math.random() * 0.3
+      if (phase === 'in') {
+        glide(wash.gain, [[t * 0.55, 0.2 * size], [t, 0.62 * size]])
+        glide(wash.cut, [[t * 0.55, 700], [t, 1900 * size]])
+        glide(fizz.gain, [[t * 0.6, 0.015], [t, 0.09 * size]])
+        glide(deep.gain, [[t, 0.34]])
+      } else if (phase === 'full') {
+        const fall = Math.min(t, 3)
+        glide(wash.gain, [[fall, 0.26 * size]])
+        glide(wash.cut, [[fall, 1000]])
+        glide(fizz.gain, [[fall, 0.05]])
+      } else if (phase === 'out') {
+        glide(wash.gain, [[t * 0.14, 0.5 * size], [t * 0.5, 0.24 * size], [t, 0.05]])
+        glide(wash.cut, [[t * 0.12, 2300 * size], [t, CALM_CUT]])
+        glide(fizz.gain, [[t * 0.2, 0.17 * size], [t * 0.6, 0.08], [t, 0.008]])
+        glide(deep.gain, [[t, 0.2]])
+      } else {
+        const fall = Math.min(t, 1.5)
+        glide(wash.gain, [[fall, 0.05]])
+        glide(wash.cut, [[fall, CALM_CUT]])
+        glide(fizz.gain, [[fall, 0.005]])
+      }
+    },
+    fade(to, seconds) {
+      glide(master.gain, [[seconds, to * VOLUME]])
+    },
+    stop(seconds) {
+      glide(master.gain, [[seconds, 0]])
+      for (const { source } of [deep, wash, fizz]) source.stop(audio.currentTime + seconds + 0.1)
+    },
+  }
+}

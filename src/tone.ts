@@ -60,6 +60,10 @@ export function unlockTone(): void {
   }
 }
 
+/** Der bereite Ton, für das Meeresrauschen (src/useSea.ts). null = noch nicht oder nicht mehr bereit */
+export const soundContext = (): AudioContext | null =>
+  context?.state === 'running' ? context : null
+
 /** Spielt einen der Töne. Ist der Ton nicht bereit, passiert nichts. */
 export function playTone(tone: Tone): void {
   const audio = context
