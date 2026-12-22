@@ -4,6 +4,14 @@ Alle spürbaren Änderungen an der App, die neuesten oben.
 
 ## 2026-12-22
 
+### Dehnen: der Hüftbeuger in 3D
+
+- Beim Hüftbeuger im Ausfallschritt gibt es neben der Figur den Knopf „In 3D ansehen". Dort macht ein räumlicher Körper die ganze Übung vor: hinknien, Fuß nach vorn stellen, Hände ablegen, Becken nach vorn schieben, halten und atmen, zurückkommen. Darunter steht jeweils, was gerade zu tun ist.
+- Mit dem Finger lässt sich die Figur drehen und auch von schräg oben ansehen. „Noch einmal zeigen" beginnt von vorn, „Anhalten" lässt sie stehen.
+- Die Stelle, an der man die Dehnung spürt, leuchtet auf. Für die zweite Seite ist die Figur seitenverkehrt.
+- Solange die Ansicht offen ist, hält die Uhr der Dehnrunde an. Danach läuft sie weiter.
+- Das ist ein Beispiel für eine Übung. Die anderen fünf zeigen weiter die gezeichnete Figur.
+
 ### Atmen: eine Welle statt des Kreises, mit Meeresrauschen
 
 - Aus dem Kreis ist eine Welle geworden: Beim Einatmen läuft sie über den Sand, beim Ausatmen fließt sie zurück und lässt Schaum und nassen Sand liegen. Vor dem Schlafen ist es ein dunkles Meer, das leise leuchtet.

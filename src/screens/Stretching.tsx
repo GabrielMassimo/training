@@ -7,6 +7,7 @@ import { DrawnCheck } from '../motion'
 import { MIN_ROUND_SECONDS, STEPS, STRETCHES } from '../stretching'
 import { playTone, unlockTone } from '../tone'
 import { useAwake } from '../useAwake'
+import { Stretch3D } from './Stretch3D'
 
 /** prep = Zeit zum Einrichten, hold = es wird gedehnt */
 type Phase = 'prep' | 'hold'
@@ -76,6 +77,8 @@ export function Stretching({ onClose }: Props) {
   // Der gültige Stand. Jede Änderung rechnet von hier aus, nicht vom Stand auf dem Bildschirm.
   const current = useRef(run)
   const resumeAfterAsk = useRef(false)
+  // true = Die 3D-Ansicht der Übung liegt über der Runde, der Timer hält solange an.
+  const [viewing, setViewing] = useState(false)
   const saved = useRef(false)
 
   const change = (next: Run) => {
@@ -181,6 +184,17 @@ export function Stretching({ onClose }: Props) {
     if (resumeAfterAsk.current) resume()
   }
 
+  const openView = () => {
+    resumeAfterAsk.current = current.current.endsAt !== null
+    pause()
+    setViewing(true)
+  }
+
+  const closeView = () => {
+    setViewing(false)
+    if (resumeAfterAsk.current) resume()
+  }
+
   if (finished) {
     if (!counts) return null
     const rows = STRETCHES.map((stretch) => {
@@ -240,6 +254,16 @@ export function Stretching({ onClose }: Props) {
       ? 'Danach: andere Seite'
       : `Danach: ${after.stretch.name}`
 
+  if (viewing) {
+    return (
+      <Stretch3D
+        step={step}
+        action={resumeAfterAsk.current ? 'Weiter dehnen' : 'Zurück zur Übung'}
+        onClose={closeView}
+      />
+    )
+  }
+
   return (
     <main className="wn wn-stretch">
       <header className="wn-st-head">
@@ -263,7 +287,14 @@ export function Stretching({ onClose }: Props) {
           running={running}
           second={step.second}
         />
-        <p className="wn-st-feel">Dehnt: {step.stretch.feel}</p>
+        <div className="wn-st-feel">
+          <p>Dehnt: {step.stretch.feel}</p>
+          {step.stretch.has3d && (
+            <button type="button" onClick={openView}>
+              In 3D ansehen
+            </button>
+          )}
+        </div>
         <h1 className="wn-st-name">
           <span>{step.stretch.name}</span>
         </h1>

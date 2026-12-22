@@ -59,6 +59,8 @@
   --wn-shorts-far: #442516;
   /* Warme Stelle an der Figur: Hier spürt man die Dehnung. */
   --wn-glow: #f0824a;
+  /* Die Matte unter dem 3D-Körper */
+  --wn-body-mat: #a9b596;
   /* Der einfache Kreis beim Atmen und sein Feld, wenn es keine Welle gibt */
   --wn-breath: #a1ac8c;
   --wn-breath-field: #e6e4d3;
@@ -2136,17 +2138,136 @@ html:has(.wn-dialog[open]) {
   fill: var(--wn-glow);
 }
 
+/*
+ * Die 3D-Ansicht einer Dehnübung (src/screens/Stretch3D.tsx). Die Figur nimmt den ganzen Platz
+ * zwischen Titel und Text und reicht bis an beide Ränder. Ihr Boden hat die Farbe der Seite.
+ */
+.wn-3d {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  max-width: 480px;
+  margin: 0 auto;
+  overflow-y: auto;
+  padding: calc(var(--wn-top) + 18px) var(--wn-gap) calc(var(--wn-bottom) + 10px);
+  animation: screen-in 0.3s var(--ease) backwards;
+}
+
+.wn .wn-3d-name {
+  margin-bottom: 4px;
+  font-family: var(--wn-serif);
+  font-size: 2.375rem;
+  font-size: clamp(2rem, 10.7cqi, 2.5rem);
+  font-weight: 400;
+  line-height: 1.05;
+  letter-spacing: -0.025em;
+  text-wrap: balance;
+}
+
+.wn-3d-stage {
+  position: relative;
+  flex: 1 1 240px;
+  min-height: 240px;
+  margin: 4px calc(var(--wn-gap) * -1) 0;
+}
+
+/* Unter der Figur bleibt ein Streifen für den Hinweis frei. */
+.wn-3d-stage canvas {
+  position: absolute;
+  inset: 0 0 28px;
+  width: 100%;
+  height: calc(100% - 28px);
+  opacity: 0;
+  cursor: grab;
+  touch-action: none;
+  transition: opacity 0.45s var(--ease);
+}
+
+.wn-3d-stage canvas.is-ready {
+  opacity: 1;
+}
+
+.wn-3d-stage canvas:active {
+  cursor: grabbing;
+}
+
+/* Verschwindet, sobald jemand die Figur gedreht hat */
+.wn-3d-hint {
+  position: absolute;
+  inset: auto 0 2px;
+  font-size: 0.94rem;
+  text-align: center;
+  color: var(--wn-muted);
+  pointer-events: none;
+  transition: opacity 0.3s var(--ease);
+}
+
+.wn-3d-hint.is-gone {
+  opacity: 0;
+}
+
+.wn-3d-wait {
+  position: absolute;
+  inset: 45% 0 auto;
+  text-align: center;
+}
+
+.wn-3d-plain {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  height: 100%;
+  padding-inline: var(--wn-gap);
+  text-align: center;
+}
+
+/* Immer Platz für zwei Zeilen, damit die Figur beim Wechsel nicht springt */
+.wn-3d-text {
+  display: grid;
+  align-content: center;
+  min-height: 2.7em;
+  margin-block: 12px 16px;
+  font-size: 1.19rem;
+  line-height: 1.35;
+  text-align: center;
+  text-wrap: balance;
+}
+
 /* Wo man die Dehnung spürt. Der Punkt davor hat die Farbe der leuchtenden Stelle. */
 .wn-st-feel {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 16px;
   margin-top: 8px;
+}
+
+.wn-st-feel p {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   font-size: 0.94rem;
   color: var(--wn-muted);
 }
 
-.wn-st-feel::before {
+/* Öffnet die 3D-Ansicht: ein kleines umrandetes Feld, die Tippfläche ist 44 px hoch. */
+.wn .wn-st-feel button {
+  position: relative;
+  min-height: 34px;
+  padding: 0 13px;
+  border: 1px solid var(--wn-mid);
+  border-radius: var(--wn-radius);
+  font-size: 0.94rem;
+}
+
+.wn-st-feel button::after {
+  content: '';
+  position: absolute;
+  inset: -6px;
+}
+
+.wn-st-feel p::before {
   content: '';
   width: 9px;
   height: 9px;
@@ -2261,7 +2382,7 @@ html:has(.wn-dialog[open]) {
 
 /* Sehr niedrige Displays: Der Kopf rückt zusammen, die Zeile unter der Figur entfällt. */
 @media (max-height: 600px) {
-  .wn-st-feel {
+  .wn-st-feel p {
     display: none;
   }
 

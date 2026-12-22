@@ -13,6 +13,8 @@ export interface Stretch {
   sides?: [string, string]
   /** Sekunden zum Einrichten vor der Übung. Fehlt die Angabe, gilt PREP_SECONDS. */
   prep?: number
+  /** true = Es gibt eine 3D-Ansicht dazu (src/screens/Stretch3D.tsx). Bisher nur beim Hüftbeuger. */
+  has3d?: boolean
   /** Zwei kurze Hinweise zur Ausführung */
   tips: [string, string]
 }
@@ -53,6 +55,7 @@ export const STRETCHES: Stretch[] = [
     feel: 'Hüfte vorn',
     seconds: 40,
     sides: ['Linkes Knie am Boden', 'Rechtes Knie am Boden'],
+    has3d: true,
     tips: ['Vorderes Knie über dem Fuß', 'Becken nach vorn schieben, Oberkörper aufrecht'],
   },
   {

@@ -30,7 +30,7 @@ export default defineConfig({
       },
       workbox: {
         // Alles, was die App zum Laufen braucht, wird für den Offline-Betrieb aufs Gerät gelegt.
-        globPatterns: ['**/*.{js,css,html,svg,png,webp,woff,woff2}'],
+        globPatterns: ['**/*.{js,css,html,svg,png,webp,woff,woff2,bin}'],
         cleanupOutdatedCaches: true,
       },
     }),
