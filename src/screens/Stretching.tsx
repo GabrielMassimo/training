@@ -6,6 +6,7 @@ import { formatClock, formatLongDate } from '../format'
 import { DrawnCheck } from '../motion'
 import { MIN_ROUND_SECONDS, STEPS, STRETCHES } from '../stretching'
 import { playTone, unlockTone } from '../tone'
+import { useAwake } from '../useAwake'
 
 /** prep = Zeit zum Einrichten, hold = es wird gedehnt */
 type Phase = 'prep' | 'hold'
@@ -52,39 +53,6 @@ const enough = (held: number[]) =>
 /** Sekunden als 0:45 oder 1:20 */
 const shortClock = (seconds: number) =>
   `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`
-
-/**
- * Hält den Bildschirm an, solange die Zeit läuft. Kann das Gerät das nicht, passiert nichts:
- * Dann schaltet sich der Bildschirm wie gewohnt ab, und der Timer hält an.
- */
-function useAwake(active: boolean) {
-  useEffect(() => {
-    if (!active || !('wakeLock' in navigator)) return
-    let lock: WakeLockSentinel | null = null
-    let gone = false
-    const request = async () => {
-      if (document.visibilityState !== 'visible') return
-      try {
-        const next = await navigator.wakeLock.request('screen')
-        if (gone) void next.release()
-        else lock = next
-      } catch {
-        // Zum Beispiel im Stromsparmodus. Der Timer läuft trotzdem.
-      }
-    }
-    void request()
-    // Geht die App in den Hintergrund, gibt das iPhone den Bildschirm frei. Danach neu anfragen.
-    const back = () => {
-      if (document.visibilityState === 'visible') void request()
-    }
-    document.addEventListener('visibilitychange', back)
-    return () => {
-      gone = true
-      document.removeEventListener('visibilitychange', back)
-      void lock?.release().catch(() => {})
-    }
-  }, [active])
-}
 
 interface Props {
   onClose: () => void

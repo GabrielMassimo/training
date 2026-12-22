@@ -12,14 +12,17 @@ import { Exercises, type ExercisesDetail } from './screens/Exercises'
 import { Workout } from './screens/Workout'
 import { Summary } from './screens/Summary'
 import { Stretching } from './screens/Stretching'
+import { BreathRound } from './screens/Breathing'
+import type { Breath } from './breathing'
 
 /**
- * Welcher Bereich gerade offen ist. Im Verlauf kann ein einzelnes Training geöffnet sein,
+ * Welcher Bereich gerade offen ist. Vom Start aus kann die Auswahl der Atemübungen geöffnet
+ * sein, im Verlauf kann ein einzelnes Training geöffnet sein,
  * in der Statistik der Verlauf einer Übung oder das Körpergewicht, bei den Übungen
  * das Bearbeiten oder Hinzufügen.
  */
 type View =
-  | { tab: 'home' }
+  | { tab: 'home'; breathing: boolean }
   | { tab: 'history'; sessionId: string | null }
   | { tab: 'stats'; detail: StatsDetail }
   | { tab: 'exercises'; detail: ExercisesDetail }
@@ -29,14 +32,14 @@ function topOf(tab: Tab): View {
   if (tab === 'history') return { tab, sessionId: null }
   if (tab === 'stats') return { tab, detail: null }
   if (tab === 'exercises') return { tab, detail: null }
-  return { tab }
+  return { tab, breathing: false }
 }
 
 /** true = in dem Bereich ist eine Einzelansicht offen, nicht seine Übersicht */
 function hasDetail(view: View): boolean {
   if (view.tab === 'history') return view.sessionId !== null
   if (view.tab === 'stats' || view.tab === 'exercises') return view.detail !== null
-  return false
+  return view.breathing
 }
 
 /**
@@ -65,7 +68,9 @@ export function App() {
   const [summaryId, setSummaryId] = useState<string | null>(null)
   // true = die Dehnrunde ist offen. Sie liegt wie die Zusammenfassung allein auf dem Bildschirm.
   const [stretching, setStretching] = useState(false)
-  const [view, setView] = useState<View>({ tab: 'home' })
+  // Die laufende Atemübung, ebenfalls allein auf dem Bildschirm. null = keine
+  const [breath, setBreath] = useState<Breath | null>(null)
+  const [view, setView] = useState<View>({ tab: 'home', breathing: false })
   const [sheet, setSheet] = useState<Sheet>(null)
   // Wie weit der Startbildschirm gescrollt war, als das Workout begann
   const [underTop, setUnderTop] = useState(0)
@@ -95,11 +100,11 @@ export function App() {
     restoreTo.current = null
   }, [view])
 
-  // Auch Workout, Zusammenfassung und Dehnrunde beginnen oben, noch bevor sie zu sehen sind.
+  // Auch Workout, Zusammenfassung, Dehnrunde und Atemübung beginnen oben, noch bevor sie zu sehen sind.
   const runningId = running?.id
   useLayoutEffect(() => {
     window.scrollTo(0, 0)
-  }, [runningId, summaryId, stretching])
+  }, [runningId, summaryId, stretching, breath])
 
   // Läuft kein Workout mehr, ist auch das Blatt wieder in der Ausgangslage.
   useEffect(() => {
@@ -163,10 +168,21 @@ export function App() {
     setStretching(false)
   }
 
+  const startBreath = (next: Breath) => {
+    unlockTone()
+    setBreath(next)
+  }
+
+  const closeBreath = () => {
+    releaseTone()
+    setBreath(null)
+  }
+
   const sheetEnd = (event: AnimationEvent<HTMLDivElement>) => {
     if (event.target === event.currentTarget && event.animationName === 'sheet-in') setSheet('open')
   }
 
+  const openBreathing = (breathing: boolean) => go({ tab: 'home', breathing })
   const openSession = (sessionId: string | null) => go({ tab: 'history', sessionId })
   const openStats = (detail: StatsDetail) => go({ tab: 'stats', detail })
   const openExercises = (detail: ExercisesDetail) => go({ tab: 'exercises', detail })
@@ -174,6 +190,7 @@ export function App() {
   if (summaryId) return <Summary sessionId={summaryId} onClose={() => setSummaryId(null)} />
   if (running === undefined) return null
   if (stretching && running === null) return <Stretching onClose={closeStretch} />
+  if (breath && running === null) return <BreathRound breath={breath} onClose={closeBreath} />
 
   // Während das Blatt fährt, liegen die Bereiche darunter und sind nicht bedienbar.
   const under = running !== null && (sheet === 'in' || sheet === 'out')
@@ -189,7 +206,16 @@ export function App() {
           style={under ? { top: underTop } : undefined}
           inert={under}
         >
-          {view.tab === 'home' && <Home onStart={start} onOpenSession={openSession} onStretch={startStretch} />}
+          {view.tab === 'home' && (
+            <Home
+              breathing={view.breathing}
+              onBreathing={openBreathing}
+              onStart={start}
+              onOpenSession={openSession}
+              onStretch={startStretch}
+              onBreath={startBreath}
+            />
+          )}
           {view.tab === 'history' && <History sessionId={view.sessionId} onSelect={openSession} />}
           {view.tab === 'stats' && <Stats detail={view.detail} onSelect={openStats} />}
           {view.tab === 'exercises' && <Exercises detail={view.detail} onSelect={openExercises} />}

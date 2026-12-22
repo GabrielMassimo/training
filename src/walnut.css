@@ -59,6 +59,9 @@
   --wn-shorts-far: #442516;
   /* Warme Stelle an der Figur: Hier spürt man die Dehnung. */
   --wn-glow: #f0824a;
+  /* Der Kreis beim Atmen und das Feld, in dem er wächst */
+  --wn-breath: #a1ac8c;
+  --wn-breath-field: #e6e4d3;
   /* Orange und heller Kern gehören allein der Flamme der Serie. */
   --wn-fire: #ff810e;
   --wn-core: #ffd35c;
@@ -87,6 +90,11 @@
   font: 400 1rem/1.35 var(--wn-sans);
   font-variant-numeric: lining-nums tabular-nums;
   text-align: left;
+}
+
+/* Ausgeblendet heißt ausgeblendet, auch wenn der Bildschirm eine eigene Anordnung hat. */
+.wn[hidden] {
+  display: none;
 }
 
 .wn :where(h1, h2, h3, p, figure, dl, dd) {
@@ -2256,6 +2264,178 @@ html:has(.wn-dialog[open]) {
   .wn-stretch {
     padding-top: calc(var(--wn-top) + 12px);
   }
+}
+
+/* Atmen: Auswahl der Übungen */
+
+.wn-br-list {
+  border-top: 1px solid var(--wn-stroke);
+}
+
+.wn-br-list > li {
+  padding: 5px 0 15px;
+  border-bottom: 1px solid var(--wn-stroke);
+}
+
+/* Ein Atemzug als Balken: Jeder Abschnitt ist so breit, wie er dauert. */
+.wn-br-beat {
+  display: flex;
+  gap: 4px;
+  margin-top: 4px;
+  font-size: 0.88rem;
+  color: var(--wn-muted);
+}
+
+.wn-br-beat > span {
+  flex: var(--seconds) 1 0;
+  min-width: 0;
+  white-space: nowrap;
+}
+
+.wn-br-beat > span::before {
+  content: '';
+  display: block;
+  height: 7px;
+  margin-bottom: 5px;
+  border-radius: 3px;
+  background: var(--wn-sage-soft);
+}
+
+.wn-br-beat > .is-in::before {
+  background: var(--wn-sage);
+}
+
+.wn-br-beat > .is-out::before {
+  background: var(--wn-sage-mid);
+}
+
+/* Sehr kurzer Abschnitt am Ende: Die Beschriftung steht rechts, sonst ragt sie heraus. */
+.wn-br-beat > .is-narrow {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+}
+
+.wn-br-beat > .is-narrow::before {
+  width: 100%;
+}
+
+.wn-br-notes {
+  display: grid;
+  gap: 10px;
+  margin-top: 20px;
+  color: var(--wn-muted);
+}
+
+/*
+ * Übungen für abends: dunkles Braun, damit der Bildschirm im Bett nicht blendet. Es ist derselbe
+ * Ton wie in der Statusleiste (`.status-dark`). Nur hier weicht die App vom hellen Design ab.
+ */
+.wn.is-night {
+  --wn-cream: rgb(var(--wn-shade));
+  --wn-ink: #f3e6d8;
+  --wn-muted: #c0aa98;
+  --wn-stroke: #4a3427;
+  --wn-espresso: #5b3a26;
+  --wn-sage: #8a9c78;
+  --wn-sage-soft: #3a3324;
+  --wn-breath: #5f7557;
+  --wn-breath-field: #2a1f14;
+  color-scheme: dark;
+}
+
+/* In breiten Fenstern und beim Überziehen am Rand ist auch die Fläche dahinter dunkel. */
+body:has(.wn.is-night) {
+  background: rgb(var(--wn-shade));
+}
+
+.is-night .wn-sum-mark {
+  color: var(--wn-cream);
+}
+
+/* Die Linie folgt der Zeit Bild für Bild, sie braucht keinen eigenen Übergang. */
+.wn-breath .wn-wk-progress span {
+  transition: none;
+}
+
+/* Der Kreis, der den Atem führt. Seine Größe setzt src/screens/Breathing.tsx. */
+.wn-br-circle {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: min(88cqi, 44dvh, 330px);
+  aspect-ratio: 1;
+}
+
+.wn-br-field,
+.wn-br-halo,
+.wn-br-core {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+}
+
+.wn-br-field {
+  background: var(--wn-breath-field);
+}
+
+.wn-br-halo,
+.wn-br-core {
+  background: var(--wn-breath);
+  will-change: transform;
+}
+
+.wn-br-halo {
+  opacity: 0.28;
+}
+
+.wn-br-word {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  font-family: var(--wn-serif);
+  font-size: 1.69rem;
+  font-weight: 700;
+  line-height: 1.05;
+  letter-spacing: -0.02em;
+}
+
+/* Die Zahl behält ihren Platz, auch wenn beim ruhigen Takt keine dasteht. */
+.wn-br-count {
+  min-height: 1.15em;
+  font-family: var(--wn-sans);
+  font-size: 1.88rem;
+  font-weight: 400;
+  line-height: 1.15;
+}
+
+.wn-br-tip {
+  min-height: 2.7em;
+  max-width: 34ch;
+  margin-top: 26px;
+  color: var(--wn-muted);
+  text-wrap: balance;
+}
+
+@media (max-height: 600px) {
+  .wn-br-tip {
+    margin-top: 14px;
+  }
+}
+
+/* Abschluss: Der Gruß steht in der Mitte. */
+.wn-br-done .wn-sum-head {
+  gap: 4px;
+  margin-block: auto;
+}
+
+.wn-br-done > .wn-primary {
+  margin-top: 0;
+}
+
+.wn-br-done > .wn-quiet {
+  align-self: center;
+  margin-top: 6px;
 }
 
 /* Übungen verwalten */

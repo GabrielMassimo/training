@@ -1,0 +1,104 @@
+import type { Tone } from './tone'
+
+/*
+ * Die Atemübungen. Name und Zählzeiten folgen dem Buch „Breath – Atem" von James Nestor.
+ * Sie stehen fest hier und lassen sich in der App nicht ändern.
+ */
+
+/** Die vier Abschnitte eines Atemzugs, immer in dieser Reihenfolge */
+export const PHASES: { word: string; short: string; tone: Tone }[] = [
+  { word: 'Einatmen', short: 'ein', tone: 'in' },
+  { word: 'Halten', short: 'halten', tone: 'hold' },
+  { word: 'Ausatmen', short: 'aus', tone: 'out' },
+  { word: 'Halten', short: 'halten', tone: 'hold' },
+]
+
+export interface Breath {
+  id: string
+  name: string
+  /** Wofür die Übung gedacht ist */
+  when: string
+  /** Sekunden für Einatmen, Halten, Ausatmen, Halten. 0 = der Abschnitt entfällt. */
+  beat: [number, number, number, number]
+  rounds: number
+  tip: string
+  /** true = für abends: Der Bildschirm ist dabei dunkel, damit er im Bett nicht blendet. */
+  night?: boolean
+}
+
+export const BREATHS: Breath[] = [
+  {
+    id: 'atem-box',
+    name: 'Box-Atmung',
+    when: 'Vor dem Training',
+    beat: [4, 4, 4, 4],
+    rounds: 8,
+    tip: 'Macht ruhig und wach. Durch die Nase ein und aus.',
+  },
+  {
+    id: 'atem-ruhig',
+    name: 'Ruhiger Takt',
+    when: 'Zwischendurch',
+    beat: [5.5, 0, 5.5, 0],
+    rounds: 11,
+    tip: 'Leise und tief in den Bauch, durch die Nase ein und aus.',
+  },
+  {
+    id: 'atem-lang',
+    name: 'Langes Ausatmen',
+    when: 'Vor dem Schlafen',
+    beat: [4, 4, 6, 2],
+    rounds: 8,
+    tip: 'Lass beim Ausatmen Schultern und Kiefer los.',
+    night: true,
+  },
+  {
+    id: 'atem-478',
+    name: '4-7-8',
+    when: 'Vor dem Schlafen',
+    beat: [4, 7, 8, 0],
+    rounds: 4,
+    tip: 'Durch die Nase ein, durch den Mund hörbar aus.',
+    night: true,
+  },
+]
+
+/** Zeit, um es sich bequem zu machen, bevor der erste Atemzug beginnt */
+export const BREATH_PREP_SECONDS = 4
+
+/** Dauer eines Atemzugs in Sekunden */
+const cycleSeconds = (breath: Breath) => breath.beat.reduce((sum, s) => sum + s, 0)
+
+/** Dauer der ganzen Übung in Sekunden, ohne die Zeit davor */
+export const breathSeconds = (breath: Breath) => cycleSeconds(breath) * breath.rounds
+
+/** Dauer in ganzen Minuten, mindestens 1 */
+export const breathMinutes = (breath: Breath) => Math.max(1, Math.round(breathSeconds(breath) / 60))
+
+export interface BreathMoment {
+  /** Atemzug, ab 0 gezählt */
+  round: number
+  /** Platz in PHASES */
+  phase: number
+  /** Sekunden seit Beginn des Abschnitts */
+  into: number
+  /** Wie weit der Kreis offen ist: 0 = ausgeatmet, 1 = eingeatmet */
+  open: number
+}
+
+/** Wo die Übung nach so vielen Sekunden steht. null = Sie ist zu Ende. */
+export function momentOf(breath: Breath, seconds: number): BreathMoment | null {
+  if (seconds >= breathSeconds(breath)) return null
+  const cycle = cycleSeconds(breath)
+  const round = Math.floor(seconds / cycle)
+  let into = seconds - round * cycle
+  let phase = 0
+  while (phase < 3 && into >= breath.beat[phase]) {
+    into -= breath.beat[phase]
+    phase += 1
+  }
+  // Der Atem beginnt und endet weich, in der Mitte fließt er am schnellsten.
+  const share = Math.min(1, into / breath.beat[phase])
+  const soft = (1 - Math.cos(Math.PI * share)) / 2
+  return { round, phase, into, open: [soft, 1, 1 - soft, 0][phase] }
+}

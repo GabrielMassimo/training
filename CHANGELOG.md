@@ -4,6 +4,13 @@ Alle spürbaren Änderungen an der App, die neuesten oben.
 
 ## 2026-12-22
 
+### Atmen: vier Übungen mit pulsierendem Kreis
+
+- Auf der Startseite gibt es unter „Dehnen" die neue Zeile „Atmen". Dort wählst du aus vier Übungen: Box-Atmung vor dem Training, ruhiger Takt für zwischendurch, langes Ausatmen und 4-7-8 vor dem Schlafen.
+- Ein Kreis führt dich: Er wächst beim Einatmen, bleibt beim Halten stehen und wird beim Ausatmen kleiner. Leise Töne sagen jeden Wechsel an, damit es auch mit geschlossenen Augen geht. Sie lassen sich ausschalten, die App merkt sich das.
+- Bei den beiden Übungen vor dem Schlafen ist der Bildschirm dunkel, damit er im Bett nicht blendet.
+- Die Übungen folgen dem Buch „Breath – Atem" von James Nestor. Sie werden nicht festgehalten und zählen nicht für Serie, Punkte und Wochenziel.
+
 ### Neue Bestwerte
 
 - Hast du bei einer Übung mehr geschafft als je zuvor, steht das nach dem Training ganz oben: „Neuer Bestwert", mit dem neuen Wert in Grün und dem bisherigen darunter.
