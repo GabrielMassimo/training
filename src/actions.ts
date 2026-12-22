@@ -308,23 +308,31 @@ export async function updateExercise(id: string, draft: ExerciseDraft): Promise<
   })
 }
 
-/** Schiebt eine Übung im Workout um einen Platz nach oben (-1) oder nach unten (1). */
-export async function moveExercise(id: string, direction: -1 | 1): Promise<void> {
+/**
+ * Stellt eine Übung an einen bestimmten Platz (ab 0), im selben oder im anderen Workout.
+ * Ein Platz außerhalb der Liste heißt: ganz an den Anfang oder ans Ende.
+ */
+export async function placeExercise(id: string, workout: WorkoutId, index: number): Promise<void> {
   const now = Date.now()
   await db.transaction('rw', db.exercises, async () => {
     const exercise = await db.exercises.get(id)
     if (!exercise || !isActive(exercise)) return
-    const list = (
-      await db.exercises.where('workout').equals(exercise.workout).sortBy('position')
-    ).filter(isActive)
-    const from = list.findIndex((e) => e.id === id)
-    const to = from + direction
-    if (to < 0 || to >= list.length) return
-    list.splice(to, 0, ...list.splice(from, 1))
+    const others = async (w: WorkoutId) =>
+      (await db.exercises.where('workout').equals(w).sortBy('position')).filter(
+        (e) => isActive(e) && e.id !== id,
+      )
     // Plätze neu durchzählen, damit sie lückenlos bleiben
-    for (const [position, e] of list.entries()) {
-      if (e.position !== position) await db.exercises.update(e.id, { position, updatedAt: now })
+    const count = async (list: Exercise[]) => {
+      for (const [position, e] of list.entries()) {
+        if (e.position === position && e.workout === workout) continue
+        if (e.id === id) await db.exercises.update(id, { workout, position, updatedAt: now })
+        else if (e.position !== position) await db.exercises.update(e.id, { position, updatedAt: now })
+      }
     }
+    const list = await others(workout)
+    list.splice(Math.min(list.length, Math.max(0, index)), 0, exercise)
+    await count(list)
+    if (exercise.workout !== workout) await count(await others(exercise.workout))
   })
 }
 

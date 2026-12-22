@@ -1,11 +1,11 @@
 import { useEffect, useId, useState, type KeyboardEvent } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { ChevronDown, ChevronLeft, ChevronUp, Plus } from 'lucide-react'
+import { ChevronLeft, Menu, Plus, Trash2 } from 'lucide-react'
 import { db, isActive, WORKOUT_NAMES, type Exercise, type Unit, type WorkoutId } from '../db'
 import {
   addFromCatalog,
   createExercise,
-  moveExercise,
+  placeExercise,
   removeExercise,
   restoreExercise,
   updateExercise,
@@ -14,6 +14,7 @@ import { AREA_NAMES, AREA_ORDER, CATALOG } from '../catalog'
 import { Dialog } from '../Dialog'
 import { ExerciseFigure } from '../ExerciseFigure'
 import { formatAmount } from '../format'
+import { arrowStep, useReorder } from '../useReorder'
 
 /** Was im Bereich "Übungen" geöffnet ist. null = die Übersicht. */
 export type ExercisesDetail =
@@ -66,7 +67,10 @@ function lastValue(exercise: Exercise): string {
   return exercise.unit === 'reps' ? 'Noch keine Wiederholungen' : 'Noch kein Gewicht'
 }
 
-/** Alle Übungen der beiden Workouts in ihrer Reihenfolge, mit Pfeilen zum Verschieben. */
+/** Kennungen der Übungen je Workout, in ihrer Reihenfolge */
+type Order = Record<WorkoutId, string[]>
+
+/** Alle Übungen der beiden Workouts in ihrer Reihenfolge: ziehen zum Verschieben, Papierkorb zum Entfernen. */
 function Overview({
   all,
   onSelect,
@@ -74,31 +78,85 @@ function Overview({
   all: Exercise[]
   onSelect: (detail: ExercisesDetail) => void
 }) {
-  const active = all.filter(isActive)
+  const active = new Map(all.filter(isActive).map((e) => [e.id, e]))
+  const idsOf = (workout: WorkoutId) =>
+    [...active.values()]
+      .filter((e) => e.workout === workout)
+      .sort((a, b) => a.position - b.position)
+      .map((e) => e.id)
+
+  // Die neue Ordnung gilt sofort. Das Speichern dauert einen Moment, bis dahin steht sie hier.
+  const [pending, setPending] = useState<Order | null>(null)
+  useEffect(() => setPending(null), [all])
+  const order: Order = pending ?? { upper: idsOf('upper'), lower: idsOf('lower') }
   const listOf = (workout: WorkoutId) =>
-    active.filter((e) => e.workout === workout).sort((a, b) => a.position - b.position)
+    order[workout].flatMap((id) => active.get(id) ?? [])
+
+  const [removing, setRemoving] = useState<Exercise | null>(null)
+
+  const without = (id: string): Order => ({
+    upper: order.upper.filter((x) => x !== id),
+    lower: order.lower.filter((x) => x !== id),
+  })
+
+  // Klappt das Speichern nicht, steht wieder die alte Ordnung da.
+  const store = (saving: Promise<void>) => {
+    saving.catch((error) => {
+      console.error(error)
+      setPending(null)
+    })
+  }
+
+  const place = (id: string, workout: WorkoutId, index: number) => {
+    const next = without(id)
+    next[workout].splice(index, 0, id)
+    setPending(next)
+    store(placeExercise(id, workout, index))
+  }
+
+  const { area, lifted, hold, grab, settle } = useReorder((id, list, index) =>
+    place(id, WORKOUTS[list], index),
+  )
+
+  const remove = (id: string) => {
+    settle(() => {
+      setRemoving(null)
+      setPending(without(id))
+    })
+    store(removeExercise(id))
+  }
 
   return (
-    <main className="wn wn-page">
+    <main className={lifted ? 'wn wn-page is-sorting' : 'wn wn-page'} {...area}>
       <header className="wn-page-head">
         <h1 className="wn-title">Übungen</h1>
+        <p className="wn-detail">Zum Verschieben am Griff ziehen oder die Übung gedrückt halten.</p>
       </header>
 
-      {WORKOUTS.map((workout) => {
+      {WORKOUTS.map((workout, w) => {
         const list = listOf(workout)
+        // Knopf und Überschrift zwischen den beiden Listen rücken beim Verschieben mit.
+        const between = (name: string, here: boolean) => (here ? { 'data-between': name } : {})
         return (
           <section key={workout} className="wn-xgroup">
-            <h2 className="wn-heading">{WORKOUT_NAMES[workout]}</h2>
+            <h2 className="wn-heading" {...between('heading', w > 0)}>
+              {WORKOUT_NAMES[workout]}
+            </h2>
             {list.length === 0 && (
               <p className="wn-detail wn-xnone">Noch keine Übung in diesem Workout.</p>
             )}
             <ul className="wn-list">
               {list.map((exercise, i) => (
-                // Die Zeile öffnet das Bearbeiten, die Pfeile daneben sind eigene Knöpfe.
-                <li key={exercise.id} className="wn-xrow">
+                // Ein Tipp auf die Zeile öffnet das Bearbeiten, gedrückt halten löst sie zum Verschieben.
+                <li
+                  key={exercise.id}
+                  data-row={exercise.id}
+                  className={lifted === exercise.id ? 'wn-xrow is-lifted' : 'wn-xrow'}
+                >
                   <button
                     type="button"
                     className="wn-xrow__main"
+                    onPointerDown={hold(exercise.id)}
                     onClick={() => onSelect({ kind: 'edit', id: exercise.id })}
                     aria-label={`${exercise.name} bearbeiten`}
                   >
@@ -110,21 +168,28 @@ function Overview({
                   </button>
                   <button
                     type="button"
-                    className="wn-icon"
-                    disabled={i === 0}
-                    onClick={() => moveExercise(exercise.id, -1)}
-                    aria-label={`${exercise.name} nach oben schieben`}
+                    className="wn-icon wn-xrow__tool"
+                    onClick={() => setRemoving(exercise)}
+                    aria-haspopup="dialog"
+                    aria-label={`${exercise.name} entfernen`}
                   >
-                    <ChevronUp size={24} strokeWidth={1.5} aria-hidden="true" />
+                    <Trash2 size={20} strokeWidth={1.5} aria-hidden="true" />
                   </button>
                   <button
                     type="button"
-                    className="wn-icon"
-                    disabled={i === list.length - 1}
-                    onClick={() => moveExercise(exercise.id, 1)}
-                    aria-label={`${exercise.name} nach unten schieben`}
+                    className="wn-icon wn-xrow__tool wn-xrow__grip"
+                    onPointerDown={grab(exercise.id)}
+                    onKeyDown={(event) => {
+                      const step = arrowStep(event)
+                      if (step === null) return
+                      event.preventDefault()
+                      const to = i + step
+                      if (to < 0 || to >= list.length) return
+                      settle(() => place(exercise.id, workout, to))
+                    }}
+                    aria-label={`${exercise.name} verschieben, Platz ${i + 1} von ${list.length}. Ziehen oder Pfeiltasten.`}
                   >
-                    <ChevronDown size={24} strokeWidth={1.5} aria-hidden="true" />
+                    <Menu size={22} strokeWidth={1.5} aria-hidden="true" />
                   </button>
                 </li>
               ))}
@@ -132,6 +197,7 @@ function Overview({
             <button
               type="button"
               className="wn-xadd"
+              {...between('add', w === 0)}
               onClick={() => onSelect({ kind: 'add', workout })}
               aria-label={`Übung zu ${WORKOUT_NAMES[workout]} hinzufügen`}
             >
@@ -141,7 +207,40 @@ function Overview({
           </section>
         )
       })}
+
+      {removing && (
+        <RemoveDialog
+          name={removing.name}
+          onRemove={() => remove(removing.id)}
+          onClose={() => setRemoving(null)}
+        />
+      )}
     </main>
+  )
+}
+
+/** Rückfrage vor dem Entfernen, in der Übersicht und beim Bearbeiten dieselbe. */
+function RemoveDialog({
+  name,
+  onRemove,
+  onClose,
+}: {
+  name: string
+  onRemove: () => void
+  onClose: () => void
+}) {
+  return (
+    <Dialog sheet title={`${name} entfernen?`} onClose={onClose}>
+      <p>Die Übung verschwindet aus dem Workout. Bisherige Werte bleiben in Verlauf und Statistik.</p>
+      <div className="wn-dialog__actions">
+        <button type="button" className="wn-primary" onClick={onRemove}>
+          Entfernen
+        </button>
+        <button type="button" className="wn-secondary" onClick={onClose}>
+          Behalten
+        </button>
+      </div>
+    </Dialog>
   )
 }
 
@@ -458,18 +557,12 @@ function ExerciseForm({ exercise, workout: initialWorkout, backLabel, onBack, on
         </div>
       </div>
 
-      {confirming && (
-        <Dialog sheet title="Übung entfernen?" onClose={() => setConfirming(false)}>
-          <p>Sie verschwindet aus dem Workout. Bisherige Werte bleiben in Verlauf und Statistik.</p>
-          <div className="wn-dialog__actions">
-            <button type="button" className="wn-primary" onClick={remove}>
-              Entfernen
-            </button>
-            <button type="button" className="wn-secondary" onClick={() => setConfirming(false)}>
-              Behalten
-            </button>
-          </div>
-        </Dialog>
+      {confirming && exercise && (
+        <RemoveDialog
+          name={exercise.name}
+          onRemove={remove}
+          onClose={() => setConfirming(false)}
+        />
       )}
     </main>
   )

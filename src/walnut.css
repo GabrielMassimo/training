@@ -2155,10 +2155,61 @@ html:has(.wn-dialog[open]) {
   border-bottom: 1px solid var(--wn-stroke);
 }
 
-/* Zeile mit der Übung links und eigenen Knöpfen rechts (Pfeile zum Verschieben, Plus) */
+/* Zeile mit der Übung links und eigenen Knöpfen rechts (Papierkorb und Griff, Plus) */
 .wn-xrow {
+  position: relative;
   display: flex;
   align-items: center;
+}
+
+/* Papierkorb und Griff sind da, treten aber hinter den Namen zurück. */
+.wn .wn-xrow__tool {
+  color: var(--wn-mid);
+}
+
+/* Am Griff wird gezogen, nicht gescrollt. */
+.wn .wn-xrow__grip {
+  margin-right: -9px;
+  cursor: grab;
+  touch-action: none;
+}
+
+/* Verschieben (src/useReorder.ts): Die anderen Zeilen machen Platz, die gelöste liegt obenauf. */
+.wn-page [data-row] {
+  -webkit-touch-callout: none;
+}
+
+.is-sorting {
+  cursor: grabbing;
+}
+
+.is-sorting [data-row]:not(.is-lifted),
+.is-sorting [data-between] {
+  transition: transform 0.2s var(--ease);
+}
+
+.wn-list > .wn-xrow.is-lifted {
+  z-index: 2;
+  border-color: transparent;
+}
+
+.wn-xrow.is-lifted::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0 -10px;
+  border-radius: var(--wn-radius);
+  background: var(--wn-ivory);
+  box-shadow: 0 6px 22px rgb(var(--wn-shade) / 0.2);
+  animation: fade-in 0.15s ease-out backwards;
+}
+
+.wn-xrow.is-lifted button {
+  opacity: 1;
+}
+
+.wn-xrow.is-lifted .wn-xrow__grip {
+  color: var(--wn-ink);
 }
 
 .wn .wn-xrow__main {

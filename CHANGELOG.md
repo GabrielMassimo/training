@@ -11,6 +11,12 @@ Alle spürbaren Änderungen an der App, die neuesten oben.
 - Hast du heute schon gedehnt, steht auf der Startseite ein kleiner Haken davor.
 - Alles zum Antippen bleibt braun. Das Grün selbst ist eine Spur wärmer als bisher.
 
+### Übungen verschieben und entfernen
+
+- Übungen lassen sich jetzt mit dem Finger verschieben: am Griff mit den drei Strichen ziehen oder die Übung kurz gedrückt halten. Die Pfeile sind weg.
+- Das geht auch vom Oberkörper in den Unterkörper und zurück. Am Rand scrollt die Liste mit.
+- Neben jeder Übung steht ein Papierkorb. Er entfernt sie nach einer Rückfrage direkt aus der Übersicht. Bisherige Werte bleiben erhalten, und unter „Übung hinzufügen" holst du sie zurück.
+
 ## 2026-12-21
 
 ### Startseite: braune Felder bei Dehnen und Körpergewicht
