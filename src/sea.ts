@@ -1,10 +1,10 @@
 /*
  * Meeresrauschen, das dem Atem folgt: Beim Einatmen rollt die Welle heran, beim Ausatmen bricht sie
- * und läuft zischend zurück. Es wird wie die Töne im Gerät erzeugt (Web Audio), aus Rauschen und
+ * und läuft weich zischend zurück. Es wird wie die Töne im Gerät erzeugt (Web Audio), aus Rauschen und
  * Filtern. Eine Tondatei gibt es nicht, deshalb geht es auch ohne Netz.
  *
  * Drei Schichten: `deep` ist das ferne, gleichmäßige Grollen, `wash` die Welle selbst und `fizz`
- * der Schaum, der auf dem Sand zerplatzt.
+ * der Schaum, der über den Sand läuft.
  */
 
 export type SeaPhase = 'calm' | 'in' | 'full' | 'out' | 'empty'
@@ -74,13 +74,23 @@ const pink = () => {
   }
 }
 
-/** Zischen aus vielen kleinen Bläschen */
-const sizzle = () => {
-  let level = 0
+/**
+ * Weiches Zischen: Rauschen ohne die schärfsten Höhen, das ganz langsam auf- und abschwillt. Keine
+ * einzelnen Bläschen einbauen: Kurze Spitzen hört man als Knistern (gemeldet am 22.12.2026).
+ */
+const hiss = () => {
+  let soft = 0
+  let level = 0.8
+  let target = 0.8
+  let wait = 0
   return () => {
-    level *= 0.9988
-    if (Math.random() < 0.0016) level = Math.min(1, level + 0.25 + Math.random() * 0.5)
-    return white() * (0.25 + level) * 0.5
+    if (wait-- <= 0) {
+      target = 0.65 + Math.random() * 0.35
+      wait = 6000 + Math.random() * 12000
+    }
+    level += (target - level) * 0.0002
+    soft += 0.5 * (white() - soft)
+    return soft * level
   }
 }
 
@@ -108,14 +118,30 @@ export function createSea(audio: BaseAudioContext): Sea {
 
   const deep = layer(LOOPS.deep, brown, 'lowpass', 400)
   const wash = layer(LOOPS.wash, pink, 'lowpass', CALM_CUT)
-  const fizz = layer(LOOPS.fizz, sizzle, 'highpass', 3200)
+  const fizz = layer(LOOPS.fizz, hiss, 'highpass', 2400)
   deep.gain.value = 0.22
   wash.gain.value = 0.05
+
+  /** Wohin jeder Regler gerade unterwegs ist: [Zeitpunkt, Wert], der erste Punkt ist der Beginn */
+  const paths = new Map<AudioParam, [number, number][]>()
+
+  /** Wo ein Regler jetzt steht. Selbst gerechnet, denn nicht jedes Gerät meldet es unterwegs genau. */
+  const standing = (param: AudioParam, now: number) => {
+    const path = paths.get(param)
+    if (!path) return param.value
+    const next = path.findIndex(([at]) => at > now)
+    if (next < 0) return path[path.length - 1][1]
+    if (next === 0) return path[0][1]
+    const [fromAt, from] = path[next - 1]
+    const [toAt, to] = path[next]
+    return from + ((to - from) * (now - fromAt)) / (toAt - fromAt)
+  }
 
   /** Führt einen Regler vom jetzigen Stand aus durch die Punkte [Sekunden ab jetzt, Wert]. */
   const glide = (param: AudioParam, points: [number, number][]) => {
     const now = audio.currentTime
-    const from = param.value
+    const from = standing(param, now)
+    paths.set(param, [[now, from], ...points.map(([after, value]): [number, number] => [now + after, value])])
     param.cancelScheduledValues(now)
     param.setValueAtTime(from, now)
     for (const [after, value] of points) param.linearRampToValueAtTime(value, now + after)

@@ -51,7 +51,8 @@ export function unlockTone(): void {
       window.AudioContext ??
       (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
     if (!Maker) return
-    context ??= new Maker()
+    // 'playback': lieber ein paar Millisekunden später als mit Aussetzern, wenn das Gerät viel zeichnet.
+    context ??= new Maker({ latencyHint: 'playback' })
     // Nach einer Unterbrechung (Anruf, App im Hintergrund) steht der Ton still.
     if (context.state !== 'running') void context.resume().catch(() => {})
   } catch {
