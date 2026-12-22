@@ -2,7 +2,8 @@ import { useEffect, useState, type CSSProperties, type PointerEvent } from 'reac
 
 /*
  * Diagramme ohne Zusatzbibliothek. Regeln:
- * - Eine Farbe für die Daten (Espresso). Der gewählte Wert ist kräftig, der Rest zurückgenommen.
+ * - Balken sind braun, Linien salbeigrün. Der gewählte Wert ist kräftig, der Rest zurückgenommen.
+ * - Balken, die ihr Ziel erreichen, sind ebenfalls grün (`reached`).
  * - Unter jedem Diagramm steht in Worten, was der gewählte Balken oder Punkt bedeutet.
  *   Antippen wählt einen anderen. Ohne Antippen ist der neueste gewählt.
  */
@@ -19,6 +20,8 @@ export interface BarItem {
   value: number
   /** Ausgeschriebene Bedeutung, z. B. "Diese Woche · 2 Trainings" */
   label: string
+  /** true = das Ziel ist erreicht. Der Balken ist dann grün. */
+  reached?: boolean
 }
 
 interface BarChartProps {
@@ -71,7 +74,7 @@ export function BarChart({ name, bars, max, ticks, goalLabel }: BarChartProps) {
             >
               {bar.value > 0 && (
                 <span
-                  className="chart__bar"
+                  className={bar.reached ? 'chart__bar is-reached' : 'chart__bar'}
                   // --i: Platz des Balkens, damit die Balken beim Öffnen nacheinander wachsen
                   style={{ height: percent(bar.value), '--i': i } as CSSProperties}
                 />

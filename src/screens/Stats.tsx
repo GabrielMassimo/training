@@ -189,6 +189,7 @@ function Weeks({ weeks, average }: { weeks: WeekCount[]; average: number | null 
           key: String(week.start),
           value: week.count,
           label: label(week, i),
+          reached: week.count >= WEEK_GOAL,
         }))}
         max={max}
         ticks={[

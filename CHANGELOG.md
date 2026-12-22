@@ -2,6 +2,15 @@
 
 Alle spürbaren Änderungen an der App, die neuesten oben.
 
+## 2026-12-22
+
+### Mehr Farbe: Salbeigrün für alles Geschaffte
+
+- Der Balken bei „Diese Woche" ist jetzt salbeigrün. Ist das Wochenziel erreicht, steht ein grüner Haken neben der Zahl.
+- Grün sind auch die Fortschrittslinien im Workout und beim Dehnen, der Haken nach dem Training, die Punkte im Kalender, die Verlaufslinien in der Statistik und dort die Wochen mit erreichtem Ziel.
+- Hast du heute schon gedehnt, steht auf der Startseite ein kleiner Haken davor.
+- Alles zum Antippen bleibt braun. Das Grün selbst ist eine Spur wärmer als bisher.
+
 ## 2026-12-21
 
 ### Startseite: braune Felder bei Dehnen und Körpergewicht

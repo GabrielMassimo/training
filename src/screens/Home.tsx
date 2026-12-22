@@ -10,6 +10,7 @@ import { BodyWeightRow } from '../BodyWeightRow'
 import { StretchRow } from '../StretchRow'
 import { StreakFlame, streakNote } from '../StreakFlame'
 import { DarkStatus } from '../StatusTone'
+import { DrawnCheck } from '../motion'
 import upperPhoto from '../images/oberkoerper.webp'
 import lowerPhoto from '../images/unterkoerper.webp'
 
@@ -136,6 +137,11 @@ export function Home({ onStart, onOpenSession, onStretch }: Props) {
               Diese Woche
             </h2>
             <span className="wn-value">
+              {thisWeek >= WEEK_GOAL && (
+                <>
+                  <DrawnCheck className="wn-ok" size={20} strokeWidth={2} label="Ziel erreicht" />{' '}
+                </>
+              )}
               {thisWeek} von {WEEK_GOAL}
             </span>
           </div>

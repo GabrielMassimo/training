@@ -1,5 +1,6 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { daysSince, formatLastTime } from './format'
+import { DrawnCheck } from './motion'
 import { loadLastStretch } from './queries'
 import { ROUND_MINUTES, STRETCHES } from './stretching'
 
@@ -31,7 +32,14 @@ export function StretchRow({ onStart }: Props) {
     <div className="wn-weight wn-stretch-row">
       <div className="wn-copy">
         <h2 className="wn-label">Dehnen</h2>
-        <p className="wn-detail">{detail}</p>
+        <p className="wn-detail">
+          {today && (
+            <>
+              <DrawnCheck className="wn-ok" size={17} strokeWidth={2} />{' '}
+            </>
+          )}
+          {detail}
+        </p>
       </div>
       <button type="button" onClick={onStart} aria-label={today ? 'Noch einmal dehnen' : 'Dehnen starten'}>
         {today ? 'Noch einmal' : 'Starten'}

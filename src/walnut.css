@@ -41,8 +41,14 @@
   /* Zurückgenommene Balken im Diagramm und ihre Hilfslinien */
   --wn-soft: #b9a799;
   --wn-grid: #e9ddd1;
-  /* Salbeigrün: allein für den Haken an erledigten Übungen */
-  --wn-sage: #506b57;
+  /*
+   * Salbeigrün steht für Geschafftes und für Fortschritt: Haken, Wochenziel, Trainingstage.
+   * Alles zum Antippen bleibt braun. Der mittlere Ton füllt Flächen im Diagramm, der helle
+   * zeigt, was bei einem Fortschritt noch offen ist.
+   */
+  --wn-sage: #566d50;
+  --wn-sage-mid: #a1ac8c;
+  --wn-sage-soft: #d9dbc7;
   /* Orange und heller Kern gehören allein der Flamme der Serie. */
   --wn-fire: #ff810e;
   --wn-core: #ffd35c;
@@ -390,12 +396,19 @@
 
 .wn-track span {
   flex: 1;
-  background: var(--wn-track);
+  background: var(--wn-sage-soft);
   border-radius: 3px;
 }
 
 .wn-track .is-on {
-  background: var(--wn-espresso);
+  background: var(--wn-sage);
+}
+
+/* Kleiner Haken vor oder hinter einer Angabe: Wochenziel erreicht, heute gedehnt */
+.wn .wn-ok {
+  display: inline-block;
+  vertical-align: -0.16em;
+  color: var(--wn-sage);
 }
 
 .wn-week .wn-detail {
@@ -1041,21 +1054,21 @@ html:has(.wn-dialog[open]) {
   display: flex;
   justify-content: center;
   gap: 3px;
-  height: 6px;
+  height: 7px;
   margin-top: -1px;
 }
 
 .wn-dot {
   flex: none;
-  width: 6px;
-  height: 6px;
+  width: 7px;
+  height: 7px;
   border-radius: 50%;
-  background: var(--wn-espresso);
+  background: var(--wn-sage);
 }
 
 .wn-dot.is-ring {
   background: none;
-  border: 1.5px solid var(--wn-espresso);
+  border: 1.75px solid var(--wn-sage);
 }
 
 .wn-cal__legend {
@@ -1146,7 +1159,7 @@ html:has(.wn-dialog[open]) {
   gap: 6px;
 }
 
-/* Diagramme: eine Datenfarbe, der gewählte Wert kräftig, der Rest zurückgenommen */
+/* Diagramme: der gewählte Wert kräftig, der Rest zurückgenommen. Linien und erreichte Ziele sind grün. */
 
 .chart {
   display: flex;
@@ -1241,6 +1254,15 @@ html:has(.wn-dialog[open]) {
   background: var(--wn-espresso);
 }
 
+/* Das Ziel ist erreicht, zum Beispiel eine Woche mit drei Trainings */
+.chart__bar.is-reached {
+  background: var(--wn-sage-mid);
+}
+
+.chart__slot.is-picked .chart__bar.is-reached {
+  background: var(--wn-sage);
+}
+
 .chart__inner {
   position: absolute;
   inset: 0 8px;
@@ -1272,7 +1294,7 @@ html:has(.wn-dialog[open]) {
 
 .chart__line polyline {
   fill: none;
-  stroke: var(--wn-mid);
+  stroke: var(--wn-sage-mid);
   stroke-width: 2;
   stroke-linejoin: round;
   stroke-linecap: round;
@@ -1285,7 +1307,7 @@ html:has(.wn-dialog[open]) {
   height: 12px;
   border: 2px solid var(--wn-cream);
   border-radius: 50%;
-  background: var(--wn-mid);
+  background: var(--wn-sage);
   transform: translate(-50%, -50%);
   pointer-events: none;
 }
@@ -1368,7 +1390,7 @@ html:has(.wn-dialog[open]) {
 
 .spark polyline {
   fill: none;
-  stroke: var(--wn-espresso);
+  stroke: var(--wn-sage);
   stroke-width: 1.5;
   stroke-linejoin: round;
   stroke-linecap: round;
@@ -1461,13 +1483,13 @@ html:has(.wn-dialog[open]) {
   height: 3px;
   overflow: hidden;
   border-radius: 2px;
-  background: var(--wn-track);
+  background: var(--wn-sage-soft);
 }
 
 .wn-wk-progress span {
   display: block;
   height: 100%;
-  background: var(--wn-espresso);
+  background: var(--wn-sage);
   transform-origin: left;
   transition: transform 0.45s var(--ease);
 }
@@ -1843,9 +1865,9 @@ html:has(.wn-dialog[open]) {
   width: 50px;
   height: 50px;
   margin-bottom: 16px;
-  border: 1.5px solid var(--wn-espresso);
   border-radius: 50%;
-  color: var(--wn-espresso);
+  background: var(--wn-sage);
+  color: var(--wn-ivory);
   animation: mark-in 0.45s var(--ease) 0.1s backwards;
 }
 
@@ -1879,14 +1901,14 @@ html:has(.wn-dialog[open]) {
 .wn-track .is-new {
   position: relative;
   overflow: hidden;
-  background: var(--wn-track);
+  background: var(--wn-sage-soft);
 }
 
 .wn-track .is-new::after {
   content: '';
   position: absolute;
   inset: 0;
-  background: var(--wn-espresso);
+  background: var(--wn-sage);
   transform-origin: left;
   animation: bar-fill 0.5s var(--ease) 0.9s backwards;
 }
