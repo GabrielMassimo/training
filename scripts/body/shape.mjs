@@ -78,38 +78,36 @@ const X = JOINT.armL[0]
 const Z = JOINT.armL[2]
 const [WX, WY, WZ] = JOINT.handL
 
-const finger = (bend0, bendStep) => (z, y0, lengths, r, spread) => {
-  // Drei Glieder, jedes etwas weiter zur Handfläche (−x) gebeugt
+const finger = (z, y0, lengths, r, spread) => {
+  // Drei Glieder, jedes etwas weiter zur Handfläche (−x) gebeugt. Weiter beugen sie die Knochen der Finger.
   const out = []
   let p = [WX - 0.002, WY - y0, WZ + z]
-  let bend = bend0
+  let bend = 3
   lengths.forEach((l, i) => {
     const a = (bend * Math.PI) / 180
     const next = [p[0] - Math.sin(a) * l, p[1] - Math.cos(a) * l, p[2] + spread * l]
-    out.push(cone('handL', p, next, r - i * 0.0009, r - (i + 1) * 0.0009, i === 0 ? 0.0075 : 0.0055))
+    out.push(cone(i === 0 ? 'knuckleL' : 'fingerL', p, next, r - i * 0.0009, r - (i + 1) * 0.0009, i === 0 ? 0.0075 : 0.0055))
     p = next
-    bend += bendStep
+    bend += 9
   })
   return out
 }
 
-const makeArm = (curl) => [
+const armL = [
   cone('armL', [X, 1.4, Z], [X, 1.15, Z], 0.047, 0.036, 0.02),
   egg('armL', [X, 1.28, Z], [0.041, 0.1, 0.044], 0.03),
   cone('foreL', [X, 1.12, Z], [X, WY + 0.01, WZ], 0.036, 0.0215, 0.03),
   egg('foreL', [X, 1.07, Z + 0.002], [0.037, 0.085, 0.036], 0.03),
   egg('handL', [WX - 0.002, WY - 0.045, WZ], [0.0165, 0.052, 0.0375], 0.022),
-  ...curl(0.0235, 0.078, [0.034, 0.022, 0.017], 0.0112, 0.03),
-  ...curl(0.0078, 0.081, [0.038, 0.024, 0.018], 0.0113, 0.008),
-  ...curl(-0.0078, 0.078, [0.036, 0.022, 0.017], 0.011, -0.012),
-  ...curl(-0.0225, 0.07, [0.028, 0.018, 0.015], 0.0102, -0.035),
+  ...finger(0.0235, 0.078, [0.034, 0.022, 0.017], 0.0112, 0.03),
+  ...finger(0.0078, 0.081, [0.038, 0.024, 0.018], 0.0113, 0.008),
+  ...finger(-0.0078, 0.078, [0.036, 0.022, 0.017], 0.011, -0.012),
+  ...finger(-0.0225, 0.07, [0.028, 0.018, 0.015], 0.0102, -0.035),
   cone('handL', [WX - 0.004, WY - 0.02, WZ + 0.018], [WX - 0.012, WY - 0.06, WZ + 0.046], 0.0145, 0.0125, 0.014),
   cone('handL', [WX - 0.012, WY - 0.06, WZ + 0.046], [WX - 0.018, WY - 0.103, WZ + 0.059], 0.0125, 0.0098, 0.008),
 ]
 
-// Die linke Hand liegt flach an der Hüfte, die rechte umfasst das Knie.
-const armL = makeArm(finger(3, 9))
-const armR = mirror(makeArm(finger(14, 17)))
+const armR = mirror(armL)
 
 // ---------------------------------------------------------------- Beine und Füße
 
@@ -150,10 +148,10 @@ const shirt = [
   ]),
   cone('spine', [0, 1.21, -0.004], [0, 1.08, 0.0], 0.117, 0.121, 0.06),
   ...both([cone('spine', [0.064, 1.19, -0.004], [0.064, 1.05, 0.0], 0.092, 0.099, 0.06)]),
-  egg('pelvis', [0, 0.95, -0.006], [0.194, 0.155, 0.139], 0.06),
-  ...both([egg('pelvis', [0.074, 0.922, -0.055], [0.108, 0.115, 0.096], 0.05)]),
+  egg('pelvis', [0, 0.95, -0.006], [0.198, 0.155, 0.139], 0.06),
+  ...both([egg('pelvis', [0.077, 0.922, -0.055], [0.112, 0.115, 0.096], 0.05)]),
   // Saum
-  { kind: 2, bone: 'pelvis', a: [0, 0.893, 0], n: [0, -1, 0], k: 0.001, hem: true },
+  { kind: 2, bone: 'hem', a: [0, 0.893, 0], n: [0, -1, 0], k: 0.001, hem: true },
 ]
 
 // Bündchen am Hals
@@ -164,13 +162,14 @@ const shortsEnd = 0.655
 const shorts = [
   egg('pelvis', [0, 0.975, -0.006], [0.168, 0.115, 0.121], 0.05),
   egg('pelvis', [0, 0.932, 0.0], [0.115, 0.064, 0.088], 0.045),
+  ...both([egg('pelvis', [0.074, 0.925, -0.058], [0.09, 0.098, 0.083], 0.05)]),
+  // Der Bund schneidet nur das Becken ab. Die Hosenbeine kommen danach, sonst träfe er sie beim Hohlkreuz.
+  { kind: 2, bone: 'pelvis', a: [0, 1.02, 0], n: [0, 1, 0], k: 0.01 },
   ...both([
-    egg('pelvis', [0.074, 0.925, -0.058], [0.09, 0.098, 0.083], 0.05),
-    egg('thighL', [0.086, 0.894, -0.03], [0.078, 0.074, 0.06], 0.045),
-    cone('thighL', [LX + 0.004, 0.9, 0.006], [LX + 0.006, 0.83, 0.006], 0.09, 0.087, 0.04),
+    egg('thighL', [0.086, 0.894, -0.03], [0.076, 0.074, 0.06], 0.045),
+    cone('thighL', [LX, 0.9, 0.006], [LX + 0.006, 0.83, 0.006], 0.085, 0.087, 0.04),
     tube('thighL', [LX + 0.006, 0.85, 0.007], [LX + 0.008, shortsEnd, 0.009], 0.088, 0.084, 0.014),
   ]),
-  { kind: 2, bone: 'pelvis', a: [0, 1.02, 0], n: [0, 1, 0], k: 0.01 },
 ]
 
 /**

@@ -2,60 +2,16 @@
 //
 // Der Weg `s` läuft von 0 bis 3:
 //   0 = aufrecht auf beiden Knien, 1 = rechter Fuß steht vorn, 2 = Hände liegen, 3 = in der Dehnung.
-// `lungeBody` rechnet daraus die Haltung, `lungeAt` legt fest, wann welcher Teil läuft.
-
-import {
-  add, clamp01, cross, ease, lerp, lerpV, mul, qAxes, qMul, qRot, slerp, sub, turn, unit,
-  type Quat, type Vec,
-} from './math.ts'
+import { add, clamp01, ease, lerp, lerpV, mul, qMul, qRot, slerp, sub, turn, unit, type Vec } from './math.ts'
+import { hand, holding, KNEE_Y, LYING, MAT, ON, track, X, Y, Z, type Motion } from './motion.ts'
 import { JOINT, setBody, SHIN, THIGH, type Body, type Pose } from './rig.ts'
 
-/** Ein Wert, der weich durch feste Punkte läuft: [Weg, Wert] */
-function track(keys: [number, Vec][], s: number): Vec {
-  if (s <= keys[0][0]) return keys[0][1]
-  const last = keys.length - 1
-  if (s >= keys[last][0]) return keys[last][1]
-  const i = keys.findIndex((_, n) => n < last && s < keys[n + 1][0])
-  const [s0, a] = keys[i]
-  const [s1, b] = keys[i + 1]
-  const slope = (n: number): Vec =>
-    n === 0 || n === last
-      ? [0, 0, 0]
-      : mul(sub(keys[n + 1][1], keys[n - 1][1]), 1 / (keys[n + 1][0] - keys[n - 1][0]))
-  const h = s1 - s0
-  const t = (s - s0) / h
-  const ma = mul(slope(i), h)
-  const mb = mul(slope(i + 1), h)
-  const t2 = t * t
-  const t3 = t2 * t
-  return add(
-    add(mul(a, 2 * t3 - 3 * t2 + 1), mul(ma, t3 - 2 * t2 + t)),
-    add(mul(b, -2 * t3 + 3 * t2), mul(mb, t3 - t2)),
-  )
-}
-
-const X: Vec = [1, 0, 0]
-const Y: Vec = [0, 1, 0]
-const Z: Vec = [0, 0, 1]
-
-/** Höhe des Kniegelenks, wenn das Knie auf der Matte liegt */
-const KNEE_Y = 0.057
 const KNEE_L: Vec = [0.1, KNEE_Y, 0]
 const KNEE_R: Vec = [-0.1, KNEE_Y, 0]
-/** Fuß flach nach hinten abgelegt */
-const LYING = 157
 const shinBack: Vec = unit([0, 0.022, -SHIN])
 
-/** Lage einer Hand: Finger zeigen nach `fingers`, die Handfläche liegt auf `palm`. */
-const hand = (side: 'L' | 'R', fingers: Vec, palm: Vec): Quat => {
-  const y = mul(unit(fingers), -1)
-  const out = side === 'L' ? mul(palm, -1) : palm
-  const x = unit(sub(out, mul(y, out[0] * y[0] + out[1] * y[1] + out[2] * y[2])))
-  return qAxes(x, y, cross(x, y))
-}
-
 /** Die Haltung am Punkt `s` des Wegs. `breath`: 0 = ausgeatmet, 1 = eingeatmet */
-export function lungeBody(s: number, breath: number): Body {
+function body(s: number, breath: number): Body {
   const step = clamp01(s)
   const push = clamp01(s - 2)
   /** Mitten im Schritt trägt das linke Knie allein */
@@ -162,52 +118,38 @@ export function lungeBody(s: number, breath: number): Body {
     wrist: add(lerpV(hangR, onKnee, goR), [-0.07 * arcR, 0.12 * arcR, 0]),
     pole: lerpV([-0.25, 0, -1], [-0.75, -0.35, -0.6], goR),
     hand: slerp(palmHangR, palmKnee, goR),
+    curl: [11 * goR, 10 * goR],
   }
   return setBody(pose)
 }
 
-/** Länge des Wegs */
-export const LUNGE_END = 3
-
-/** An diesen Punkten des Wegs berechnet das Bauskript Falten, Gelenke und Schatten genau. */
-export const LUNGE_KEYS = [0, 0.16, 0.32, 0.5, 0.68, 0.84, 1, 1.5, 2, 2.5, 3]
-
-// ---------------------------------------------------------------- Ablauf der Vorführung
-
-/** Wann welcher Teil beginnt, in Millisekunden */
-const T = { step: 1100, hands: 3500, rest: 4900, push: 5500, hold: 8300, back: 17300, end: 21600, loop: 22600 }
-/** Ein ruhiger Atemzug, ein und aus */
-const BREATH_MS = 6000
-
-/** Dauer eines Durchlaufs */
-export const LUNGE_MS = T.loop
-/** Ab hier steht die Figur in der Dehnung. Dort beginnt die Ansicht bei „Bewegung reduzieren". */
-export const LUNGE_STILL_MS = T.hold
-
-/** Wo die Vorführung nach so vielen Millisekunden steht */
-export function lungeAt(ms: number): { way: number; breath: number; glow: number; step: number } {
-  const t = ms % T.loop
-  // Schritt und Hände gehen ohne Halt ineinander über.
-  const forward = track([[T.step, [0, 0, 0]], [T.hands, [1.02, 0, 0]], [T.rest, [2, 0, 0]]], t)[0]
-  const back = track([[T.back, [3, 0, 0]], [T.back + 1500, [2, 0, 0]], [T.back + 2300, [1.15, 0, 0]], [T.end, [0, 0, 0]]], t)[0]
-  const way = t < T.push ? forward : t < T.back ? 2 + ease(T.push, T.hold, t) : back
-  const breath = t > T.hold && t < T.back ? 0.5 - 0.5 * Math.cos(((t - T.hold) / BREATH_MS) * 2 * Math.PI) : 0
-  const calm = t < T.back ? breath : breath * (1 - ease(T.back, T.back + 900, t))
-  // Beim Ausatmen geht es tiefer in die Dehnung, dann leuchtet es am stärksten.
-  const glow = clamp01((way - 2.15) / 0.85) * (1 - 0.35 * calm)
-  const step = t < T.step ? 0 : t < T.hands - 300 ? 1 : t < T.push - 100 ? 2 : t < T.hold ? 3 : t < T.back ? 4 : 5
-  return { way: Math.max(0, Math.min(LUNGE_END, way)), breath: calm, glow, step }
-}
-
-/** Was bei jedem Teil zu tun ist. `second` = rechtes Knie am Boden */
-export function lungeSteps(second: boolean): string[] {
-  const [down, front] = second ? ['rechte', 'linke'] : ['linke', 'rechte']
-  return [
-    'Knie dich aufrecht auf die Matte.',
-    `Stell den ${front}n Fuß nach vorn.`,
-    `Leg die ${front} Hand aufs Knie, die ${down} an die Hüfte.`,
-    'Schieb das Becken nach vorn, der Oberkörper bleibt aufrecht.',
-    `Halte die Position und atme ruhig. Es zieht vorn an der ${down}n Hüfte.`,
-    'Komm langsam zurück.',
-  ]
+export const lunge: Motion = {
+  body,
+  keys: [0, 0.16, 0.32, 0.5, 0.68, 0.84, 1, 1.5, 2, 2.5, 3],
+  end: 3,
+  at: holding({
+    enter: [[300, 0], [2700, 1.02], [4400, 2]],
+    end: 3,
+    push: 2900,
+    parts: [0, 2500],
+  }),
+  lead: 4400,
+  settled: 2900,
+  texts: (second) => {
+    const [down, front] = second ? ['rechte', 'linke'] : ['linke', 'rechte']
+    return [
+      `Knie dich auf die Matte und stell den ${front}n Fuß nach vorn.`,
+      `Leg die ${front} Hand aufs Knie, die ${down} an die Hüfte.`,
+      'Schieb das Becken nach vorn, der Oberkörper bleibt aufrecht.',
+      `Halte die Position und atme ruhig.\nEs zieht vorn an der ${down}n Hüfte.`,
+    ]
+  },
+  glows: [
+    { from: ['pelvis', [0.122, 0.985, 0.1]], to: ['pelvis', [0.088, 0.87, 0.125]], radius: 0.088, on: ON.shirt },
+    { from: ['pelvis', [0.122, 0.985, 0.1]], to: ['thighL', [0.108, 0.88, 0.085]], radius: 0.085, on: ON.shorts },
+    { from: ['thighL', [0.108, 0.88, 0.085]], to: ['thighL', [0.106, 0.745, 0.085]], radius: 0.082, on: ON.shorts },
+  ],
+  view: { around: 50, above: 9, target: [0.02, 0.63, 0.08], wide: 1.42, high: 1.58 },
+  mat: MAT,
+  shade: { middle: [0, 0.45, 0.1], half: 1.12 },
 }

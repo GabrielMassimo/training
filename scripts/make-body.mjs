@@ -1,24 +1,31 @@
-// Baut den Körper für die 3D-Ansicht und schreibt ihn nach src/body/koerper.bin.
-// Aufruf: npm run body (dauert etwa eine halbe Minute). Nötig nur, wenn sich in scripts/body/shape.mjs
-// die Form oder in src/body/lunge.ts die Bewegung ändert.
+// Baut den Körper für die Dehnübungen: das Netz nach src/body/koerper.bin und je Übung seine Form in
+// ihren Haltungen nach src/body/haltung-<name>.bin.
+// Aufruf: npm run body (dauert etwa zwei Minuten). Nötig nur, wenn sich in scripts/body/shape.mjs die
+// Form oder in src/body/ eine Bewegung ändert. Hat sich nur eine Übung geändert, reicht zum Beispiel
+// npm run body -- --uebung=gesaess
 //
-// Ablauf: Aus den Formeln entsteht ein Netz in einer lockeren Haltung. Für jeden festen Punkt der
-// Bewegung (LUNGE_KEYS) wird jeder Netzpunkt auf die wahre Oberfläche gerückt, damit Knie, Hüfte
+// Ablauf: Aus den Formeln entsteht ein Netz in einer lockeren Haltung. Für jeden festen Punkt einer
+// Bewegung (`keys`) wird jeder Netzpunkt auf die wahre Oberfläche gerückt, damit Knie, Hüfte
 // und Ellenbogen beim Beugen nicht einknicken. Dazu kommt, wie viel Licht jede Stelle erreicht.
 
-import { writeFileSync } from 'node:fs'
+import { createHash } from 'node:crypto'
+import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { availableParallelism } from 'node:os'
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads'
-import { gzipSync } from 'node:zlib'
+import { gunzipSync, gzipSync } from 'node:zlib'
 import { turn, unit } from '../src/body/math.ts'
 import { BONES, setBody } from '../src/body/rig.ts'
-import { lungeBody, LUNGE_KEYS } from '../src/body/lunge.ts'
+import { MOTIONS } from '../src/body/motions.ts'
 import { compile, distance, frames, HEMS, PARTS, hemPoint } from './body/shape.mjs'
 
 /** Zum Ausprobieren: gröber und viel schneller (node scripts/make-body.mjs --entwurf) */
 const DRAFT = process.argv.includes('--entwurf')
 /** Zum Ausprobieren: nur einzelne Teile, zum Beispiel --teile=head,hair */
 const ONLY = process.argv.find((a) => a.startsWith('--teile='))?.slice(8).split(',')
+/** Nur diese Übungen rechnen, zum Beispiel --uebung=gesaess,brust */
+const CHOSEN = process.argv.find((a) => a.startsWith('--uebung='))?.slice(9).split(',')
+/** Zum Ausprobieren: in einen anderen Ordner schreiben */
+const OUT = process.argv.find((a) => a.startsWith('--nach='))?.slice(7)
 const allParts = PARTS.map((p) => ({ ...p, prims: compile(p.prims) }))
 const parts = PARTS.filter((p) => !ONLY || ONLY.includes(p.name)).map((p) => ({ ...p, cell: p.cell * (DRAFT ? 1.5 : 1), prims: compile(p.prims) }))
 
@@ -36,8 +43,9 @@ const bindBody = setBody({
   },
 })
 const BIND = frames(bindBody, BONES)
-const WAYS = ONLY ? [0, 3] : LUNGE_KEYS
-const KEYS = WAYS.map((s) => frames(lungeBody(s, 0), BONES))
+const NAMES = Object.keys(MOTIONS).filter((name) => !CHOSEN || CHOSEN.includes(name))
+/** Alle Haltungen hintereinander, eine Übung nach der anderen */
+const KEYS = NAMES.flatMap((name) => MOTIONS[name].keys.map((s) => frames(MOTIONS[name].body(s, 0), BONES)))
 
 /** Aus den Achsen eines Knochens in den Raum */
 const frameTurn = (f, bone, v) =>
@@ -351,7 +359,7 @@ if (!isMainThread) {
   const done = new Array(KEYS.length)
   let next = 0
   await Promise.all(
-    Array.from({ length: Math.min(KEYS.length, Math.max(1, Math.min(8, availableParallelism() - 2))) }, () =>
+    Array.from({ length: Math.min(KEYS.length, Math.max(1, Math.min(10, availableParallelism() - 4))) }, () =>
       new Promise((resolve, reject) => {
         const w = new Worker(new URL(import.meta.url), { workerData: mesh, argv: process.argv.slice(2) })
         const go = () => (next < KEYS.length ? w.postMessage(next++) : (w.terminate(), resolve()))
@@ -364,7 +372,6 @@ if (!isMainThread) {
       }),
     ),
   )
-  console.log('tiefster Punkt je Haltung (mm):', done.map((d) => (d.low * 1000).toFixed(0)).join(' '))
 
   // ---------------------------------------------------------------- Datei schreiben
   const flat = mesh.points.flat()
@@ -381,25 +388,8 @@ if (!isMainThread) {
     skin.set(mesh.skin[i].bones, i * 8)
     skin.set(w, i * 8 + 4)
   }
-  const sizes = done.map((d) => Float32Array.from(d.delta, Math.abs).sort())
-  const reachOf = Math.min(0.09, Math.max(...sizes.map((s) => s[Math.floor(s.length * 0.9995)])))
   const byte = (v) => Math.max(0, Math.min(255, Math.round(v)))
-  const keys = new Uint8Array(KEYS.length * N * 8)
-  done.forEach((d, k) => {
-    for (let i = 0; i < N; i++) {
-      const o = (k * N + i) * 8
-      for (let a = 0; a < 3; a++) keys[o + a] = byte((d.delta[i * 3 + a] / reachOf) * 127 + 128)
-      keys[o + 3] = byte(d.light[i] * 63) * 4
-      for (let a = 0; a < 3; a++) keys[o + 4 + a] = byte(d.normal[i * 3 + a] * 127 + 128)
-    }
-  })
-  // Gegenüber der vorigen Haltung ablegen: Das packt sich viel kleiner.
-  for (let k = KEYS.length - 1; k > 0; k--)
-    for (let i = 0; i < N * 8; i++) keys[k * N * 8 + i] = (keys[k * N * 8 + i] - keys[(k - 1) * N * 8 + i]) & 255
-  // Byte für Byte nach Art sortieren, aus demselben Grund
-  const sorted = new Uint8Array(KEYS.length * N * 7)
-  for (let c = 0; c < 7; c++) for (let i = 0; i < KEYS.length * N; i++) sorted[c * KEYS.length * N + i] = keys[i * 8 + c]
-  // Auch Dreiecke und Orte stehen als Unterschied zum vorigen da, Byte für Byte sortiert.
+  // Dreiecke und Orte stehen als Unterschied zum vorigen da, Byte für Byte sortiert.
   const flatFaces = mesh.faces.flat()
   const T = flatFaces.length
   const index = new Uint8Array(T * 3)
@@ -418,18 +408,51 @@ if (!isMainThread) {
       spots[(c * 2 + 1) * N + i] = v >> 8
     }
   const bones = new Float32Array(BONES.flatMap((b) => [...bindBody[b].q, ...bindBody[b].p]))
-  const head = {
-    points: N, triangles: mesh.faces.length, bones: BONES.length, keys: WAYS, lo, span, reach: reachOf, hems: HEMS,
+  const target = (file) => (OUT ? `${OUT}/${file}` : new URL(`../src/body/${file}`, import.meta.url))
+  const save = (file, head, parts) => {
+    const json = Buffer.from(JSON.stringify(head))
+    const start = Buffer.alloc(4)
+    start.writeUInt32LE(json.length)
+    const pad = Buffer.alloc((4 - ((4 + json.length) % 4)) % 4, 32)
+    const raw = Buffer.concat([start, json, pad, ...parts.map((a) => Buffer.from(a.buffer, a.byteOffset, a.byteLength))])
+    const packed = gzipSync(raw, { level: 9 })
+    writeFileSync(target(file), packed)
+    return `${(packed.length / 1e6).toFixed(2)} MB`
   }
-  const json = Buffer.from(JSON.stringify(head))
-  const start = Buffer.alloc(4)
-  start.writeUInt32LE(json.length)
-  const pad = Buffer.alloc((4 - ((4 + json.length) % 4)) % 4, 32)
-  const raw = Buffer.concat([
-    start, json, pad,
-    ...[bones, index, spots, skin, sorted].map((a) => Buffer.from(a.buffer, a.byteOffset, a.byteLength)),
-  ])
-  const packed = gzipSync(raw, { level: 9 })
-  writeFileSync(new URL('../src/body/koerper.bin', import.meta.url), packed)
-  console.log('größte Korrektur', (reachOf * 1000).toFixed(0), 'mm ·', (raw.length / 1e6).toFixed(2), 'MB, gepackt', (packed.length / 1e6).toFixed(2), 'MB ·', ((Date.now() - began) / 1000).toFixed(1), 's')
+  // Netz und Haltungen gehören zusammen. Daran erkennt man, ob sie aus demselben Netz stammen.
+  const build = createHash('sha1').update(index).update(spots).update(skin).digest('hex').slice(0, 10)
+  if (CHOSEN && !OUT && existsSync(target('koerper.bin'))) {
+    const old = gunzipSync(readFileSync(target('koerper.bin')))
+    if (JSON.parse(old.subarray(4, 4 + old.readUInt32LE(0)).toString()).build !== build)
+      throw new Error('Die Form des Körpers hat sich geändert: Bitte alle Übungen neu rechnen (npm run body).')
+  }
+  console.log('Netz:', save('koerper.bin', { build, points: N, triangles: mesh.faces.length, bones: BONES.length, lo, span, hems: HEMS }, [bones, index, spots, skin]))
+
+  let from = 0
+  for (const name of NAMES) {
+    const ways = MOTIONS[name].keys
+    const own = done.slice(from, from + ways.length)
+    from += ways.length
+    const sizes = own.map((d) => Float32Array.from(d.delta, Math.abs).sort())
+    const reach = Math.min(0.14, Math.max(...sizes.map((s) => s[Math.floor(s.length * 0.9995)])))
+    const shape = new Uint8Array(ways.length * N * 8)
+    own.forEach((d, k) => {
+      for (let i = 0; i < N; i++) {
+        const o = (k * N + i) * 8
+        for (let a = 0; a < 3; a++) shape[o + a] = byte((d.delta[i * 3 + a] / reach) * 127 + 128)
+        shape[o + 3] = byte(d.light[i] * 63) * 4
+        for (let a = 0; a < 3; a++) shape[o + 4 + a] = byte(d.normal[i * 3 + a] * 127 + 128)
+      }
+    })
+    // Gegenüber der vorigen Haltung ablegen: Das packt sich viel kleiner.
+    for (let k = ways.length - 1; k > 0; k--)
+      for (let i = 0; i < N * 8; i++) shape[k * N * 8 + i] = (shape[k * N * 8 + i] - shape[(k - 1) * N * 8 + i]) & 255
+    // Byte für Byte nach Art sortieren, aus demselben Grund
+    const rows = ways.length * N
+    const sorted = new Uint8Array(rows * 7)
+    for (let c = 0; c < 7; c++) for (let i = 0; i < rows; i++) sorted[c * rows + i] = shape[i * 8 + c]
+    const size = save(`haltung-${name}.bin`, { build, points: N, keys: ways, reach }, [sorted])
+    console.log(`${name}: ${size} · größte Korrektur ${(reach * 1000).toFixed(0)} mm · tiefster Punkt (mm): ${own.map((d) => (d.low * 1000).toFixed(0)).join(' ')}`)
+  }
+  console.log('fertig nach', ((Date.now() - began) / 1000).toFixed(1), 's')
 }

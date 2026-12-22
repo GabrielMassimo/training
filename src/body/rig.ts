@@ -3,12 +3,14 @@
 // Achsen: y nach oben, z nach vorn (dorthin schaut er), +x ist SEINE linke Seite.
 // In der Grundstellung steht er aufrecht, die Arme hängen, alle Knochen sind ungedreht.
 
-import { add, chain, cross, dot, len, mul, qAxes, qInv, qMul, sub, unit, type Frame, type Quat, type Vec } from './math.ts'
+import { add, chain, cross, dot, len, mul, qAxes, qInv, qMul, sub, turn, unit, type Frame, type Quat, type Vec } from './math.ts'
 
 export const BONES = [
   'pelvis', 'spine', 'chest', 'neck', 'head',
   'clavL', 'clavR', 'armL', 'armR', 'foreL', 'foreR', 'handL', 'handR',
   'thighL', 'thighR', 'shinL', 'shinR', 'footL', 'footR',
+  'knuckleL', 'knuckleR', 'fingerL', 'fingerR',
+  'hem',
 ] as const
 export type Bone = (typeof BONES)[number]
 export const boneIndex = Object.fromEntries(BONES.map((b, i) => [b, i])) as Record<Bone, number>
@@ -18,6 +20,8 @@ const PARENT: Record<Bone, Bone | null> = {
   clavL: 'chest', clavR: 'chest', armL: 'clavL', armR: 'clavR',
   foreL: 'armL', foreR: 'armR', handL: 'foreL', handR: 'foreR',
   thighL: 'pelvis', thighR: 'pelvis', shinL: 'thighL', shinR: 'thighR', footL: 'shinL', footR: 'shinR',
+  knuckleL: 'handL', knuckleR: 'handR', fingerL: 'knuckleL', fingerR: 'knuckleR',
+  hem: 'pelvis',
 }
 
 export const THIGH = 0.43
@@ -33,6 +37,9 @@ const left: Partial<Record<Bone, Vec>> = {
   thighL: [0.09, 0.92, 0],
   shinL: [0.09, 0.92 - THIGH, 0],
   footL: [0.09, 0.92 - THIGH - SHIN, 0],
+  // Die vier Finger beugen sich gemeinsam: am Grundgelenk und in der Mitte. Der Daumen gehört zur Hand.
+  knuckleL: [0.18, 0.804, -0.018],
+  fingerL: [0.178, 0.768, -0.018],
 }
 /** Wo jedes Gelenk in der Grundstellung liegt */
 export const JOINT = {
@@ -41,6 +48,8 @@ export const JOINT = {
   chest: [0, 1.2, -0.02],
   neck: [0, 1.462, -0.028],
   head: [0, 1.56, -0.01],
+  // Der untere Saum des Hemds. Er sitzt hinten am Becken fest und rutscht vorn hoch, wenn sich die Hüfte beugt.
+  hem: [0, 0.893, -0.1],
   ...left,
   ...Object.fromEntries(
     Object.entries(left).map(([b, p]) => [b.replace(/L$/, 'R'), [-p[0], p[1], p[2]]]),
@@ -60,9 +69,9 @@ const STILL: Quat = [0, 0, 0, 1]
 export interface Pose {
   root: Vec
   turn: Partial<Record<Bone, Quat>>
-  /** Wohin Hand- und Fußgelenke zeigen. Arme und Beine richten sich danach. */
+  /** Wo Hand- und Fußgelenke sind. Arme und Beine richten sich danach. `curl` = so weit sind die Finger gebeugt, in Grad */
   legs: Record<'L' | 'R', { ankle: Vec; pole: Vec; foot: Quat }>
-  arms: Record<'L' | 'R', { wrist: Vec; pole: Vec; hand: Quat }>
+  arms: Record<'L' | 'R', { wrist: Vec; pole: Vec; hand: Quat; curl?: [number, number] }>
 }
 
 export type Body = Record<Bone, Frame>
@@ -92,7 +101,7 @@ const aim = (p: Vec, to: Vec, axis: Vec): Frame => {
 export function setBody(pose: Pose): Body {
   const body = {} as Body
   body.pelvis = { p: pose.root, q: pose.turn.pelvis ?? STILL }
-  for (const b of ['spine', 'chest', 'neck', 'head', 'clavL', 'clavR'] as const)
+  for (const b of ['spine', 'chest', 'neck', 'head', 'clavL', 'clavR', 'hem'] as const)
     body[b] = chain(body[PARENT[b] as Bone], { p: OFFSET[b], q: pose.turn[b] ?? STILL })
   for (const s of ['L', 'R'] as const) {
     const leg = pose.legs[s]
@@ -116,6 +125,10 @@ export function setBody(pose: Pose): Body {
     const twist = 2 * Math.atan2(rel[1], rel[3])
     const half = (Math.atan2(Math.sin(twist), Math.cos(twist)) * 0.5) / 2
     body[`fore${s}`] = { p: fore.p, q: qMul(fore.q, [0, Math.sin(half), 0, Math.cos(half)]) }
+    const [knuckle, finger] = arm.curl ?? [0, 0]
+    const inward = (deg: number): Quat => turn([0, 0, 1], s === 'L' ? -deg : deg)
+    body[`knuckle${s}`] = chain(body[`hand${s}`], { p: OFFSET[`knuckle${s}`], q: inward(knuckle) })
+    body[`finger${s}`] = chain(body[`knuckle${s}`], { p: OFFSET[`finger${s}`], q: inward(finger) })
   }
   return body
 }

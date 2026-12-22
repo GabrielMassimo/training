@@ -2,12 +2,12 @@ import { useEffect, useRef, useState } from 'react'
 import { saveStretchRound } from '../actions'
 import { Dialog } from '../Dialog'
 import { StretchFigure } from '../StretchFigure'
+import { motionOf, repeats, StretchStage } from '../StretchStage'
 import { formatClock, formatLongDate } from '../format'
 import { DrawnCheck } from '../motion'
 import { MIN_ROUND_SECONDS, STEPS, STRETCHES } from '../stretching'
 import { playTone, unlockTone } from '../tone'
 import { useAwake } from '../useAwake'
-import { Stretch3D } from './Stretch3D'
 
 /** prep = Zeit zum Einrichten, hold = es wird gedehnt */
 type Phase = 'prep' | 'hold'
@@ -77,8 +77,11 @@ export function Stretching({ onClose }: Props) {
   // Der gültige Stand. Jede Änderung rechnet von hier aus, nicht vom Stand auf dem Bildschirm.
   const current = useRef(run)
   const resumeAfterAsk = useRef(false)
-  // true = Die 3D-Ansicht der Übung liegt über der Runde, der Timer hält solange an.
-  const [viewing, setViewing] = useState(false)
+  // Welcher Text zur Figur gerade gilt, und wie oft die Übung noch einmal gezeigt wurde
+  const [part, setPart] = useState(0)
+  const [again, setAgain] = useState(0)
+  // true = Das Gerät kann die 3D-Figur nicht zeigen, dann steht dort die gezeichnete.
+  const [flat, setFlat] = useState(false)
   const saved = useRef(false)
 
   const change = (next: Run) => {
@@ -184,15 +187,12 @@ export function Stretching({ onClose }: Props) {
     if (resumeAfterAsk.current) resume()
   }
 
-  const openView = () => {
-    resumeAfterAsk.current = current.current.endsAt !== null
-    pause()
-    setViewing(true)
-  }
-
-  const closeView = () => {
-    setViewing(false)
-    if (resumeAfterAsk.current) resume()
+  /** Wo die Uhr im laufenden Abschnitt steht. Danach richtet sich die Figur. */
+  const clock = () => {
+    const r = current.current
+    const all = phaseMs(r.index, r.phase)
+    const passed = all - Math.min(all, remaining(r, Date.now()))
+    return r.phase === 'prep' ? { prep: passed, hold: 0 } : { prep: phaseMs(r.index, 'prep'), hold: Math.max(1, passed) }
   }
 
   if (finished) {
@@ -254,15 +254,11 @@ export function Stretching({ onClose }: Props) {
       ? 'Danach: andere Seite'
       : `Danach: ${after.stretch.name}`
 
-  if (viewing) {
-    return (
-      <Stretch3D
-        step={step}
-        action={resumeAfterAsk.current ? 'Weiter dehnen' : 'Zurück zur Übung'}
-        onClose={closeView}
-      />
-    )
-  }
+  const motion = motionOf(run.index)
+  const texts = motion.texts(step.second)
+  // Erst wenn die Figur in der Dehnung ist, gibt es etwas noch einmal zu zeigen.
+  const repeatable = !flat && !repeats(run.index)
+  const canRepeat = !prep && step.seconds * 1000 - leftMs > motion.settled
 
   return (
     <main className="wn wn-stretch">
@@ -279,19 +275,25 @@ export function Stretching({ onClose }: Props) {
         </div>
       </header>
 
-      <div className="wn-st-body">
-        {/* Mit jedem Abschnitt neu: Die Figur beginnt wieder in der lockeren Haltung. */}
-        <StretchFigure
-          key={run.index}
-          id={step.stretch.id}
-          running={running}
-          second={step.second}
-        />
+      <div className="wn-st-body wn-st-show">
+        {flat ? (
+          // Mit jedem Abschnitt neu: Die Figur beginnt wieder in der lockeren Haltung.
+          <StretchFigure key={run.index} id={step.stretch.id} running={running} second={step.second} />
+        ) : (
+          <StretchStage
+            index={run.index}
+            running={running}
+            clock={clock}
+            again={again}
+            onPart={setPart}
+            onFail={() => setFlat(true)}
+          />
+        )}
         <div className="wn-st-feel">
           <p>Dehnt: {step.stretch.feel}</p>
-          {step.stretch.has3d && (
-            <button type="button" onClick={openView}>
-              In 3D ansehen
+          {repeatable && (
+            <button type="button" className={canRepeat ? undefined : 'is-gone'} onClick={() => setAgain(again + 1)}>
+              Noch einmal zeigen
             </button>
           )}
         </div>
@@ -309,13 +311,17 @@ export function Stretching({ onClose }: Props) {
           {shortClock(seconds)}
         </p>
 
-        <div className="wn-wk-tips wn-st-tips">
-          <ul>
-            {step.stretch.tips.map((tip) => (
-              <li key={tip}>{tip}</li>
-            ))}
-          </ul>
-        </div>
+        {flat ? (
+          <div className="wn-wk-tips wn-st-tips">
+            <ul>
+              {step.stretch.tips.map((tip) => (
+                <li key={tip}>{tip}</li>
+              ))}
+            </ul>
+          </div>
+        ) : (
+          <p className="wn-st-text">{texts[Math.min(part, texts.length - 1)]}</p>
+        )}
         <p className="wn-detail wn-st-after">{afterText}</p>
 
         {/* Für Vorlese-Funktionen: sagt bei jedem Wechsel an, was jetzt kommt. */}

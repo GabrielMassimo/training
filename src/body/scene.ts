@@ -1,35 +1,43 @@
 // Zeichnet den 3D-Körper mit WebGL 2, so als wäre jedes Bild mit dem Bleistift gezeichnet:
 // Umriss, Schraffur für die Schatten, Papierkorn. Farbig ist nur die gedehnte Stelle.
 // Die Striche haften am Körper und drehen sich mit ihm, sonst liefe er durch ein stehendes Muster.
-// Ohne Zusatzbibliothek. Das Netz kommt aus src/body/koerper.bin (gebaut von scripts/make-body.mjs),
-// die Haltung aus src/body/lunge.ts. Die Farben liest die Szene aus src/walnut.css.
+// Ohne Zusatzbibliothek. Das Netz kommt aus src/body/koerper.bin, seine Form in den Haltungen einer
+// Übung aus src/body/haltung-….bin (beides baut scripts/make-body.mjs), die Bewegung aus
+// src/body/motions.ts. Die Farben liest die Szene aus src/walnut.css.
 
 import { JOINT, BONES, type Body, type Bone } from './rig.ts'
 import { add, clamp01, cross, dot, lookAt, matMul, mul, ortho, perspective, qInv, qMul, qRot, sub, toWorld, unit, type Frame, type Mat4, type Quat, type Vec } from './math.ts'
+import type { Motion } from './motion.ts'
 
 interface Head {
   points: number
   triangles: number
   bones: number
-  keys: number[]
+  /** Daran erkennt man, ob Netz und Haltungen zusammengehören. */
+  build: string
   lo: Vec
   span: number
-  reach: number
   /** Säume von Hemd und Shorts, in der Grundstellung */
   hems: { bone: Bone; at: Vec; dir: Vec; radius: number }[]
 }
-export interface Model {
+export interface Mesh {
   head: Head
   bind: Frame[]
   index: Uint32Array
   place: Uint16Array
   skin: Uint8Array
+}
+/** Die genaue Form des Körpers an festen Punkten des Wegs einer Übung */
+export interface Poses {
+  build: string
+  keys: number[]
+  reach: number
   /** Je Haltung und Punkt: Korrektur (3), Licht (1), Senkrechte (3), frei (1) */
-  keys: Uint8Array
+  shape: Uint8Array
 }
 
-/** Lädt den Körper. Die Datei ist gepackt und gehört zur App, liegt also auch ohne Netz bereit. */
-export async function loadModel(url: string): Promise<Model> {
+/** Lädt eine Datei des Körpers. Sie ist gepackt und gehört zur App, liegt also auch ohne Netz bereit. */
+async function open<T>(url: string) {
   const answer = await fetch(url)
   if (!answer.ok || !answer.body) throw new Error('Körper nicht gefunden')
   let raw = await answer.arrayBuffer()
@@ -41,7 +49,7 @@ export async function loadModel(url: string): Promise<Model> {
     ).arrayBuffer()
   }
   const size = new DataView(raw).getUint32(0, true)
-  const head = JSON.parse(new TextDecoder().decode(new Uint8Array(raw, 4, size))) as Head
+  const head = JSON.parse(new TextDecoder().decode(new Uint8Array(raw, 4, size))) as T
   let at = 4 + size
   at += (4 - (at % 4)) % 4
   const take = (bytes: number) => {
@@ -49,6 +57,11 @@ export async function loadModel(url: string): Promise<Model> {
     at += bytes
     return from
   }
+  return { raw, head, take }
+}
+
+export async function loadMesh(url: string): Promise<Mesh> {
+  const { raw, head, take } = await open<Head>(url)
   const n = head.points
   const f = new Float32Array(raw, take(head.bones * 28), head.bones * 7)
   // Dreiecke und Orte stehen als Unterschied zum vorigen da, Byte für Byte sortiert.
@@ -65,27 +78,33 @@ export async function loadModel(url: string): Promise<Model> {
     for (let i = 0; i < n; i++)
       place[i * 4 + c] = (i ? place[i * 4 - 4 + c] : 0) + spots[c * 2 * n + i] + (spots[(c * 2 + 1) * n + i] << 8)
   const skin = new Uint8Array(raw, take(n * 8), n * 8)
-  const rows = head.keys.length * n
-  const sorted = new Uint8Array(raw, take(rows * 7), rows * 7)
-  const keys = new Uint8Array(rows * 8)
-  for (let c = 0; c < 7; c++) for (let i = 0; i < rows; i++) keys[i * 8 + c] = sorted[c * rows + i]
-  // Jede Haltung steht als Unterschied zur vorigen in der Datei.
-  for (let i = n * 8; i < keys.length; i++) keys[i] = (keys[i] + keys[i - n * 8]) & 255
   const bind = Array.from({ length: head.bones }, (_, b): Frame => ({
     q: [f[b * 7], f[b * 7 + 1], f[b * 7 + 2], f[b * 7 + 3]],
     p: [f[b * 7 + 4], f[b * 7 + 5], f[b * 7 + 6]],
   }))
-  return { head, bind, index, place, skin, keys }
+  return { head, bind, index, place, skin }
+}
+
+export async function loadPoses(url: string): Promise<Poses> {
+  const { raw, head, take } = await open<{ build: string; points: number; keys: number[]; reach: number }>(url)
+  const n = head.points
+  const rows = head.keys.length * n
+  const sorted = new Uint8Array(raw, take(rows * 7), rows * 7)
+  const shape = new Uint8Array(rows * 8)
+  for (let c = 0; c < 7; c++) for (let i = 0; i < rows; i++) shape[i * 8 + c] = sorted[c * rows + i]
+  // Jede Haltung steht als Unterschied zur vorigen in der Datei.
+  for (let i = n * 8; i < shape.length; i++) shape[i] = (shape[i] + shape[i - n * 8]) & 255
+  return { build: head.build, keys: head.keys, reach: head.reach, shape }
 }
 
 export interface View {
   body: Body
-  /** Punkt des Wegs, siehe LUNGE_KEYS */
+  /** Punkt des Wegs, siehe `keys` der Übung */
   way: number
   /** 0 = ausgeatmet, 1 = eingeatmet */
   breath: number
-  /** Wie stark die gedehnte Stelle leuchtet, 0 bis 1 */
-  glow: number
+  /** Wie stark die beiden gedehnten Stellen leuchten, 0 bis 1 */
+  glow: [number, number]
   /** Blickrichtung in Grad: um die Figur herum und von oben */
   around: number
   above: number
@@ -96,6 +115,8 @@ export interface View {
   mirrored: boolean
 }
 export interface Scene {
+  /** Stellt die Szene auf eine Übung ein. Danach gilt `draw` für sie. */
+  use: (motion: Motion, poses: Poses) => void
   draw: (view: View) => void
   /** Zeichnet ab jetzt gröber, für Geräte, die sonst nicht mitkommen. false = gröber geht es nicht */
   coarser: () => boolean
@@ -109,6 +130,20 @@ const MIN_RATIO = 2
 const RATIOS = [3, 2, 1.5]
 const NEAR = 0.3
 const FAR = 30
+/** So viele Stücke kann die leuchtende Stelle haben. */
+const GLOWS = 4
+/** Ecken und Senkrechte einer Kiste, sechs Seiten zu je zwei Dreiecken: 0 = die eine, 1 = die andere Ecke */
+const BOX = [0, 1, 2].flatMap((axis) =>
+  [0, 1].flatMap((end) =>
+    [[0, 0], [1, 0], [1, 1], [0, 0], [1, 1], [0, 1]].map(([a, b]) => {
+      const at = [0, 0, 0]
+      at[axis] = end
+      at[(axis + 1) % 3] = a
+      at[(axis + 2) % 3] = b
+      return { at, axis }
+    }),
+  ),
+)
 
 /**
  * An welchen Knochen die Striche eines Teils haften, von einem Ende zum anderen.
@@ -323,8 +358,11 @@ ${NOISE}
 ${HATCH}
 ${LIGHT}
 uniform vec3 uRight, uUp;
-uniform vec3 uGlowA, uGlowB, uGlowC, uGlowD;
-uniform float uGlow, uFlip2, uPx;
+/** Die leuchtende Stelle: Anfang und Radius, Ende und Stärke, worauf sie zu sehen ist */
+uniform vec4 uGlowA[${GLOWS}];
+uniform vec4 uGlowB[${GLOWS}];
+uniform int uGlowOn[${GLOWS}];
+uniform float uFlip2, uPx;
 uniform vec3 uFace;
 uniform vec4 uHemAt[5];
 uniform vec3 uHemDir[5];
@@ -377,13 +415,14 @@ void main() {
     }
   }
 
-  // Die gedehnte Stelle. Am Hemd ist sie kürzer als an der Hose, sonst sähe sie aus wie ein Ball.
+  // Die gedehnte Stelle. Wo zwei Stücke aneinanderstoßen, gehen sie weich ineinander über.
   float glow = 0.0;
-  if (shirt) glow = clamp(1.0 - toLine(vBind, uGlowA, uGlowD) / 0.088, 0.0, 1.0);
-  if (shorts) {
-    float d1 = toLine(vBind, uGlowA, uGlowB), d2 = toLine(vBind, uGlowB, uGlowC) + 0.004;
-    float join = max(0.04 - abs(d1 - d2), 0.0) / 0.04;
-    glow = clamp(1.0 - (min(d1, d2) - join * join * 0.01) / 0.085, 0.0, 1.0);
+  int skinOf = shirt ? 1 : shorts ? 2 : vPart > 5 ? 4 : vPart > 1 ? 8 : 0;
+  for (int i = 0; i < ${GLOWS}; i++) {
+    if ((uGlowOn[i] & skinOf) == 0) continue;
+    float g = clamp(1.0 - toLine(vBind, uGlowA[i].xyz, uGlowB[i].xyz) / uGlowA[i].w, 0.0, 1.0) * uGlowB[i].w;
+    float join = max(0.4 - abs(g - glow), 0.0) / 0.4;
+    glow = max(g, glow) + (g > 0.0 && glow > 0.0 ? join * join * 0.1 * min(1.0, min(g, glow) * 5.0) : 0.0);
   }
 
   // Wie dunkel die Stelle ist: die eigene Farbe, dazu der Schatten
@@ -409,7 +448,7 @@ void main() {
   if (f > 0.35) lead = max(lead, hatch(held(uChain[vPart][low + 1], bend), tone, angles) * smoothstep(0.35, 0.5, f));
 
   layer0 = vec4(vec2(dot(n, uRight), dot(n, uUp)) * 0.5 + 0.5, soft3(vBind * 15.0 + 3.0), ink);
-  layer1 = vec4(id / 16.0, lead, glow * uGlow, tone * 0.5);
+  layer1 = vec4(id / 16.0, lead, min(glow, 1.0), tone * 0.5);
 }`
 
 const FLOOR_VERTEX = /* glsl */ `#version 300 es
@@ -435,17 +474,52 @@ ${HATCH}
 ${LIGHT}
 uniform float uPx;
 uniform vec2 uMiddle;
+/** Matte: Mitte (z), halbe Breite und Länge. Breite 0 = keine Matte */
+uniform vec3 uMat;
 void main() {
   // Die Matte: ein Rechteck mit runden Ecken, der Rand etwas unruhig
-  vec2 q = abs(vPos.xz - vec2(0.0, 0.09)) - vec2(0.295, 0.895);
+  vec2 q = abs(vPos.xz - vec2(0.0, uMat.x)) - uMat.yz + 0.035;
   float edge = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - 0.035;
   edge += (soft(vPos.xz * 4.0 + 20.0) - 0.5) * 0.016;
-  bool mat = edge < 0.0;
+  bool mat = uMat.y > 0.0 && edge < 0.0;
   float dark = 1.0 - mix(1.0, sunlight(vLight, 3.5), smoothstep(1.9, 1.5, length(vPos.xz)));
   float tone = mat ? 0.1 + dark * 0.5 : dark * 0.3;
   float lead = tone > 0.01 ? hatch(gl_FragCoord.xy / uPx - uMiddle, tone, vec3(0.12, 0.3, 0.6)) : 0.0;
   layer0 = vec4(0.5, 0.5, soft(vPos.xz * 15.0), 0.0);
   layer1 = vec4(mat ? 9.0 / 16.0 : 0.0, lead, 0.0, tone * 0.5);
+}`
+
+// Der Türrahmen: nur Umriss und ein wenig Schraffur, damit die Figur die Hauptsache bleibt
+const BOX_VERTEX = /* glsl */ `#version 300 es
+precision highp float;
+layout(location = 0) in vec3 aSpot;
+layout(location = 1) in float aAxis;
+uniform mat4 uView;
+uniform float uFlip;
+out vec3 vPos;
+flat out int vAxis;
+${NOISE}
+void main() {
+  vPos = aSpot * vec3(uFlip, 1.0, 1.0);
+  vAxis = int(aAxis + 0.5);
+  gl_Position = uView * vec4(vPos + (soft3(aSpot * 9.0) - 0.5) * 0.006, 1.0);
+}`
+
+const BOX_FRAGMENT = /* glsl */ `#version 300 es
+precision highp float;
+in vec3 vPos;
+flat in int vAxis;
+layout(location = 0) out vec4 layer0;
+layout(location = 1) out vec4 layer1;
+${NOISE}
+${HATCH}
+uniform float uPx;
+uniform vec2 uMiddle;
+void main() {
+  float tone = vAxis == 0 ? 0.34 : vAxis == 1 ? 0.05 : 0.1;
+  float lead = hatch(gl_FragCoord.xy / uPx - uMiddle, tone, vec3(1.35, 0.9, 0.4));
+  layer0 = vec4(0.5, 0.5, soft3(vPos * 6.0), 0.0);
+  layer1 = vec4(float(10 + vAxis) / 16.0, lead, 0.0, tone * 0.5);
 }`
 
 const SCREEN_VERTEX = /* glsl */ `#version 300 es
@@ -477,10 +551,10 @@ void main() {
   edge = vec4(0.0, 0.0, texelFetch(uLayer0, c, 0).b, 0.0);
   ivec2 way[4] = ivec2[4](ivec2(1, 0), ivec2(0, 1), ivec2(1, 1), ivec2(1, -1));
   if (!isBody(id)) {
-    // Rand der Matte
+    // Rand der Matte und Kanten des Türrahmens
     for (int i = 0; i < 2; i++) {
       int j = idAt(c + way[i]);
-      if (j != id && !isBody(j)) edge.g = 0.6;
+      if (j != id && !isBody(j)) edge.g = max(id, j) > 9 ? 0.85 : 0.6;
     }
     return;
   }
@@ -490,7 +564,9 @@ void main() {
     int a = idAt(c + way[i]), b = idAt(c - way[i]);
     float za = farAt(c + way[i]), zb = farAt(c - way[i]);
     if (i < 2) {
-      if (!isBody(a) || !isBody(b)) edge.r = 1.0;
+      // Verdeckt der Türrahmen den Körper, gehört die Linie zum Rahmen und ist kein Umriss.
+      if ((!isBody(a) && !(a > 9 && za < z)) || (!isBody(b) && !(b > 9 && zb < z))) edge.r = 1.0;
+      else if (a > 9 || b > 9) edge.g = 0.85;
       if ((isBody(a) && a != id && z < za) || (isBody(b) && b != id && z < zb)) edge.g = 1.0;
       if (a == id && b == id) edge.g = max(edge.g, smoothstep(0.006, 0.013, za + zb - 2.0 * z));
     }
@@ -596,17 +672,15 @@ const COLORS = {
   uGlowColor: '--wn-glow',
 }
 
-/**
- * Bereitet alles zum Zeichnen vor. Liefert null, wenn das Gerät kein WebGL 2 kann.
- * `main` ist die Haltung, auf die es ankommt: Dort liegen die Striche genau so, wie sie entworfen sind.
- */
-export function createScene(canvas: HTMLCanvasElement, model: Model, main: Body): Scene | null {
+/** Bereitet alles zum Zeichnen vor. Liefert null, wenn das Gerät kein WebGL 2 kann. */
+export function createScene(canvas: HTMLCanvasElement, model: Mesh): Scene | null {
   const gl = canvas.getContext('webgl2', { antialias: false, alpha: false, powerPreference: 'high-performance' })
   if (!gl) return null
   const { head } = model
   const body = build(gl, BODY_VERTEX, BODY_FRAGMENT)
   const cast = build(gl, SHADOW_VERTEX, SHADOW_FRAGMENT)
   const floor = build(gl, FLOOR_VERTEX, FLOOR_FRAGMENT)
+  const props = build(gl, BOX_VERTEX, BOX_FRAGMENT)
   const edges = build(gl, SCREEN_VERTEX, EDGE_FRAGMENT)
   const paper = build(gl, SCREEN_VERTEX, PAPER_FRAGMENT)
 
@@ -629,6 +703,7 @@ export function createScene(canvas: HTMLCanvasElement, model: Model, main: Body)
   gl.enableVertexAttribArray(2)
   gl.vertexAttribPointer(2, 4, gl.UNSIGNED_BYTE, true, 8, 4)
   // Wo ein Punkt in der Kette seines Teils liegt: 0, 1 oder 2, am Gelenk dazwischen
+  const nameOf = (bone: number) => BONES[bone].replace(/^(knuckle|finger)/, 'hand') as Bone
   const levels = new Float32Array(head.points)
   for (let i = 0; i < head.points; i++) {
     const chain = CHAINS[model.place[i * 4 + 3] & 255]
@@ -636,7 +711,7 @@ export function createScene(canvas: HTMLCanvasElement, model: Model, main: Body)
     const other = chain[1] === 'spine' || chain[1] === 'pelvis' ? 1 : 0
     let all = 0
     for (let k = 0; k < 4; k++) {
-      const found = chain.indexOf(BONES[model.skin[i * 8 + k]])
+      const found = chain.indexOf(nameOf(model.skin[i * 8 + k]))
       const weight = model.skin[i * 8 + 4 + k]
       levels[i] += (found < 0 ? other : found) * weight
       all += weight
@@ -647,6 +722,15 @@ export function createScene(canvas: HTMLCanvasElement, model: Model, main: Body)
   gl.enableVertexAttribArray(3)
   gl.vertexAttribPointer(3, 1, gl.FLOAT, false, 0, 0)
   buffer(gl.ELEMENT_ARRAY_BUFFER, model.index)
+  const boxArray = gl.createVertexArray()
+  gl.bindVertexArray(boxArray)
+  const boxes = gl.createBuffer()
+  buffers.push(boxes)
+  gl.bindBuffer(gl.ARRAY_BUFFER, boxes)
+  gl.enableVertexAttribArray(0)
+  gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 16, 0)
+  gl.enableVertexAttribArray(1)
+  gl.vertexAttribPointer(1, 1, gl.FLOAT, false, 16, 12)
   gl.bindVertexArray(null)
 
   const texture = (unit: number, filter: number) => {
@@ -658,12 +742,7 @@ export function createScene(canvas: HTMLCanvasElement, model: Model, main: Body)
     for (const name of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, name, gl.CLAMP_TO_EDGE)
     return t
   }
-  texture(0, gl.NEAREST)
-  const texels = model.keys.length / 4
-  const rows = Math.ceil(texels / WIDTH)
-  const filled = new Uint8Array(WIDTH * rows * 4)
-  filled.set(model.keys)
-  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, WIDTH, rows, 0, gl.RGBA, gl.UNSIGNED_BYTE, filled)
+  const shapes = texture(0, gl.NEAREST)
 
   const depth = texture(2, gl.LINEAR)
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.DEPTH_COMPONENT24, SHADOW, SHADOW, 0, gl.DEPTH_COMPONENT, gl.UNSIGNED_INT, null)
@@ -707,12 +786,6 @@ export function createScene(canvas: HTMLCanvasElement, model: Model, main: Body)
   // Feste Punkte am Körper, in der Haltung, in der das Netz gebaut ist
   const bindAt = (bone: (typeof BONES)[number], rest: Vec): Vec =>
     toWorld(model.bind[BONES.indexOf(bone)], sub(rest, JOINT[bone]))
-  // Der Hüftbeuger der linken Seite: von der Leiste über die Hüfte bis zur Mitte des Oberschenkels
-  const glowA = bindAt('pelvis', [0.122, 0.985, 0.1])
-  const glowB = bindAt('thighL', [0.108, 0.88, 0.085])
-  const glowC = bindAt('thighL', [0.106, 0.745, 0.085])
-  // Am Hemd läuft die Stelle schräg nach unten bis zum Saum.
-  const glowD = bindAt('pelvis', [0.088, 0.87, 0.125])
   const face = bindAt('head', [0, 1.6425, -0.01])
   const hemAt = head.hems.flatMap((h) => [...bindAt(h.bone, h.at), h.radius])
   const hemDir = head.hems.flatMap((h) => qRot(model.bind[BONES.indexOf(h.bone)].q, h.dir))
@@ -744,15 +817,19 @@ export function createScene(canvas: HTMLCanvasElement, model: Model, main: Body)
     })
   }
 
+  // Was zur eingestellten Übung gehört
+  let now: { motion: Motion; keys: number[]; reach: number; main: Body; glowA: number[]; glowB: Vec[]; corners: number } | null = null
+
   const useBody = (p: typeof body, view: View, key: number, mix: number, matrix: Mat4) => {
+    if (!now) return
     gl.useProgram(p.program)
     gl.uniform4fv(p.at('uBones'), bones)
     gl.uniform1i(p.at('uKeys'), 0)
-    gl.uniform2i(p.at('uKey'), key, Math.min(key + 1, head.keys.length - 1))
+    gl.uniform2i(p.at('uKey'), key, Math.min(key + 1, now.keys.length - 1))
     gl.uniform1f(p.at('uMix'), mix)
     gl.uniform1i(p.at('uCount'), head.points)
     gl.uniform4f(p.at('uBox'), head.lo[0], head.lo[1], head.lo[2], head.span)
-    gl.uniform1f(p.at('uReach'), head.reach)
+    gl.uniform1f(p.at('uReach'), now.reach)
     gl.uniform1f(p.at('uBreath'), view.breath)
     gl.uniform1f(p.at('uFlip'), view.mirrored ? -1 : 1)
     gl.uniformMatrix4fv(p.at('uView'), false, matrix)
@@ -761,6 +838,30 @@ export function createScene(canvas: HTMLCanvasElement, model: Model, main: Body)
 
   let grade = 0
   return {
+    use(motion, poses) {
+      if (poses.build !== head.build) throw new Error('Haltungen passen nicht zum Körper')
+      const rows = Math.ceil(poses.shape.length / 4 / WIDTH)
+      const filled = new Uint8Array(WIDTH * rows * 4)
+      filled.set(poses.shape)
+      gl.activeTexture(gl.TEXTURE0)
+      gl.bindTexture(gl.TEXTURE_2D, shapes)
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, WIDTH, rows, 0, gl.RGBA, gl.UNSIGNED_BYTE, filled)
+      const corners = (motion.boxes ?? []).flatMap((box) =>
+        BOX.flatMap(({ at, axis }) => [...at.map((end, i) => box[end][i]), axis]),
+      )
+      gl.bindBuffer(gl.ARRAY_BUFFER, boxes)
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(corners), gl.STATIC_DRAW)
+      now = {
+        motion,
+        keys: poses.keys,
+        reach: poses.reach,
+        // Auf diese Haltung kommt es an: Dort liegen die Striche genau so, wie sie entworfen sind.
+        main: motion.body(motion.end, 0),
+        glowA: motion.glows.flatMap((g) => [...bindAt(...g.from), g.radius]),
+        glowB: motion.glows.map((g) => bindAt(...g.to)),
+        corners: corners.length / 4,
+      }
+    },
     coarser() {
       if (grade === RATIOS.length - 1) return false
       grade++
@@ -770,15 +871,16 @@ export function createScene(canvas: HTMLCanvasElement, model: Model, main: Body)
       const ratio = Math.min(RATIOS[grade], Math.max(MIN_RATIO, window.devicePixelRatio || 1))
       const w = Math.round(canvas.clientWidth * ratio)
       const h = Math.round(canvas.clientHeight * ratio)
-      if (w === 0 || h === 0 || gl.isContextLost()) return
+      if (!now || w === 0 || h === 0 || gl.isContextLost()) return
+      const { motion, keys, main } = now
       if (canvas.width !== w || canvas.height !== h) {
         canvas.width = w
         canvas.height = h
       }
       setBones(view.body)
-      let key = head.keys.length - 2
-      while (key > 0 && head.keys[key] > view.way) key--
-      const mix = clamp01((view.way - head.keys[key]) / (head.keys[key + 1] - head.keys[key]))
+      let key = keys.length - 2
+      while (key > 0 && keys[key] > view.way) key--
+      const mix = clamp01((view.way - keys[key]) / (keys[key + 1] - keys[key]))
 
       const a = (view.around * Math.PI) / 180
       const b = (view.above * Math.PI) / 180
@@ -790,8 +892,8 @@ export function createScene(canvas: HTMLCanvasElement, model: Model, main: Body)
       const flip = view.mirrored ? -1 : 1
       const turn = 0.6 * Math.sin(a * flip) - 0.55
       const sun = unit([Math.sin(turn) * 0.75 * flip, 1.0, Math.cos(turn) * 0.75])
-      const middle: Vec = [0, 0.45, 0.1]
-      const lamp = matMul(ortho(1.12, 0.5, 6), lookAt(add(middle, mul(sun, 3)), middle))
+      const { middle, half } = motion.shade
+      const lamp = matMul(ortho(half, 0.5, 6), lookAt(add(middle, mul(sun, 3)), middle))
 
       // Wo jeder Knochen im Bild steht und wie weit er sich gegenüber der wichtigsten Haltung gedreht hat
       const ahead = unit(sub(eye, target))
@@ -811,7 +913,7 @@ export function createScene(canvas: HTMLCanvasElement, model: Model, main: Body)
         const angle = 2 * Math.atan2(dot([q[0], q[1], q[2]], axis) * s, q[3] * s) * flip
         held.set([...onPaper([at[0] * flip, at[1], at[2]]), Math.cos(angle), Math.sin(angle)], i * 4)
       })
-      const mid = onPaper([0, 0, 0.09])
+      const mid = onPaper([0, 0, motion.mat?.z ?? 0])
 
       gl.enable(gl.DEPTH_TEST)
       gl.disable(gl.CULL_FACE)
@@ -838,11 +940,14 @@ export function createScene(canvas: HTMLCanvasElement, model: Model, main: Body)
       shared(body)
       gl.uniform3fv(body.at('uRight'), right)
       gl.uniform3fv(body.at('uUp'), above)
-      gl.uniform3fv(body.at('uGlowA'), glowA)
-      gl.uniform3fv(body.at('uGlowB'), glowB)
-      gl.uniform3fv(body.at('uGlowC'), glowC)
-      gl.uniform3fv(body.at('uGlowD'), glowD)
-      gl.uniform1f(body.at('uGlow'), view.glow)
+      const glows = motion.glows
+      const spare = Array.from({ length: GLOWS - glows.length }, () => 0)
+      gl.uniform4fv(body.at('uGlowA'), [...now.glowA, ...spare.flatMap(() => [0, 0, 0, 1])])
+      gl.uniform4fv(body.at('uGlowB'), [
+        ...glows.flatMap((g, i) => [...now!.glowB[i], view.glow[g.group ?? 0]]),
+        ...spare.flatMap(() => [0, 0, 0, 0]),
+      ])
+      gl.uniform1iv(body.at('uGlowOn'), [...glows.map((g) => g.on), ...spare])
       gl.uniform1f(body.at('uFlip2'), flip)
       gl.uniform3fv(body.at('uFace'), face)
       gl.uniform4fv(body.at('uHemAt'), hemAt)
@@ -857,8 +962,20 @@ export function createScene(canvas: HTMLCanvasElement, model: Model, main: Body)
       shared(floor)
       gl.uniformMatrix4fv(floor.at('uView'), false, camera)
       gl.uniform2fv(floor.at('uMiddle'), mid)
+      gl.uniform3f(floor.at('uMat'), motion.mat?.z ?? 0, motion.mat?.wide ?? 0, motion.mat?.long ?? 0)
       gl.bindVertexArray(null)
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
+
+      if (now.corners > 0) {
+        gl.useProgram(props.program)
+        gl.uniformMatrix4fv(props.at('uView'), false, camera)
+        gl.uniform1f(props.at('uFlip'), flip)
+        gl.uniform1f(props.at('uPx'), ratio)
+        gl.uniform2fv(props.at('uMiddle'), mid)
+        gl.bindVertexArray(boxArray)
+        gl.drawArrays(gl.TRIANGLES, 0, now.corners)
+        gl.bindVertexArray(null)
+      }
 
       gl.disable(gl.DEPTH_TEST)
       gl.bindFramebuffer(gl.FRAMEBUFFER, second)
@@ -884,7 +1001,7 @@ export function createScene(canvas: HTMLCanvasElement, model: Model, main: Body)
       gl.drawArrays(gl.TRIANGLES, 0, 3)
     },
     dispose() {
-      for (const p of [body, cast, floor, edges, paper]) gl.deleteProgram(p.program)
+      for (const p of [body, cast, floor, props, edges, paper]) gl.deleteProgram(p.program)
       for (const b of buffers) gl.deleteBuffer(b)
       for (const t of textures) gl.deleteTexture(t)
       for (const f of [shadow, first, second]) gl.deleteFramebuffer(f)

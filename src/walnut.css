@@ -2139,62 +2139,39 @@ html:has(.wn-dialog[open]) {
 }
 
 /*
- * Die 3D-Ansicht einer Dehnübung (src/screens/Stretch3D.tsx). Die Figur nimmt den ganzen Platz
- * zwischen Titel und Text und reicht bis an beide Ränder. Ihr Boden hat die Farbe der Seite.
+ * Die Figur (src/StretchStage.tsx) steht direkt unter dem Kopf und reicht bis an beide Ränder. Sie
+ * bekommt den ganzen Platz, den Text und Uhr übrig lassen. Ihr Boden hat die Farbe der Seite.
  */
-.wn-3d {
-  display: flex;
-  flex-direction: column;
-  height: 100dvh;
-  max-width: 480px;
-  margin: 0 auto;
-  overflow-y: auto;
-  padding: calc(var(--wn-top) + 18px) var(--wn-gap) calc(var(--wn-bottom) + 10px);
-  animation: screen-in 0.3s var(--ease) backwards;
+.wn-st-show {
+  padding-top: 0;
 }
 
-.wn .wn-3d-name {
-  margin-bottom: 4px;
-  font-family: var(--wn-serif);
-  font-size: 2.375rem;
-  font-size: clamp(2rem, 10.7cqi, 2.5rem);
-  font-weight: 400;
-  line-height: 1.05;
-  letter-spacing: -0.025em;
-  text-wrap: balance;
-}
-
-.wn-3d-stage {
+.wn-st-stage {
   position: relative;
-  flex: 1 1 240px;
-  min-height: 240px;
-  margin: 4px calc(var(--wn-gap) * -1) 0;
+  flex: 1 1 150px;
+  align-self: stretch;
+  min-height: 150px;
+  margin-inline: calc(var(--wn-gap) * -1);
 }
 
-/* Unter der Figur bleibt ein Streifen für den Hinweis frei. */
-.wn-3d-stage canvas {
+.wn-st-stage canvas {
   position: absolute;
-  inset: 0 0 28px;
+  inset: 0;
   width: 100%;
-  height: calc(100% - 28px);
+  height: 100%;
   opacity: 0;
   cursor: grab;
   touch-action: none;
-  transition: opacity 0.45s var(--ease);
 }
 
-.wn-3d-stage canvas.is-ready {
-  opacity: 1;
-}
-
-.wn-3d-stage canvas:active {
+.wn-st-stage canvas:active {
   cursor: grabbing;
 }
 
-/* Verschwindet, sobald jemand die Figur gedreht hat */
-.wn-3d-hint {
+/* Verschwindet, sobald jemand die Figur gedreht hat oder die zweite Übung beginnt */
+.wn-st-turn {
   position: absolute;
-  inset: auto 0 2px;
+  inset: 9px 0 auto;
   font-size: 0.94rem;
   text-align: center;
   color: var(--wn-muted);
@@ -2202,45 +2179,20 @@ html:has(.wn-dialog[open]) {
   transition: opacity 0.3s var(--ease);
 }
 
-.wn-3d-hint.is-gone {
+.wn-st-turn.is-gone {
   opacity: 0;
-}
-
-.wn-3d-wait {
-  position: absolute;
-  inset: 45% 0 auto;
-  text-align: center;
-}
-
-.wn-3d-plain {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 14px;
-  height: 100%;
-  padding-inline: var(--wn-gap);
-  text-align: center;
-}
-
-/* Immer Platz für zwei Zeilen, damit die Figur beim Wechsel nicht springt */
-.wn-3d-text {
-  display: grid;
-  align-content: center;
-  min-height: 2.7em;
-  margin-block: 12px 16px;
-  font-size: 1.19rem;
-  line-height: 1.35;
-  text-align: center;
-  text-wrap: balance;
 }
 
 /* Wo man die Dehnung spürt. Der Punkt davor hat die Farbe der leuchtenden Stelle. */
 .wn-st-feel {
   display: flex;
   align-items: center;
-  gap: 16px;
-  margin-top: 8px;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  min-height: 40px;
+  margin-top: 6px;
+  text-align: left;
 }
 
 .wn-st-feel p {
@@ -2251,14 +2203,23 @@ html:has(.wn-dialog[open]) {
   color: var(--wn-muted);
 }
 
-/* Öffnet die 3D-Ansicht: ein kleines umrandetes Feld, die Tippfläche ist 44 px hoch. */
+/*
+ * Zeigt noch einmal, wie es in die Dehnung geht: ein kleines umrandetes Feld, die Tippfläche ist
+ * 44 px hoch. Sein Platz bleibt immer frei, damit darunter nichts springt.
+ */
 .wn .wn-st-feel button {
   position: relative;
+  flex: none;
+  white-space: nowrap;
   min-height: 34px;
   padding: 0 13px;
   border: 1px solid var(--wn-mid);
   border-radius: var(--wn-radius);
   font-size: 0.94rem;
+}
+
+.wn .wn-st-feel button.is-gone {
+  visibility: hidden;
 }
 
 .wn-st-feel button::after {
@@ -2275,15 +2236,12 @@ html:has(.wn-dialog[open]) {
   background: var(--wn-glow);
 }
 
-/* Der Name hat immer Platz für zwei Zeilen, damit die Uhr beim Wechsel nicht springt. */
+/* Der Name passt in eine Zeile, auch der längste. So springt die Uhr beim Wechsel nicht. */
 .wn-st-name {
-  display: grid;
-  align-content: center;
-  min-height: 2.1em;
-  margin-top: 8px;
+  margin-top: 12px;
   font-family: var(--wn-serif);
-  font-size: 2.375rem;
-  font-size: clamp(2rem, 10.7cqi, 2.5rem);
+  font-size: 1.94rem;
+  font-size: clamp(1.6rem, 8.7cqi, 2.4rem);
   font-weight: 400;
   line-height: 1.05;
   letter-spacing: -0.025em;
@@ -2299,20 +2257,32 @@ html:has(.wn-dialog[open]) {
 }
 
 .wn-st-phase {
-  margin-top: 16px;
+  margin-top: 12px;
   color: var(--wn-muted);
 }
 
 .wn-st-clock {
-  font-size: 5.56rem;
-  font-size: clamp(4rem, 25.1cqi, 5.56rem);
-  line-height: 1.05;
+  font-size: 4.9rem;
+  font-size: clamp(4rem, 22cqi, 4.9rem);
+  line-height: 1.02;
   letter-spacing: -0.04em;
 }
 
 /* Beim Einrichten ist die Zahl zurückgenommen: Die Dehnzeit läuft noch nicht. */
 .wn-st-clock.is-prep {
   color: var(--wn-muted);
+}
+
+/* Was gerade zu tun ist, passend zur Figur. Immer Platz für zwei Zeilen, damit nichts springt. */
+.wn-st-text {
+  display: grid;
+  align-content: center;
+  min-height: 2.7em;
+  margin-top: 8px;
+  font-size: 1.06rem;
+  line-height: 1.35;
+  white-space: pre-line;
+  text-wrap: balance;
 }
 
 .wn-st-tips {
@@ -2337,7 +2307,7 @@ html:has(.wn-dialog[open]) {
 }
 
 .wn-st-after {
-  margin-top: 14px;
+  margin-top: 10px;
 }
 
 /* Ansage für Vorlese-Funktionen, auf dem Bildschirm nicht zu sehen */
@@ -2374,16 +2344,26 @@ html:has(.wn-dialog[open]) {
     margin-top: 4px;
   }
 
+  .wn-st-text,
   .wn-st-tips,
   .wn-st-after {
-    margin-top: 8px;
+    margin-top: 6px;
+  }
+
+  .wn-st-turn {
+    display: none;
   }
 }
 
 /* Sehr niedrige Displays: Der Kopf rückt zusammen, die Zeile unter der Figur entfällt. */
 @media (max-height: 600px) {
-  .wn-st-feel p {
+  .wn-st-feel {
     display: none;
+  }
+
+  .wn-st-stage {
+    flex-basis: 120px;
+    min-height: 120px;
   }
 
   .wn-st-head {

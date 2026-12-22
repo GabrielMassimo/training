@@ -4,6 +4,14 @@ Alle spürbaren Änderungen an der App, die neuesten oben.
 
 ## 2026-12-22
 
+### Dehnen: alle Übungen mit der Bleistift-Figur
+
+- Jetzt machen alle sechs Dehnübungen eine räumliche Bleistift-Figur vor. Sie steht direkt oben im Dehn-Bildschirm, ein extra Tipp ist nicht mehr nötig.
+- Die Figur macht im Takt der Uhr mit: Bei „Bereit machen" geht sie in Stellung, mit dem Beginn der Zeit geht sie in die Dehnung und hält sie. Bei einer Pause bleibt sie stehen.
+- Unter der Uhr steht passend zur Figur, was gerade zu tun ist. Das ersetzt die beiden festen Hinweise.
+- „Noch einmal zeigen" spielt den Weg in die Dehnung noch einmal ab, die Uhr läuft dabei weiter.
+- Drehen geht wie bisher mit dem Finger.
+
 ### Dehnen: der Hüftbeuger in 3D
 
 - Beim Hüftbeuger im Ausfallschritt gibt es neben der Figur den Knopf „In 3D ansehen". Dort macht eine räumliche Figur die ganze Übung vor: hinknien, Fuß nach vorn stellen, Hände ablegen, Becken nach vorn schieben, halten und atmen, zurückkommen. Darunter steht jeweils, was gerade zu tun ist.
