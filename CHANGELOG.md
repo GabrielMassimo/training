@@ -9,6 +9,7 @@ Alle spürbaren Änderungen an der App, die neuesten oben.
 - Aus dem Kreis ist eine Welle geworden: Beim Einatmen läuft sie über den Sand, beim Ausatmen fließt sie zurück und lässt Schaum und nassen Sand liegen. Vor dem Schlafen ist es ein dunkles Meer, das leise leuchtet.
 - Eine feine Linie zeigt, wo die Welle beim Ausatmen stoppt, eine zweite, wie weit sie beim Einatmen läuft. Beim Halten läuft auf der Linie ein Bogen herum: Ist er zu, geht es weiter.
 - Dazu rauscht das Meer im Takt deines Atems. „Meer" und „Töne" lassen sich unten einzeln aus- und einschalten, die App merkt sich beides.
+- Auf der Seite „Atmen" stehen nur noch die vier Übungen, die Hinweise darunter sind weg.
 
 ### Atmen: vier Übungen mit pulsierendem Kreis
 

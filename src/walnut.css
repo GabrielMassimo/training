@@ -2328,13 +2328,6 @@ html:has(.wn-dialog[open]) {
   width: 100%;
 }
 
-.wn-br-notes {
-  display: grid;
-  gap: 10px;
-  margin-top: 20px;
-  color: var(--wn-muted);
-}
-
 /*
  * Übungen für abends: dunkles Braun, damit der Bildschirm im Bett nicht blendet. Es ist derselbe
  * Ton wie in der Statusleiste (`.status-dark`). Nur hier weicht die App vom hellen Design ab.

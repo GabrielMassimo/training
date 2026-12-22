@@ -89,14 +89,6 @@ export function Breathing({
           )
         })}
       </ul>
-
-      <div className="wn-br-notes">
-        <p>
-          Am besten im Sitzen oder Liegen, nie am Steuer oder im Wasser. Wird dir schwindelig, hör auf
-          und atme normal weiter.
-        </p>
-        <p>Die Übungen folgen dem Buch „Breath – Atem“ von James Nestor.</p>
-      </div>
     </main>
   )
 }
