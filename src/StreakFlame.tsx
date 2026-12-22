@@ -62,13 +62,14 @@ interface Props {
 }
 
 /**
- * Flamme mit den Trainings in Folge, oben rechts im Bildkopf des Startbildschirms.
+ * Flamme mit der Zahl der Trainings in Folge, oben rechts im Bildkopf des Startbildschirms.
  * Ein Tipp öffnet das Fenster mit allem zur Serie: Wochen in Folge, Punkte,
  * die Regeln und der Schalter für den Urlaub.
  */
 export function StreakFlame({ streak, weekCount }: Props) {
   const [open, setOpen] = useState(false)
-  // Vorn steht die Zahl der Trainings, nicht die der Wochen (Wunsch des Besitzers).
+  // Neben der Flamme steht nur die Zahl der Trainings, ohne Wort (Wunsch des Besitzers).
+  // Was sie bedeutet, sagen das Fenster und der Text für die Vorlesefunktion.
   const trainings = trainingsText(streak.trainings)
 
   return (
@@ -81,7 +82,7 @@ export function StreakFlame({ streak, weekCount }: Props) {
         aria-label={`Serie ansehen, ${trainings} in Folge${streak.vacation ? ', im Urlaub' : ''}`}
       >
         <Flame />
-        {trainings}
+        {formatCount(streak.trainings)}
       </button>
 
       {open && (

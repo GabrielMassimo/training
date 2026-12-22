@@ -4,6 +4,10 @@ Alle spürbaren Änderungen an der App, die neuesten oben.
 
 ## 2026-12-22
 
+### Startseite: nur die Zahl neben der Flamme
+
+- Neben der Flamme steht jetzt nur noch die Zahl deiner Trainings in Folge, ohne das Wort „Trainings". Ein Tipp darauf öffnet wie bisher die Einzelheiten.
+
 ### Mehr Farbe: Salbeigrün für alles Geschaffte
 
 - Der Balken bei „Diese Woche" ist jetzt salbeigrün. Ist das Wochenziel erreicht, steht ein grüner Haken neben der Zahl.

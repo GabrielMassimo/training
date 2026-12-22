@@ -231,6 +231,8 @@
 /* Flamme mit der Wochenserie: öffnet die Einzelheiten zur Serie */
 .wn .wn-fire {
   gap: 7px;
+  justify-content: flex-end;
+  min-width: 48px;
   margin-inline-start: auto;
   white-space: nowrap;
   padding-inline: 3px;
