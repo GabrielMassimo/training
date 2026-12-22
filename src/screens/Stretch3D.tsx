@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { ChevronLeft } from 'lucide-react'
-import { lungeAt, lungeBody, lungeSteps, LUNGE_STILL_MS } from '../body/lunge'
+import { lungeAt, lungeBody, lungeSteps, LUNGE_END, LUNGE_STILL_MS } from '../body/lunge'
 import { createScene, loadModel, type Scene } from '../body/scene'
 import modelUrl from '../body/koerper.bin?url'
 import { clamp01 } from '../body/math'
@@ -17,6 +17,10 @@ const MAX_SPIN = 0.3
 /** So weit pendelt der Blick von selbst hin und her, bis jemand dreht */
 const SWAY = 9
 const SWAY_MS = 17000
+/** Dauert ein Bild im Schnitt länger als so viele Millisekunden, wird gröber gezeichnet: erst ab dem einen, dann ab dem anderen Wert */
+const SLOW_MS = [24, 40]
+/** Über so viele Bilder wird gemessen, bevor sich etwas ändert */
+const MEASURED = 45
 
 /** Ohne 3D steht unter der gezeichneten Figur der wichtigste Hinweis: das Becken nach vorn schieben. */
 const FAILED_PART = 3
@@ -61,12 +65,28 @@ export function Stretch3D({ step, action, onClose }: Props) {
     let frame = 0
     let gone = false
     let last = 0
+    // Wie schnell das Gerät zeichnet
+    let count = 0
+    let spent = 0
+    let grade = 0
+
+    const measure = (ms: number) => {
+      // Lange Pausen zählen nicht: Da war die App nicht zu sehen.
+      if (ms <= 0 || ms > 200) return
+      count++
+      spent += ms
+      if (count < MEASURED) return
+      if (grade < SLOW_MS.length && spent / count > SLOW_MS[grade] && scene?.coarser()) grade++
+      count = 0
+      spent = 0
+    }
 
     const tick = (time: number) => {
       frame = requestAnimationFrame(tick)
       const n = now.current
       // Nach einer Unterbrechung nicht springen: höchstens ein Zehntel je Bild weiter.
       const passed = last === 0 ? 0 : Math.min(time - last, 100)
+      if (last !== 0) measure(time - last)
       last = time
       if (n.playing) n.ms += passed
       if (!n.turned && n.playing) n.sway += passed
@@ -96,11 +116,12 @@ export function Stretch3D({ step, action, onClose }: Props) {
     const open = async () => {
       const model = await loadModel(modelUrl)
       if (gone) return
-      scene = createScene(element, model)
+      scene = createScene(element, model, lungeBody(LUNGE_END, 0))
       if (!scene) throw new Error('Kein WebGL 2')
       setState('ready')
       cancelAnimationFrame(frame)
       last = 0
+      count = spent = grade = 0
       now.current.dirty = true
       frame = requestAnimationFrame(tick)
     }

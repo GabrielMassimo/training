@@ -59,8 +59,8 @@
   --wn-shorts-far: #442516;
   /* Warme Stelle an der Figur: Hier spürt man die Dehnung. */
   --wn-glow: #f0824a;
-  /* Die Matte unter dem 3D-Körper */
-  --wn-body-mat: #a9b596;
+  /* Der Stift, mit dem der 3D-Körper gezeichnet ist */
+  --wn-pencil: #452a1c;
   /* Der einfache Kreis beim Atmen und sein Feld, wenn es keine Welle gibt */
   --wn-breath: #a1ac8c;
   --wn-breath-field: #e6e4d3;

@@ -231,7 +231,7 @@ function world(f, ball, x, y, z, limit) {
   return d
 }
 /** Wie frei der Himmel über einem Punkt ist: 1 = offen, 0 = verdeckt */
-function openness(f, ball, p, n, floor) {
+function openness(f, ball, p, n) {
   const t = Math.abs(n[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0]
   const u = unit([n[1] * t[2] - n[2] * t[1], n[2] * t[0] - n[0] * t[2], n[0] * t[1] - n[1] * t[0]])
   const v = [n[1] * u[2] - n[2] * u[1], n[2] * u[0] - n[0] * u[2], n[0] * u[1] - n[1] * u[0]]
@@ -242,9 +242,9 @@ function openness(f, ball, p, n, floor) {
     let vis = 1
     for (const r of REACH) {
       const y = p[1] + w[1] * r + n[1] * 0.004
-      let s = world(f, ball, p[0] + w[0] * r + n[0] * 0.004, y, p[2] + w[2] * r + n[2] * 0.004, r * 0.6)
-      if (floor) s = Math.min(s, y * 1.4 + r * 0.25)
-      vis = Math.min(vis, s / (r * 0.6))
+      const body = world(f, ball, p[0] + w[0] * r + n[0] * 0.004, y, p[2] + w[2] * r + n[2] * 0.004, r * 0.6)
+      const floor = y * 1.4 + r * 0.25
+      vis = Math.min(vis, body / (r * 0.6), floor / (r * 0.6))
       if (vis <= 0) break
     }
     open += Math.max(0, vis) * d[1]
@@ -252,9 +252,6 @@ function openness(f, ball, p, n, floor) {
   }
   return open / total
 }
-
-/** Die Fläche um die Figur, für die der weiche Schatten am Boden berechnet wird */
-const GROUND = { x0: -1.05, z0: -1.1, size: 2.3, cells: 72 }
 
 // ---------------------------------------------------------------- Ein Punkt der Bewegung (läuft mehrfach nebeneinander)
 
@@ -294,20 +291,14 @@ function solveKey(k, mesh) {
     delta.set(back.map((v, a) => v - mesh.points[i][a]), i * 3)
     // Senkrechte so ablegen, dass sie nach dem Mitbewegen wieder stimmt
     normal.set(unit(by(inv, g)), i * 3)
-    light[i] = openness(f, ball, spots[i], g, true)
+    light[i] = openness(f, ball, spots[i], g)
   }
-  const ground = new Float32Array(GROUND.cells * GROUND.cells)
-  for (let z = 0; z < GROUND.cells; z++)
-    for (let x = 0; x < GROUND.cells; x++) {
-      const p = [GROUND.x0 + ((x + 0.5) / GROUND.cells) * GROUND.size, 0, GROUND.z0 + ((z + 0.5) / GROUND.cells) * GROUND.size]
-      ground[z * GROUND.cells + x] = openness(f, ball, p, [0, 1, 0], false)
-    }
   // Ein wenig glätten: Einzelne Punkte sollen nicht heller oder dunkler sein als ihre Umgebung.
   const calm = light.map((v, i) => {
     const near = mesh.near[i].filter((j) => !mesh.hem[j] === !mesh.hem[i])
     return near.length ? v * 0.5 + (near.reduce((s, j) => s + light[j], 0) / near.length) * 0.5 : v
   })
-  return { delta, normal, light: calm, ground, low: Math.min(...spots.map((p) => p[1])) }
+  return { delta, normal, light: calm, low: Math.min(...spots.map((p) => p[1])) }
 }
 
 if (!isMainThread) {
@@ -402,7 +393,6 @@ if (!isMainThread) {
       for (let a = 0; a < 3; a++) keys[o + 4 + a] = byte(d.normal[i * 3 + a] * 127 + 128)
     }
   })
-  const ground = Uint8Array.from(done.flatMap((d) => [...d.ground].map((v) => byte(v * 255))))
   // Gegenüber der vorigen Haltung ablegen: Das packt sich viel kleiner.
   for (let k = KEYS.length - 1; k > 0; k--)
     for (let i = 0; i < N * 8; i++) keys[k * N * 8 + i] = (keys[k * N * 8 + i] - keys[(k - 1) * N * 8 + i]) & 255
@@ -429,7 +419,7 @@ if (!isMainThread) {
     }
   const bones = new Float32Array(BONES.flatMap((b) => [...bindBody[b].q, ...bindBody[b].p]))
   const head = {
-    points: N, triangles: mesh.faces.length, bones: BONES.length, keys: WAYS, lo, span, reach: reachOf, ground: GROUND, hems: HEMS,
+    points: N, triangles: mesh.faces.length, bones: BONES.length, keys: WAYS, lo, span, reach: reachOf, hems: HEMS,
   }
   const json = Buffer.from(JSON.stringify(head))
   const start = Buffer.alloc(4)
@@ -437,7 +427,7 @@ if (!isMainThread) {
   const pad = Buffer.alloc((4 - ((4 + json.length) % 4)) % 4, 32)
   const raw = Buffer.concat([
     start, json, pad,
-    ...[bones, index, spots, skin, sorted, ground].map((a) => Buffer.from(a.buffer, a.byteOffset, a.byteLength)),
+    ...[bones, index, spots, skin, sorted].map((a) => Buffer.from(a.buffer, a.byteOffset, a.byteLength)),
   ])
   const packed = gzipSync(raw, { level: 9 })
   writeFileSync(new URL('../src/body/koerper.bin', import.meta.url), packed)

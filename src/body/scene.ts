@@ -1,9 +1,11 @@
-// Zeichnet den 3D-Körper mit WebGL 2: Haut, Stoff, Haare, Matte, Licht und Schatten.
+// Zeichnet den 3D-Körper mit WebGL 2, so als wäre jedes Bild mit dem Bleistift gezeichnet:
+// Umriss, Schraffur für die Schatten, Papierkorn. Farbig ist nur die gedehnte Stelle.
+// Die Striche haften am Körper und drehen sich mit ihm, sonst liefe er durch ein stehendes Muster.
 // Ohne Zusatzbibliothek. Das Netz kommt aus src/body/koerper.bin (gebaut von scripts/make-body.mjs),
 // die Haltung aus src/body/lunge.ts. Die Farben liest die Szene aus src/walnut.css.
 
 import { JOINT, BONES, type Body, type Bone } from './rig.ts'
-import { add, clamp01, lookAt, matMul, mul, ortho, perspective, qInv, qMul, qRot, sub, toWorld, unit, type Frame, type Mat4, type Quat, type Vec } from './math.ts'
+import { add, clamp01, cross, dot, lookAt, matMul, mul, ortho, perspective, qInv, qMul, qRot, sub, toWorld, unit, type Frame, type Mat4, type Quat, type Vec } from './math.ts'
 
 interface Head {
   points: number
@@ -13,7 +15,6 @@ interface Head {
   lo: Vec
   span: number
   reach: number
-  ground: { x0: number; z0: number; size: number; cells: number }
   /** Säume von Hemd und Shorts, in der Grundstellung */
   hems: { bone: Bone; at: Vec; dir: Vec; radius: number }[]
 }
@@ -25,7 +26,6 @@ export interface Model {
   skin: Uint8Array
   /** Je Haltung und Punkt: Korrektur (3), Licht (1), Senkrechte (3), frei (1) */
   keys: Uint8Array
-  ground: Uint8Array
 }
 
 /** Lädt den Körper. Die Datei ist gepackt und gehört zur App, liegt also auch ohne Netz bereit. */
@@ -67,7 +67,6 @@ export async function loadModel(url: string): Promise<Model> {
   const skin = new Uint8Array(raw, take(n * 8), n * 8)
   const rows = head.keys.length * n
   const sorted = new Uint8Array(raw, take(rows * 7), rows * 7)
-  const ground = new Uint8Array(raw, take(head.keys.length * head.ground.cells ** 2))
   const keys = new Uint8Array(rows * 8)
   for (let c = 0; c < 7; c++) for (let i = 0; i < rows; i++) keys[i * 8 + c] = sorted[c * rows + i]
   // Jede Haltung steht als Unterschied zur vorigen in der Datei.
@@ -76,7 +75,7 @@ export async function loadModel(url: string): Promise<Model> {
     q: [f[b * 7], f[b * 7 + 1], f[b * 7 + 2], f[b * 7 + 3]],
     p: [f[b * 7 + 4], f[b * 7 + 5], f[b * 7 + 6]],
   }))
-  return { head, bind, index, place, skin, keys, ground }
+  return { head, bind, index, place, skin, keys }
 }
 
 export interface View {
@@ -98,12 +97,63 @@ export interface View {
 }
 export interface Scene {
   draw: (view: View) => void
+  /** Zeichnet ab jetzt gröber, für Geräte, die sonst nicht mitkommen. false = gröber geht es nicht */
+  coarser: () => boolean
   dispose: () => void
 }
 
 const SHADOW = 2048
 const WIDTH = 2048
-const MAX_RATIO = 2
+/** Bildpunkte je CSS-Pixel: feine Striche brauchen viele. Kommt das Gerät nicht mit, werden es weniger. */
+const MIN_RATIO = 2
+const RATIOS = [3, 2, 1.5]
+const NEAR = 0.3
+const FAR = 30
+
+/**
+ * An welchen Knochen die Striche eines Teils haften, von einem Ende zum anderen.
+ * Die Reihenfolge der Teile steht in scripts/body/shape.mjs (PARTS).
+ */
+const CHAINS: [Bone, Bone, Bone][] = [
+  ['head', 'head', 'head'],
+  ['head', 'head', 'head'],
+  ['armL', 'foreL', 'handL'],
+  ['armL', 'foreL', 'handL'],
+  ['armR', 'foreR', 'handR'],
+  ['armR', 'foreR', 'handR'],
+  ['thighL', 'shinL', 'footL'],
+  ['thighL', 'shinL', 'footL'],
+  ['thighR', 'shinR', 'footR'],
+  ['thighR', 'shinR', 'footR'],
+  ['armR', 'spine', 'armL'],
+  ['armR', 'spine', 'armL'],
+  ['thighR', 'pelvis', 'thighL'],
+]
+/** Die Mitte eines Knochens, von seinem Gelenk aus */
+const MIDDLE: Partial<Record<Bone, Vec>> = {
+  head: [0, 0.08, 0],
+  spine: [0, 0.1, 0],
+  ...Object.fromEntries(
+    (['L', 'R'] as const).flatMap((s) => [
+      ['arm' + s, [0, -0.14, 0]],
+      ['fore' + s, [0, -0.12, 0]],
+      ['hand' + s, [0, -0.07, 0]],
+      ['thigh' + s, [0, -0.21, 0]],
+      ['shin' + s, [0, -0.2, 0]],
+      ['foot' + s, [0, -0.03, 0.07]],
+    ]),
+  ),
+}
+
+/** Falten in der Kleidung, je ein Strich, der zum Ende hin ausläuft. Es gibt sie auf beiden Seiten. */
+const FOLDS: { bone: Bone; from: Vec; to: Vec; width: number; shorts?: boolean }[] = [
+  { bone: 'spine', from: [0.162, 1.125, -0.03], to: [0.118, 1.06, 0.09], width: 0.0026 },
+  { bone: 'spine', from: [0.166, 1.085, -0.035], to: [0.14, 1.04, 0.06], width: 0.002 },
+  { bone: 'chest', from: [0.158, 1.31, 0.015], to: [0.128, 1.262, 0.082], width: 0.0021 },
+  { bone: 'spine', from: [0.14, 1.1, -0.075], to: [0.05, 1.055, -0.115], width: 0.0026 },
+  { bone: 'thighL', from: [0.02, 0.86, 0.06], to: [0.1, 0.815, 0.095], width: 0.0022, shorts: true },
+  { bone: 'thighL', from: [0.024, 0.8, 0.05], to: [0.075, 0.765, 0.09], width: 0.0018, shorts: true },
+]
 
 // Gemeinsam für das Bild und den Schatten: bringt einen Netzpunkt in die aktuelle Haltung.
 const DEFORM = /* glsl */ `
@@ -150,24 +200,75 @@ void deform(out vec3 bind, out vec3 pos, out vec3 nor, out float open) {
 }
 `
 
+/** Rauschen, mit dem alles etwas unregelmäßig wird wie von Hand */
+const NOISE = /* glsl */ `
+float dice(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+float soft(vec2 p) {
+  vec2 i = floor(p), f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(dice(i), dice(i + vec2(1, 0)), f.x), mix(dice(i + vec2(0, 1)), dice(i + vec2(1, 1)), f.x), f.y);
+}
+float dice3(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+float soft3(vec3 x) {
+  vec3 i = floor(x), f = fract(x);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(
+    mix(mix(dice3(i), dice3(i + vec3(1, 0, 0)), f.x), mix(dice3(i + vec3(0, 1, 0)), dice3(i + vec3(1, 1, 0)), f.x), f.y),
+    mix(mix(dice3(i + vec3(0, 0, 1)), dice3(i + vec3(1, 0, 1)), f.x), mix(dice3(i + vec3(0, 1, 1)), dice3(i + vec3(1, 1, 1)), f.x), f.y),
+    f.z);
+}
+`
+
+/**
+ * Schraffur: bis zu drei Lagen Striche übereinander, je dunkler, desto mehr und desto breiter.
+ * Die erste Lage trägt den Ton, die anderen kreuzen sie schmaler. So bleiben auch dunkle Flächen gestrichelt.
+ * `p` in CSS-Pixeln, gemessen von dem Punkt aus, an dem die Striche haften.
+ */
+const HATCH = /* glsl */ `
+float hatch(vec2 p, float tone, vec3 angles) {
+  float sum = 0.0;
+  for (int k = 0; k < 3; k++) {
+    float a = angles[k];
+    vec2 q = mat2(cos(a), -sin(a), sin(a), cos(a)) * p;
+    q.y += (soft(q * vec2(0.03, 0.05) + float(k) * 9.0) - 0.5) * 3.0;
+    float row = floor(q.y / 2.6);
+    float along = soft(vec2(q.x * 0.045 + dice(vec2(row, float(k))) * 40.0, row * 3.1));
+    float off = abs(fract(q.y / 2.6) - 0.5) * 2.0;
+    float need = tone - float(k) * 0.3 + (along - 0.5) * 0.3 * smoothstep(0.02, 0.2, tone);
+    float w = clamp(need, 0.0, k == 0 ? 0.74 : k == 1 ? 0.5 : 0.36);
+    float press = (0.5 + 0.32 * clamp(tone, 0.0, 1.0)) * (0.8 + 0.4 * along);
+    float line = smoothstep(w + 0.14, w - 0.14, off) * smoothstep(0.02, 0.14, need) * press;
+    // Wo sich Striche kreuzen, wird es dunkler.
+    sum = 1.0 - (1.0 - sum) * (1.0 - line * (k == 0 ? 1.0 : 0.62));
+  }
+  return sum;
+}
+`
+
 const BODY_VERTEX = /* glsl */ `#version 300 es
 precision highp float;
 precision highp int;
 ${DEFORM}
+${NOISE}
+layout(location = 3) in float aLevel;
 uniform mat4 uView;
 uniform mat4 uLightView;
 out vec3 vBind;
-out vec3 vPos;
 out vec3 vNor;
 out vec4 vLight;
 out float vOpen;
-flat out float vMaterial;
+out float vLevel;
+flat out int vPart;
 void main() {
-  deform(vBind, vPos, vNor, vOpen);
-  vMaterial = floor(aPlace.w * 65535.0 / 256.0 + 0.001);
+  vec3 pos;
+  deform(vBind, pos, vNor, vOpen);
+  vPart = int(mod(floor(aPlace.w * 65535.0 + 0.5), 256.0));
+  vLevel = aLevel;
   // Der Schatten wird ein Stück vor der Oberfläche gesucht, sonst wirft sie ihn auf sich selbst.
-  vLight = uLightView * vec4(vPos + vNor * 0.007, 1.0);
-  gl_Position = uView * vec4(vPos, 1.0);
+  vLight = uLightView * vec4(pos + vNor * 0.007, 1.0);
+  // Die Hand zittert etwas: Der Umriss ist nie ganz glatt. Das haftet am Körper und wandert mit ihm.
+  float shake = (soft3(vBind * 12.0) - 0.5) * 0.008 + (soft3(vBind * 31.0 + 5.0) - 0.5) * 0.003;
+  gl_Position = uView * vec4(pos + vNor * shake, 1.0);
 }`
 
 const SHADOW_VERTEX = /* glsl */ `#version 300 es
@@ -190,263 +291,281 @@ const LIGHT = /* glsl */ `
 uniform highp sampler2DShadow uShadow;
 uniform vec3 uSun;
 uniform float uTexel;
-float noise(vec2 p) {
-  return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715))));
-}
 /** Wie viel vom Hauptlicht ankommt: weich, weil viele Stellen daneben mitgefragt werden */
 float sunlight(vec4 spot, float spread) {
   vec3 p = spot.xyz / spot.w * 0.5 + 0.5;
-  float turn = noise(gl_FragCoord.xy) * 6.2831853;
+  float turn = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) * 6.2831853;
   float sum = 0.0;
-  for (int i = 0; i < 14; i++) {
-    float r = sqrt((float(i) + 0.5) / 14.0) * spread;
+  for (int i = 0; i < 10; i++) {
+    float r = sqrt((float(i) + 0.5) / 10.0) * spread;
     float a = float(i) * 2.399963 + turn;
     sum += texture(uShadow, vec3(p.xy + vec2(cos(a), sin(a)) * r * uTexel, p.z - 0.0008));
   }
-  return sum / 14.0;
+  return sum / 10.0;
 }
-vec3 toLinear(vec3 c) { return pow(c, vec3(2.2)); }
-vec3 toScreen(vec3 c) { return pow(clamp(c, 0.0, 1.0), vec3(1.0 / 2.2)); }
 `
 
+// Erster Durchgang. Er malt noch nichts, sondern notiert für jeden Bildpunkt:
+// layer0 = Senkrechte (2), Druck des Stifts, gezeichnete Striche (Gesicht, Falten, Säume)
+// layer1 = Teil, Schraffur, Leuchten
 const BODY_FRAGMENT = /* glsl */ `#version 300 es
 precision highp float;
+precision highp int;
 in vec3 vBind;
-in vec3 vPos;
 in vec3 vNor;
 in vec4 vLight;
 in float vOpen;
-flat in float vMaterial;
-out vec4 color;
+in float vLevel;
+flat in int vPart;
+layout(location = 0) out vec4 layer0;
+layout(location = 1) out vec4 layer1;
+${NOISE}
+${HATCH}
 ${LIGHT}
-uniform vec3 uEye;
-uniform vec3 uSkin, uShirt, uShorts, uHair, uGlowColor, uGround, uMat;
-uniform vec3 uGlowA, uGlowB, uGlowC;
-uniform float uGlow;
-uniform float uFlipLight;
+uniform vec3 uRight, uUp;
+uniform vec3 uGlowA, uGlowB, uGlowC, uGlowD;
+uniform float uGlow, uFlip2, uPx;
 uniform vec3 uFace;
-uniform vec3 uHands[2];
 uniform vec4 uHemAt[5];
 uniform vec3 uHemDir[5];
+uniform vec4 uFoldA[${FOLDS.length * 2}];
+uniform vec4 uFoldB[${FOLDS.length * 2}];
+/** Je Knochen: wo er im Bild steht (2) und wie weit er gedreht ist (Kosinus, Sinus) */
+uniform vec4 uHold[${BONES.length}];
+/** Je Teil: die drei Knochen, an denen seine Striche haften */
+uniform ivec3 uChain[${CHAINS.length}];
 
-float hash(vec3 p) {
-  p = fract(p * 0.3183099 + 0.1);
-  p *= 17.0;
-  return fract(p.x * p.y * p.z * (p.x + p.y + p.z));
-}
-float cloud(vec3 x) {
-  vec3 i = floor(x), f = fract(x);
-  f = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
-  return mix(
-    mix(mix(hash(i), hash(i + vec3(1, 0, 0)), f.x), mix(hash(i + vec3(0, 1, 0)), hash(i + vec3(1, 1, 0)), f.x), f.y),
-    mix(mix(hash(i + vec3(0, 0, 1)), hash(i + vec3(1, 0, 1)), f.x), mix(hash(i + vec3(0, 1, 1)), hash(i + vec3(1, 1, 1)), f.x), f.y),
-    f.z);
-}
-float toLine(vec3 p, vec3 a, vec3 b, out float t) {
+float toLine(vec3 p, vec3 a, vec3 b) {
   vec3 ab = b - a;
-  t = clamp(dot(p - a, ab) / dot(ab, ab), 0.0, 1.0);
-  return length(p - a - ab * t);
+  return length(p - a - ab * clamp(dot(p - a, ab) / dot(ab, ab), 0.0, 1.0));
 }
-float shine(vec3 n, vec3 v, vec3 l, float rough) {
-  vec3 h = normalize(v + l);
-  float a = rough * rough;
-  float d = max(dot(n, h), 0.0);
-  float q = d * d * (a * a - 1.0) + 1.0;
-  float D = a * a / (3.14159 * q * q);
-  float vh = max(dot(v, h), 0.0);
-  return D * 0.25 / max(vh * vh * (rough + 0.5), 0.05);
+/** Ein geschwungener Strich im Gesicht, zu den Enden hin dünner */
+float curve(vec2 p, vec2 mid, float half_, float bow, float thick) {
+  float x = (p.x - mid.x) / half_;
+  float y = p.y - mid.y - bow * (x * x - 0.5);
+  float w = thick * sqrt(max(0.0, 1.0 - x * x));
+  return smoothstep(w + 0.0004, w - 0.0004, abs(y)) * step(abs(x), 1.0);
+}
+vec2 held(int bone, vec2 bend) {
+  vec4 h = uHold[bone];
+  vec2 d = gl_FragCoord.xy / uPx - h.xy + bend;
+  return vec2(d.x * h.z + d.y * h.w, d.y * h.z - d.x * h.w) + float(bone) * 37.0;
 }
 
 void main() {
   vec3 n = normalize(vNor);
-  vec3 v = normalize(uEye - vPos);
   // Seitenverkehrt gezeichnet, zeigen die Dreiecke andersherum.
-  if (gl_FrontFacing == (uFlipLight < 0.0)) n = -n;
-  float open = vOpen;
-  vec3 face = vBind - uFace;
-  face.x = abs(face.x);
+  if (gl_FrontFacing == (uFlip2 < 0.0)) n = -n;
+  bool hair = vPart == 1, shirt = vPart == 10 || vPart == 11, shorts = vPart == 12;
+  // Kopf, Haare, Arme, Beine, Hemd, Shorts: Wo zwei davon aneinandergrenzen, steht später eine Linie.
+  float id = vPart < 2 ? float(vPart + 1) : vPart < 10 ? float(vPart / 2 + 2) : shirt ? 7.0 : 8.0;
 
-  bool skin = vMaterial < 0.5;
-  bool hair = vMaterial > 2.5;
-  vec3 base;
-  float rough;
-  if (skin) {
-    base = toLinear(uSkin);
-    base = mix(vec3(dot(base, vec3(0.3, 0.59, 0.11))), base, 0.86);
-    // Etwas mehr Farbe an Wangen, Nase, Ohren und Händen
-    float warm = exp(-dot(face - vec3(0.037, -0.027, 0.066), face - vec3(0.037, -0.027, 0.066)) * 1500.0) * 0.42;
-    warm += exp(-dot(face - vec3(0.0, -0.026, 0.108), face - vec3(0.0, -0.026, 0.108)) * 5200.0) * 0.45;
-    warm += smoothstep(0.066, 0.08, face.x) * step(length(face), 0.12) * 0.7;
-    warm += (smoothstep(0.2, 0.09, distance(vBind, uHands[0])) + smoothstep(0.2, 0.09, distance(vBind, uHands[1]))) * 0.35;
-    base *= mix(vec3(1.0), vec3(1.04, 0.86, 0.8), warm);
-    base *= 0.96 + 0.08 * cloud(vBind * 42.0);
-    rough = 0.52;
-    if (length(face) < 0.16) {
-      // Lippen
-      vec2 m = face.xy - vec2(0.0, -0.0585);
-      float lips = smoothstep(1.0, 0.72, length(m / vec2(0.022, 0.0108 - face.x * 0.2))) * step(0.06, face.z);
-      base = mix(base, base * vec3(0.86, 0.52, 0.47), lips * 0.75);
-      float slit = smoothstep(0.0013, 0.0004, abs(m.y + 0.0002 - face.x * face.x * 4.0)) * smoothstep(0.021, 0.016, face.x) * step(0.06, face.z);
-      base *= 1.0 - slit * 0.55;
-      // Augenbrauen und Wimpern der geschlossenen Augen
-      vec2 e = face.xy - vec2(0.0305, 0.0);
-      float brow = smoothstep(0.0036, 0.0018, abs(e.y - 0.0222 - 0.003 * cos((e.x - 0.004) * 105.0)) + max(0.0, e.x) * 0.06);
-      brow *= smoothstep(0.021, 0.013, abs(e.x)) * step(0.045, face.z);
-      base = mix(base, toLinear(uHair) * 1.5, brow * 0.82);
-      float lash = smoothstep(0.0017, 0.0006, abs(e.y + 0.0092 - e.x * e.x * 22.0)) * smoothstep(0.0165, 0.012, abs(e.x)) * step(0.04, face.z);
-      base = mix(base, toLinear(uHair), lash * 0.88);
+  float ink = 0.0;
+  if (vPart == 0) {
+    vec3 f = vBind - uFace;
+    if (f.z > 0.03) {
+      vec2 side = vec2(abs(f.x), f.y);
+      ink = curve(side, vec2(0.0285, -0.0045), 0.0135, 0.0052, 0.0014);
+      ink = max(ink, curve(side, vec2(0.0295, 0.0195), 0.0165, -0.0042, 0.0019));
+      ink = max(ink, curve(f.xy, vec2(0.0, -0.0585), 0.0155, 0.003, 0.0012));
     }
-  } else if (hair) {
-    base = toLinear(uHair) * 1.25;
-    float strand = cloud(vec3(vBind.x * 420.0, vBind.y * 60.0, vBind.z * 60.0)) - 0.5;
-    n = normalize(n + vec3(strand * 0.55, 0.0, strand * 0.2));
-    base *= 0.85 + strand * 0.5;
-    rough = 0.5;
-  } else {
-    base = toLinear(vMaterial < 1.5 ? uShirt : uShorts);
-    // Feines Gewebe und leichte Unebenheiten im Stoff
-    vec3 q = vBind * 900.0;
-    float weave = sin(q.x + q.z) * sin(q.y) * 0.5;
-    float near = smoothstep(3.6, 1.6, distance(uEye, vPos));
-    base *= 1.0 + weave * 0.05 * near;
-    // Falten: Rauschen, in Längsrichtung gestreckt. Am Hemd laufen sie schräg nach unten,
-    // an den Shorts um die Hüfte herum zum Knie.
-    bool top = vMaterial < 1.5;
-    vec3 a = top ? vec3(vBind.x * 15.0 + vBind.y * 5.0, vBind.y * 5.5, vBind.z * 15.0) : vec3(vBind.x * 17.0, vBind.y * 8.0 + vBind.z * 9.0, vBind.z * 8.0 - vBind.y * 9.0);
-    a += (cloud(vBind * 6.0) - 0.5) * 1.2;
-    float ridge = smoothstep(0.25, 0.95, cloud(a * 0.8));
-    float ridge2 = smoothstep(0.3, 0.9, cloud(a * 1.5 + 7.3));
-    float amount = top ? mix(0.55, 1.0, smoothstep(1.32, 1.05, vBind.y)) : 0.85;
-    float fold = (ridge * 0.0095 + ridge2 * 0.0022) * amount;
-    // Naht am Saum
+  }
+  if (shirt || shorts) {
+    vec3 bn = normalize(cross(dFdx(vBind), dFdy(vBind)));
+    for (int i = 0; i < ${FOLDS.length * 2}; i++) {
+      vec3 a = uFoldA[i].xyz, ab = uFoldB[i].xyz - a, d = vBind - a;
+      if ((uFoldB[i].w > 0.5) != shorts) continue;
+      vec3 flatAb = ab - bn * dot(ab, bn), flatD = d - bn * dot(d, bn);
+      float size = max(dot(flatAb, flatAb), 1e-6);
+      float t = clamp(dot(flatD, flatAb) / size, 0.0, 1.0);
+      if (abs(dot(d - ab * t, bn)) > 0.045) continue;
+      vec3 bow = vec3(0.0, -0.048, 0.0) * t * (1.0 - t);
+      bow -= bn * dot(bow, bn);
+      bow -= flatAb * dot(bow, flatAb) / size;
+      float w = uFoldA[i].w * pow(1.0 - t, 0.7) * smoothstep(0.0, 0.12, t);
+      ink = max(ink, 0.9 * smoothstep(w + 0.0006, w - 0.0006, length(flatD - flatAb * t - bow)) * step(0.0004, w));
+    }
     for (int i = 0; i < 5; i++) {
       vec3 h = vBind - uHemAt[i].xyz;
       float up = -dot(h, uHemDir[i]);
-      if (length(h + uHemDir[i] * up) > uHemAt[i].w * 1.25 || (i > 2) == top) continue;
-      fold -= 0.0011 * smoothstep(0.0022, 0.0004, abs(up - 0.017));
-      fold *= smoothstep(-0.02, 0.05, up);
+      if (length(h + uHemDir[i] * up) > uHemAt[i].w * 1.25 || (i > 2) != shorts) continue;
+      ink = max(ink, 0.4 * smoothstep(0.0016, 0.0008, abs(up - 0.016)));
     }
-    vec3 px = dFdx(vPos), py = dFdy(vPos);
-    vec3 r1 = cross(py, n), r2 = cross(n, px);
-    float det = dot(px, r1);
-    vec3 slope = sign(det) * (dFdx(fold) * r1 + dFdy(fold) * r2);
-    n = normalize(abs(det) * n - slope);
-    base *= 0.95 + 0.07 * smoothstep(0.0, 0.009, fold);
-    rough = 0.86;
   }
 
-  vec3 sun = uSun;
-  float nl = dot(n, sun);
-  float lit = sunlight(vLight, 5.0);
-  float nv = max(dot(n, v), 0.0);
-  float edge = pow(1.0 - nv, 4.0);
-
-  vec3 sunColor = vec3(1.0, 0.945, 0.87) * 2.2;
-  vec3 sky = vec3(0.95, 0.95, 0.96) * 0.8;
-  vec3 floorLight = mix(uGround, uMat, 0.55) * 0.5;
-  // In Falten wird es dunkler, aber nicht grau: Dort spiegelt sich die eigene Farbe.
-  vec3 shade = mix(vec3(open), sqrt(vec3(open)) , base * 0.75);
-  vec3 ambient = mix(floorLight, sky, n.y * 0.5 + 0.5) * shade;
-
-  vec3 light;
-  if (skin) {
-    // Licht dringt in die Haut ein: weicher, rötlicher Übergang in den Schatten
-    vec3 wrap = clamp((vec3(nl) + vec3(0.34, 0.2, 0.15)) / vec3(1.34, 1.2, 1.15), 0.0, 1.0);
-    vec3 soft = mix(vec3(lit), sqrt(vec3(lit)) , vec3(0.36, 0.14, 0.08));
-    light = wrap * soft * sunColor * mix(vec3(1.0), shade, 0.35);
-  } else {
-    light = vec3(clamp((nl + 0.12) / 1.12, 0.0, 1.0) * lit) * sunColor * mix(vec3(1.0), shade, 0.35);
-  }
-  vec3 back = normalize(vec3(-sun.x * 0.6 + 0.35 * uFlipLight, 0.55, -1.0));
-  float rim = pow(clamp(dot(n, back) * 0.5 + 0.5, 0.0, 1.0), 3.0) * 0.34 * open;
-
-  vec3 result = base * (light + ambient + rim * vec3(1.0, 0.96, 0.9)) * 0.62;
-  float gloss = shine(n, v, sun, rough) * max(nl, 0.0) * lit;
-  if (skin) {
-    result += vec3(0.032) * gloss * 1.7 + edge * vec3(0.10, 0.085, 0.07) * open;
-  } else if (hair) {
-    result += vec3(0.05, 0.036, 0.024) * gloss * 2.0 + edge * 0.03 * open;
-  } else {
-    // Flaum: Stoff wird zum Rand hin etwas heller
-    result += base * pow(1.0 - nv, 2.5) * 0.5 * open + vec3(0.01) * gloss;
+  // Die gedehnte Stelle. Am Hemd ist sie kürzer als an der Hose, sonst sähe sie aus wie ein Ball.
+  float glow = 0.0;
+  if (shirt) glow = clamp(1.0 - toLine(vBind, uGlowA, uGlowD) / 0.088, 0.0, 1.0);
+  if (shorts) {
+    float d1 = toLine(vBind, uGlowA, uGlowB), d2 = toLine(vBind, uGlowB, uGlowC) + 0.004;
+    float join = max(0.04 - abs(d1 - d2), 0.0) / 0.04;
+    glow = clamp(1.0 - (min(d1, d2) - join * join * 0.01) / 0.085, 0.0, 1.0);
   }
 
-  // Die gedehnte Stelle: ein Muskelstrang, der von innen leuchtet
-  float t1, t2;
-  float d1 = toLine(vBind, uGlowA, uGlowB, t1), d2 = toLine(vBind, uGlowB, uGlowC, t2) + 0.004;
-  float join = max(0.04 - abs(d1 - d2), 0.0) / 0.04;
-  float d = min(d1, d2) - join * join * 0.01;
-  float along = t1 + t2;
-  float width = mix(0.058, 0.046, clamp(along * 0.5, 0.0, 1.0));
-  float g = smoothstep(width, width * 0.1, d) * uGlow;
-  vec3 hot = toLinear(uGlowColor);
-  result = mix(result, hot * (0.7 + 0.5 * nv), g * 0.85);
-  result += hot * smoothstep(width * 1.9, width * 0.4, d) * uGlow * 0.16;
+  // Wie dunkel die Stelle ist: die eigene Farbe, dazu der Schatten
+  float lit = sunlight(vLight, 2.5);
+  float light = smoothstep(-0.35, 0.75, dot(n, uSun)) * mix(0.45, 1.0, lit);
+  float own = hair ? 0.62 : shirt ? 0.12 : shorts ? 0.5 : 0.0;
+  float tone = own + (1.0 - light) * (hair || shorts ? 1.0 : shirt ? 0.46 : 0.42) + smoothstep(0.55, 0.15, vOpen) * 0.25;
+  vec3 angles = vec3(0.92, 0.55, -0.5) + (shirt ? 0.25 : 0.0);
+  // Jeder Knochen nimmt seine Striche mit. Am Gelenk laufen beide Lagen kurz übereinander.
+  float level = clamp(vLevel, 0.0, 2.0);
+  int low = min(int(level), 1);
+  float f = level - float(low);
+  float lead = 0.0;
+  // Die Striche biegen sich etwas um die Form, an den Haaren am stärksten. An den Händen ist dafür kein Platz.
+  vec2 bend = vec2(dot(n, uRight), dot(n, uUp)) * (hair ? 11.0 : vPart == 3 || vPart == 5 ? 0.0 : 4.0);
+  if (f < 0.65) lead = hatch(held(uChain[vPart][low], bend), tone, angles) * smoothstep(0.65, 0.5, f);
+  if (f > 0.35) lead = max(lead, hatch(held(uChain[vPart][low + 1], bend), tone, angles) * smoothstep(0.35, 0.5, f));
 
-  // Sanfte Belichtung: Helles läuft weich aus
-  result = result * (1.0 + result * 0.12) / (1.0 + result * 0.36);
-  color = vec4(toScreen(result * 1.12), 1.0);
+  layer0 = vec4(vec2(dot(n, uRight), dot(n, uUp)) * 0.5 + 0.5, soft3(vBind * 15.0 + 3.0), ink);
+  layer1 = vec4(id / 16.0, lead, glow * uGlow, tone * 0.5);
 }`
 
 const FLOOR_VERTEX = /* glsl */ `#version 300 es
 precision highp float;
-layout(location = 0) in vec3 aPos;
-layout(location = 1) in vec3 aNor;
 uniform mat4 uView;
 uniform mat4 uLightView;
-uniform float uFlip;
 out vec3 vPos;
-out vec3 vNor;
 out vec4 vLight;
 void main() {
-  vPos = aPos;
-  vNor = aNor;
-  vPos.x *= uFlip;
-  vNor.x *= uFlip;
-  vLight = uLightView * vec4(vPos + vNor * 0.004, 1.0);
+  vPos = vec3(float(gl_VertexID & 1) * 14.0 - 7.0, 0.0, float(gl_VertexID >> 1) * 14.0 - 7.0);
+  vLight = uLightView * vec4(vPos + vec3(0.0, 0.004, 0.0), 1.0);
   gl_Position = uView * vec4(vPos, 1.0);
 }`
 
 const FLOOR_FRAGMENT = /* glsl */ `#version 300 es
 precision highp float;
 in vec3 vPos;
-in vec3 vNor;
 in vec4 vLight;
-out vec4 color;
+layout(location = 0) out vec4 layer0;
+layout(location = 1) out vec4 layer1;
+${NOISE}
+${HATCH}
 ${LIGHT}
-uniform sampler2D uOpen;
-uniform vec4 uField;
-uniform vec3 uGround, uMat;
-uniform float uIsMat;
-uniform float uFlipIn;
-uniform float uMix2;
+uniform float uPx;
+uniform vec2 uMiddle;
 void main() {
-  vec3 n = normalize(vNor);
-  vec2 q = (vec2(vPos.x * uFlipIn, vPos.z) - uField.xy) / uField.z;
-  float open = 1.0;
-  if (q.x > 0.0 && q.x < 1.0 && q.y > 0.0 && q.y < 1.0) {
-    vec2 o = texture(uOpen, q).rg;
-    open = mix(o.r, o.g, uMix2);
-    vec2 e = smoothstep(vec2(0.0), vec2(0.14), q) * smoothstep(vec2(1.0), vec2(0.86), q);
-    open = mix(1.0, open, e.x * e.y);
-  }
-  float lit = sunlight(vLight, 11.0);
-  if (uIsMat > 0.5) {
-    vec3 base = toLinear(uMat);
-    float rib = 0.5 + 0.5 * sin(vPos.x * 520.0);
-    float far = smoothstep(1.6, 4.5, 1.0 / max(fwidth(vPos.x * 82.0), 0.0001));
-    base *= 1.0 - rib * 0.045 * far;
-    float up = clamp(dot(n, uSun), 0.0, 1.0);
-    vec3 result = base * (vec3(1.0, 0.94, 0.85) * up * lit * 0.74 + vec3(0.98, 0.95, 0.92) * open * open * (0.36 + 0.1 * n.y));
-    color = vec4(toScreen(result), 1.0);
+  // Die Matte: ein Rechteck mit runden Ecken, der Rand etwas unruhig
+  vec2 q = abs(vPos.xz - vec2(0.0, 0.09)) - vec2(0.295, 0.895);
+  float edge = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - 0.035;
+  edge += (soft(vPos.xz * 4.0 + 20.0) - 0.5) * 0.016;
+  bool mat = edge < 0.0;
+  float dark = 1.0 - mix(1.0, sunlight(vLight, 3.5), smoothstep(1.9, 1.5, length(vPos.xz)));
+  float tone = mat ? 0.1 + dark * 0.5 : dark * 0.3;
+  float lead = tone > 0.01 ? hatch(gl_FragCoord.xy / uPx - uMiddle, tone, vec3(0.12, 0.3, 0.6)) : 0.0;
+  layer0 = vec4(0.5, 0.5, soft(vPos.xz * 15.0), 0.0);
+  layer1 = vec4(mat ? 9.0 / 16.0 : 0.0, lead, 0.0, tone * 0.5);
+}`
+
+const SCREEN_VERTEX = /* glsl */ `#version 300 es
+void main() {
+  gl_Position = vec4(vec2((gl_VertexID << 1) & 2, gl_VertexID & 2) * 2.0 - 1.0, 0.0, 1.0);
+}`
+
+// Zweiter Durchgang: Wo verläuft eine Linie? Sie gehört immer zu dem, was weiter vorn liegt.
+// r = Umriss, g = innere Linie, b = Druck des Stifts, a = Knick in der Oberfläche
+const EDGE_FRAGMENT = /* glsl */ `#version 300 es
+precision highp float;
+precision highp int;
+uniform sampler2D uLayer0, uLayer1;
+uniform highp sampler2D uDepth;
+uniform ivec2 uMost;
+uniform float uPx;
+out vec4 edge;
+ivec2 inside(ivec2 c) { return clamp(c, ivec2(0), uMost); }
+int idAt(ivec2 c) { return int(texelFetch(uLayer1, inside(c), 0).r * 16.0 + 0.5); }
+/** Abstand zur Kamera in Metern, passend zu NEAR und FAR */
+float farAt(ivec2 c) {
+  float d = texelFetch(uDepth, inside(c), 0).r * 2.0 - 1.0;
+  return 2.0 * ${NEAR.toFixed(2)} * ${FAR.toFixed(2)} / (${(FAR + NEAR).toFixed(2)} - d * ${(FAR - NEAR).toFixed(2)});
+}
+bool isBody(int id) { return id > 0 && id < 9; }
+void main() {
+  ivec2 c = ivec2(gl_FragCoord.xy);
+  int id = idAt(c);
+  edge = vec4(0.0, 0.0, texelFetch(uLayer0, c, 0).b, 0.0);
+  ivec2 way[4] = ivec2[4](ivec2(1, 0), ivec2(0, 1), ivec2(1, 1), ivec2(1, -1));
+  if (!isBody(id)) {
+    // Rand der Matte
+    for (int i = 0; i < 2; i++) {
+      int j = idAt(c + way[i]);
+      if (j != id && !isBody(j)) edge.g = 0.6;
+    }
     return;
   }
-  // Der Boden hat genau die Farbe der Seite. Nur der Schatten liegt darauf.
-  float r = length(vPos.xz - vec2(0.0, 0.1));
-  float fade = smoothstep(1.75, 0.7, r);
-  float dark = mix(1.0, mix(0.72, 1.0, lit), fade) * mix(1.0, mix(0.5, 1.0, open), fade);
-  vec3 tint = mix(vec3(0.62, 0.42, 0.28), vec3(1.0), dark);
-  color = vec4(toScreen(toLinear(uGround) * mix(tint, vec3(dark), 0.25)), 1.0);
+  float z = farAt(c);
+  int reach = int(uPx + 0.5);
+  for (int i = 0; i < 4; i++) {
+    int a = idAt(c + way[i]), b = idAt(c - way[i]);
+    float za = farAt(c + way[i]), zb = farAt(c - way[i]);
+    if (i < 2) {
+      if (!isBody(a) || !isBody(b)) edge.r = 1.0;
+      if ((isBody(a) && a != id && z < za) || (isBody(b) && b != id && z < zb)) edge.g = 1.0;
+      if (a == id && b == id) edge.g = max(edge.g, smoothstep(0.006, 0.013, za + zb - 2.0 * z));
+    }
+    ivec2 step_ = i < 2 ? way[i] * reach : ivec2(round(vec2(way[i]) * uPx * 0.7071));
+    if (idAt(c + step_) == id && idAt(c - step_) == id) {
+      vec2 turn = texelFetch(uLayer0, inside(c - step_), 0).xy - texelFetch(uLayer0, inside(c + step_), 0).xy;
+      edge.a = max(edge.a, dot(turn, normalize(vec2(way[i]))) * 2.0);
+    }
+  }
+}`
+
+// Dritter Durchgang: das fertige Blatt. Das Papier hat ein feines Korn, das den Strich aufraut.
+const PAPER_FRAGMENT = /* glsl */ `#version 300 es
+precision highp float;
+precision highp int;
+uniform sampler2D uLayer0, uLayer1, uEdge;
+uniform vec3 uGround, uPencil, uGlowColor;
+uniform vec2 uMiddle;
+uniform ivec2 uMost;
+uniform float uPx;
+out vec4 color;
+${NOISE}
+/** Ist in der Nähe überhaupt eine Linie? Eine verkleinerte Fassung der Linien beantwortet das schnell. */
+bool near(vec2 at) {
+  vec2 size = vec2(textureSize(uEdge, 0));
+  vec4 e = textureLod(uEdge, (at + 2.0) / size, 3.0) + textureLod(uEdge, (at - 2.0) / size, 3.0);
+  return e.r + e.g > 0.0;
+}
+float cover(float d, float w) { return smoothstep(w + 0.24, w - 0.24, d); }
+void main() {
+  ivec2 c = ivec2(gl_FragCoord.xy);
+  vec2 p = gl_FragCoord.xy / uPx;
+  vec4 layer1 = texelFetch(uLayer1, c, 0);
+  float line = max(texelFetch(uLayer0, c, 0).a, smoothstep(0.42, 0.7, texelFetch(uEdge, c, 0).a) * 0.75);
+
+  if (near(gl_FragCoord.xy)) {
+    int r = int(ceil(1.5 * uPx));
+    for (int y = -r; y <= r; y++) for (int x = -r; x <= r; x++) {
+      float d = length(vec2(x, y)) / uPx;
+      if (d > 1.6) continue;
+      vec4 e = texelFetch(uEdge, clamp(c + ivec2(x, y), ivec2(0), uMost), 0);
+      if (e.r + e.g == 0.0) continue;
+      float w = mix(0.4, 1.15, e.b);
+      line = max(line, max(e.r * cover(d, w * 1.15), e.g * cover(d, w * 0.62)));
+    }
+  }
+  // Ein zweiter, leicht versetzter Strich am Umriss, wie beim Skizzieren
+  vec2 q = p - uMiddle;
+  vec2 beside = gl_FragCoord.xy + (vec2(soft(q * 0.018 + 90.0), soft(q * 0.018 + 120.0)) - 0.5) * 9.0 * uPx;
+  if (near(beside)) {
+    int r = int(ceil(0.66 * uPx));
+    for (int y = -r; y <= r; y++) for (int x = -r; x <= r; x++) {
+      float e = texelFetch(uEdge, clamp(ivec2(beside) + ivec2(x, y), ivec2(0), uMost), 0).r;
+      if (e > 0.0) line = max(line, cover(length(vec2(x, y)) / uPx, 0.42) * 0.55);
+    }
+  }
+
+  float grain = soft(p * 1.3) * 0.5 + soft(p * 2.73 + 3.7) * 0.27 + soft(p * 5.6 + 9.1) * 0.23;
+  float lead = layer1.g * smoothstep(0.2, 0.55, grain + layer1.a * 0.5);
+  line *= mix(0.6, 1.0, smoothstep(0.3, 0.5, grain));
+  float hot = smoothstep(0.1, 0.75, layer1.b);
+  vec3 result = mix(uGround, uGlowColor, hot * 0.92);
+  result = mix(result, mix(uPencil, uGlowColor * uGlowColor * 0.62, hot), lead * mix(0.78, 0.6, hot));
+  result = mix(result, uPencil * 0.85, line * 0.92);
+  color = vec4(result, 1.0);
 }`
 
 function build(gl: WebGL2RenderingContext, vertex: string, fragment: string) {
@@ -475,55 +594,6 @@ function build(gl: WebGL2RenderingContext, vertex: string, fragment: string) {
   return { program, at }
 }
 
-/** Matte mit runden Ecken und einer kleinen Kante, dazu die Bodenfläche */
-function floorMesh() {
-  const half: [number, number] = [0.33, 0.93]
-  const mid = 0.09
-  const radius = 0.035
-  const ring: { x: number; z: number; nx: number; nz: number }[] = []
-  for (const [sx, sz, from] of [[1, 1, 0], [-1, 1, 90], [-1, -1, 180], [1, -1, 270]])
-    for (let i = 0; i <= 8; i++) {
-      const a = ((from + (i / 8) * 90) * Math.PI) / 180
-      ring.push({
-        x: sx * (half[0] - radius) + Math.cos(a) * radius,
-        z: mid + sz * (half[1] - radius) + Math.sin(a) * radius,
-        nx: Math.cos(a),
-        nz: Math.sin(a),
-      })
-    }
-  const data: number[] = []
-  const put = (x: number, y: number, z: number, nx: number, ny: number, nz: number) => data.push(x, y, z, nx, ny, nz)
-  const low = -0.009
-  const bevel = 0.004
-  ring.forEach((a, i) => {
-    const b = ring[(i + 1) % ring.length]
-    const inner = (p: typeof a) => [p.x - p.nx * bevel, p.z - p.nz * bevel] as const
-    const [ax, az] = inner(a)
-    const [bx, bz] = inner(b)
-    put(0, 0, mid, 0, 1, 0)
-    put(bx, 0, bz, 0, 1, 0)
-    put(ax, 0, az, 0, 1, 0)
-    const up = 0.6
-    const wall = (p: typeof a, x: number, y: number, z: number, u: number) => put(x, y, z, p.nx, u, p.nz)
-    wall(a, ax, 0, az, up * 3)
-    wall(b, bx, 0, bz, up * 3)
-    wall(a, a.x, -bevel, a.z, up)
-    wall(b, bx, 0, bz, up * 3)
-    wall(b, b.x, -bevel, b.z, up)
-    wall(a, a.x, -bevel, a.z, up)
-    wall(a, a.x, -bevel, a.z, 0)
-    wall(b, b.x, -bevel, b.z, 0)
-    wall(a, a.x, low, a.z, 0)
-    wall(b, b.x, -bevel, b.z, 0)
-    wall(b, b.x, low, b.z, 0)
-    wall(a, a.x, low, a.z, 0)
-  })
-  const mat = data.length / 6
-  const s = 7
-  for (const [x, z] of [[-s, -s], [-s, s], [s, s], [-s, -s], [s, s], [s, -s]]) put(x, low, z, 0, 1, 0)
-  return { data: new Float32Array(data), mat, all: data.length / 6 }
-}
-
 const rgb = (text: string): Vec => {
   const m = /^#([0-9a-f]{6})$/i.exec(text.trim())
   const n = m ? parseInt(m[1], 16) : 0x888888
@@ -531,23 +601,24 @@ const rgb = (text: string): Vec => {
 }
 
 const COLORS = {
-  uSkin: '--wn-skin',
-  uShirt: '--wn-shirt',
-  uShorts: '--wn-shorts',
-  uHair: '--wn-ink',
-  uGlowColor: '--wn-glow',
   uGround: '--wn-cream',
-  uMat: '--wn-body-mat',
+  uPencil: '--wn-pencil',
+  uGlowColor: '--wn-glow',
 }
 
-/** Bereitet alles zum Zeichnen vor. Liefert null, wenn das Gerät kein WebGL 2 kann. */
-export function createScene(canvas: HTMLCanvasElement, model: Model): Scene | null {
-  const gl = canvas.getContext('webgl2', { antialias: true, alpha: false, powerPreference: 'high-performance' })
+/**
+ * Bereitet alles zum Zeichnen vor. Liefert null, wenn das Gerät kein WebGL 2 kann.
+ * `main` ist die Haltung, auf die es ankommt: Dort liegen die Striche genau so, wie sie entworfen sind.
+ */
+export function createScene(canvas: HTMLCanvasElement, model: Model, main: Body): Scene | null {
+  const gl = canvas.getContext('webgl2', { antialias: false, alpha: false, powerPreference: 'high-performance' })
   if (!gl) return null
   const { head } = model
   const body = build(gl, BODY_VERTEX, BODY_FRAGMENT)
   const cast = build(gl, SHADOW_VERTEX, SHADOW_FRAGMENT)
   const floor = build(gl, FLOOR_VERTEX, FLOOR_FRAGMENT)
+  const edges = build(gl, SCREEN_VERTEX, EDGE_FRAGMENT)
+  const paper = build(gl, SCREEN_VERTEX, PAPER_FRAGMENT)
 
   const buffers: WebGLBuffer[] = []
   const textures: WebGLTexture[] = []
@@ -567,16 +638,25 @@ export function createScene(canvas: HTMLCanvasElement, model: Model): Scene | nu
   gl.vertexAttribIPointer(1, 4, gl.UNSIGNED_BYTE, 8, 0)
   gl.enableVertexAttribArray(2)
   gl.vertexAttribPointer(2, 4, gl.UNSIGNED_BYTE, true, 8, 4)
+  // Wo ein Punkt in der Kette seines Teils liegt: 0, 1 oder 2, am Gelenk dazwischen
+  const levels = new Float32Array(head.points)
+  for (let i = 0; i < head.points; i++) {
+    const chain = CHAINS[model.place[i * 4 + 3] & 255]
+    // Knochen außerhalb der Kette zählen am Rumpf zur Mitte, an Armen und Beinen zum Anfang.
+    const other = chain[1] === 'spine' || chain[1] === 'pelvis' ? 1 : 0
+    let all = 0
+    for (let k = 0; k < 4; k++) {
+      const found = chain.indexOf(BONES[model.skin[i * 8 + k]])
+      const weight = model.skin[i * 8 + 4 + k]
+      levels[i] += (found < 0 ? other : found) * weight
+      all += weight
+    }
+    levels[i] /= all || 1
+  }
+  buffer(gl.ARRAY_BUFFER, levels)
+  gl.enableVertexAttribArray(3)
+  gl.vertexAttribPointer(3, 1, gl.FLOAT, false, 0, 0)
   buffer(gl.ELEMENT_ARRAY_BUFFER, model.index)
-
-  const ground = floorMesh()
-  const floorArray = gl.createVertexArray()
-  gl.bindVertexArray(floorArray)
-  buffer(gl.ARRAY_BUFFER, ground.data)
-  gl.enableVertexAttribArray(0)
-  gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 24, 0)
-  gl.enableVertexAttribArray(1)
-  gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 24, 12)
   gl.bindVertexArray(null)
 
   const texture = (unit: number, filter: number) => {
@@ -595,11 +675,6 @@ export function createScene(canvas: HTMLCanvasElement, model: Model): Scene | nu
   filled.set(model.keys)
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, WIDTH, rows, 0, gl.RGBA, gl.UNSIGNED_BYTE, filled)
 
-  const openMap = texture(1, gl.LINEAR)
-  const cells = head.ground.cells
-  const pair = new Uint8Array(cells * cells * 2)
-  let pairKey = -1
-
   const depth = texture(2, gl.LINEAR)
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.DEPTH_COMPONENT24, SHADOW, SHADOW, 0, gl.DEPTH_COMPONENT, gl.UNSIGNED_INT, null)
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_COMPARE_MODE, gl.COMPARE_REF_TO_TEXTURE)
@@ -607,7 +682,34 @@ export function createScene(canvas: HTMLCanvasElement, model: Model): Scene | nu
   gl.bindFramebuffer(gl.FRAMEBUFFER, shadow)
   gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, depth, 0)
   gl.drawBuffers([gl.NONE])
-  gl.bindFramebuffer(gl.FRAMEBUFFER, null)
+
+  // Die Zwischenbilder: zwei Schichten, Tiefe und Linien. So groß wie das Feld auf dem Bildschirm,
+  // aufgerundet auf Vielfache von 8. Sonst gehen beim Verkleinern der Linien einzelne Spalten verloren.
+  const layers = [3, 4, 5, 6].map((unit) => texture(unit, gl.NEAREST))
+  gl.activeTexture(gl.TEXTURE6)
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_NEAREST)
+  const first = gl.createFramebuffer()
+  const second = gl.createFramebuffer()
+  let size = ''
+  const resize = (width: number, height: number) => {
+    const w = Math.ceil(width / 8) * 8
+    const h = Math.ceil(height / 8) * 8
+    if (size === `${w}x${h}`) return
+    size = `${w}x${h}`
+    layers.forEach((layer, i) => {
+      gl.activeTexture(gl.TEXTURE3 + i)
+      gl.bindTexture(gl.TEXTURE_2D, layer)
+      if (i === 2) gl.texImage2D(gl.TEXTURE_2D, 0, gl.DEPTH_COMPONENT24, w, h, 0, gl.DEPTH_COMPONENT, gl.UNSIGNED_INT, null)
+      else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null)
+    })
+    gl.bindFramebuffer(gl.FRAMEBUFFER, first)
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, layers[0], 0)
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT1, gl.TEXTURE_2D, layers[1], 0)
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, layers[2], 0)
+    gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1])
+    gl.bindFramebuffer(gl.FRAMEBUFFER, second)
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, layers[3], 0)
+  }
 
   const style = getComputedStyle(canvas)
   const colors = Object.entries(COLORS).map(([name, v]) => [name, rgb(style.getPropertyValue(v))] as const)
@@ -616,13 +718,22 @@ export function createScene(canvas: HTMLCanvasElement, model: Model): Scene | nu
   const bindAt = (bone: (typeof BONES)[number], rest: Vec): Vec =>
     toWorld(model.bind[BONES.indexOf(bone)], sub(rest, JOINT[bone]))
   // Der Hüftbeuger der linken Seite: von der Leiste über die Hüfte bis zur Mitte des Oberschenkels
-  const glowA = bindAt('pelvis', [0.1, 0.975, 0.105])
+  const glowA = bindAt('pelvis', [0.122, 0.985, 0.1])
   const glowB = bindAt('thighL', [0.108, 0.88, 0.085])
   const glowC = bindAt('thighL', [0.106, 0.745, 0.085])
+  // Am Hemd läuft die Stelle schräg nach unten bis zum Saum.
+  const glowD = bindAt('pelvis', [0.088, 0.87, 0.125])
   const face = bindAt('head', [0, 1.6425, -0.01])
-  const hands = [...bindAt('handL', [0.182, 0.78, -0.018]), ...bindAt('handR', [-0.182, 0.78, -0.018])]
   const hemAt = head.hems.flatMap((h) => [...bindAt(h.bone, h.at), h.radius])
   const hemDir = head.hems.flatMap((h) => qRot(model.bind[BONES.indexOf(h.bone)].q, h.dir))
+  const folds = FOLDS.flatMap((f) => [
+    f,
+    { ...f, bone: f.bone.replace(/L$/, 'R') as Bone, from: [-f.from[0], f.from[1], f.from[2]] as Vec, to: [-f.to[0], f.to[1], f.to[2]] as Vec },
+  ])
+  const foldA = folds.flatMap((f) => [...bindAt(f.bone, f.from), f.width])
+  const foldB = folds.flatMap((f) => [...bindAt(f.bone, f.to), f.shorts ? 1 : 0])
+  const chains = CHAINS.flatMap((c) => c.map((b) => BONES.indexOf(b)))
+  const held = new Float32Array(BONES.length * 4)
   const back: Quat[] = model.bind.map((b) => qInv(b.q))
   const bones = new Float32Array(BONES.length * 12)
 
@@ -658,9 +769,15 @@ export function createScene(canvas: HTMLCanvasElement, model: Model): Scene | nu
     gl.bindVertexArray(bodyArray)
   }
 
+  let grade = 0
   return {
+    coarser() {
+      if (grade === RATIOS.length - 1) return false
+      grade++
+      return true
+    },
     draw(view) {
-      const ratio = Math.min(MAX_RATIO, window.devicePixelRatio || 1)
+      const ratio = Math.min(RATIOS[grade], Math.max(MIN_RATIO, window.devicePixelRatio || 1))
       const w = Math.round(canvas.clientWidth * ratio)
       const h = Math.round(canvas.clientHeight * ratio)
       if (w === 0 || h === 0 || gl.isContextLost()) return
@@ -673,25 +790,11 @@ export function createScene(canvas: HTMLCanvasElement, model: Model): Scene | nu
       while (key > 0 && head.keys[key] > view.way) key--
       const mix = clamp01((view.way - head.keys[key]) / (head.keys[key + 1] - head.keys[key]))
 
-      if (pairKey !== key) {
-        const size = cells * cells
-        for (let i = 0; i < size; i++) {
-          pair[i * 2] = model.ground[key * size + i]
-          pair[i * 2 + 1] = model.ground[(key + 1) * size + i]
-        }
-        gl.activeTexture(gl.TEXTURE1)
-        gl.bindTexture(gl.TEXTURE_2D, openMap)
-        gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1)
-        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG8, cells, cells, 0, gl.RG, gl.UNSIGNED_BYTE, pair)
-        gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4)
-        pairKey = key
-      }
-
       const a = (view.around * Math.PI) / 180
       const b = (view.above * Math.PI) / 180
       const target: Vec = [view.target[0] * (view.mirrored ? -1 : 1), view.target[1], view.target[2]]
       const eye = add(target, mul([Math.sin(a) * Math.cos(b), Math.sin(b), Math.cos(a) * Math.cos(b)], view.distance))
-      const camera = matMul(perspective(26, w / h, 0.3, 30), lookAt(eye, target))
+      const camera = matMul(perspective(26, w / h, NEAR, FAR), lookAt(eye, target))
       // Das Hauptlicht steht vorn über der Figur und wandert nur wenig mit dem Blick mit.
       // Auf der zweiten Seite kommt es wie die Figur seitenverkehrt.
       const flip = view.mirrored ? -1 : 1
@@ -699,6 +802,26 @@ export function createScene(canvas: HTMLCanvasElement, model: Model): Scene | nu
       const sun = unit([Math.sin(turn) * 0.75 * flip, 1.0, Math.cos(turn) * 0.75])
       const middle: Vec = [0, 0.45, 0.1]
       const lamp = matMul(ortho(1.12, 0.5, 6), lookAt(add(middle, mul(sun, 3)), middle))
+
+      // Wo jeder Knochen im Bild steht und wie weit er sich gegenüber der wichtigsten Haltung gedreht hat
+      const ahead = unit(sub(eye, target))
+      const right = unit([ahead[2], 0, -ahead[0]])
+      const above = cross(ahead, right)
+      const onPaper = (p: Vec): [number, number] => {
+        const deep = camera[3] * p[0] + camera[7] * p[1] + camera[11] * p[2] + camera[15]
+        const x = camera[0] * p[0] + camera[4] * p[1] + camera[8] * p[2] + camera[12]
+        const y = camera[1] * p[0] + camera[5] * p[1] + camera[9] * p[2] + camera[13]
+        return [((x / deep + 1) * w) / 2 / ratio, ((y / deep + 1) * h) / 2 / ratio]
+      }
+      const axis: Vec = [ahead[0] * flip, ahead[1], ahead[2]]
+      BONES.forEach((name, i) => {
+        const at = toWorld(view.body[name], MIDDLE[name] ?? [0, 0, 0])
+        const q = qMul(view.body[name].q, qInv(main[name].q))
+        const s = q[3] < 0 ? -1 : 1
+        const angle = 2 * Math.atan2(dot([q[0], q[1], q[2]], axis) * s, q[3] * s) * flip
+        held.set([...onPaper([at[0] * flip, at[1], at[2]]), Math.cos(angle), Math.sin(angle)], i * 4)
+      })
+      const mid = onPaper([0, 0, 0.09])
 
       gl.enable(gl.DEPTH_TEST)
       gl.disable(gl.CULL_FACE)
@@ -708,10 +831,10 @@ export function createScene(canvas: HTMLCanvasElement, model: Model): Scene | nu
       useBody(cast, view, key, mix, lamp)
       gl.drawElements(gl.TRIANGLES, model.index.length, gl.UNSIGNED_INT, 0)
 
-      gl.bindFramebuffer(gl.FRAMEBUFFER, null)
+      resize(w, h)
+      gl.bindFramebuffer(gl.FRAMEBUFFER, first)
       gl.viewport(0, 0, w, h)
-      const cream = colors.find(([name]) => name === 'uGround')![1]
-      gl.clearColor(cream[0], cream[1], cream[2], 1)
+      gl.clearColor(0, 0, 0, 0)
       gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT)
 
       const shared = (p: typeof body) => {
@@ -719,42 +842,62 @@ export function createScene(canvas: HTMLCanvasElement, model: Model): Scene | nu
         gl.uniform1f(p.at('uTexel'), 1 / SHADOW)
         gl.uniform3fv(p.at('uSun'), sun)
         gl.uniformMatrix4fv(p.at('uLightView'), false, lamp)
-        for (const [name, value] of colors) gl.uniform3fv(p.at(name), value)
+        gl.uniform1f(p.at('uPx'), ratio)
       }
       useBody(body, view, key, mix, camera)
       shared(body)
-      gl.uniform3fv(body.at('uEye'), eye)
+      gl.uniform3fv(body.at('uRight'), right)
+      gl.uniform3fv(body.at('uUp'), above)
       gl.uniform3fv(body.at('uGlowA'), glowA)
       gl.uniform3fv(body.at('uGlowB'), glowB)
       gl.uniform3fv(body.at('uGlowC'), glowC)
+      gl.uniform3fv(body.at('uGlowD'), glowD)
       gl.uniform1f(body.at('uGlow'), view.glow)
-      gl.uniform1f(body.at('uFlipLight'), flip)
+      gl.uniform1f(body.at('uFlip2'), flip)
       gl.uniform3fv(body.at('uFace'), face)
-      gl.uniform3fv(body.at('uHands'), hands)
       gl.uniform4fv(body.at('uHemAt'), hemAt)
       gl.uniform3fv(body.at('uHemDir'), hemDir)
+      gl.uniform4fv(body.at('uFoldA'), foldA)
+      gl.uniform4fv(body.at('uFoldB'), foldB)
+      gl.uniform3iv(body.at('uChain'), chains)
+      gl.uniform4fv(body.at('uHold'), held)
       gl.drawElements(gl.TRIANGLES, model.index.length, gl.UNSIGNED_INT, 0)
 
       gl.useProgram(floor.program)
       shared(floor)
       gl.uniformMatrix4fv(floor.at('uView'), false, camera)
-      gl.uniform1f(floor.at('uFlip'), view.mirrored ? -1 : 1)
-      gl.uniform1f(floor.at('uFlipIn'), view.mirrored ? -1 : 1)
-      gl.uniform1i(floor.at('uOpen'), 1)
-      gl.uniform1f(floor.at('uMix2'), mix)
-      gl.uniform4f(floor.at('uField'), head.ground.x0, head.ground.z0, head.ground.size, 0)
-      gl.bindVertexArray(floorArray)
-      gl.uniform1f(floor.at('uIsMat'), 1)
-      gl.drawArrays(gl.TRIANGLES, 0, ground.mat)
-      gl.uniform1f(floor.at('uIsMat'), 0)
-      gl.drawArrays(gl.TRIANGLES, ground.mat, ground.all - ground.mat)
+      gl.uniform2fv(floor.at('uMiddle'), mid)
       gl.bindVertexArray(null)
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
+
+      gl.disable(gl.DEPTH_TEST)
+      gl.bindFramebuffer(gl.FRAMEBUFFER, second)
+      gl.useProgram(edges.program)
+      gl.uniform1i(edges.at('uLayer0'), 3)
+      gl.uniform1i(edges.at('uLayer1'), 4)
+      gl.uniform1i(edges.at('uDepth'), 5)
+      gl.uniform1f(edges.at('uPx'), ratio)
+      gl.uniform2i(edges.at('uMost'), w - 1, h - 1)
+      gl.drawArrays(gl.TRIANGLES, 0, 3)
+      gl.activeTexture(gl.TEXTURE6)
+      gl.generateMipmap(gl.TEXTURE_2D)
+
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null)
+      gl.useProgram(paper.program)
+      gl.uniform1i(paper.at('uLayer0'), 3)
+      gl.uniform1i(paper.at('uLayer1'), 4)
+      gl.uniform1i(paper.at('uEdge'), 6)
+      gl.uniform1f(paper.at('uPx'), ratio)
+      gl.uniform2i(paper.at('uMost'), w - 1, h - 1)
+      gl.uniform2fv(paper.at('uMiddle'), mid)
+      for (const [name, value] of colors) gl.uniform3fv(paper.at(name), value)
+      gl.drawArrays(gl.TRIANGLES, 0, 3)
     },
     dispose() {
-      for (const p of [body, cast, floor]) gl.deleteProgram(p.program)
+      for (const p of [body, cast, floor, edges, paper]) gl.deleteProgram(p.program)
       for (const b of buffers) gl.deleteBuffer(b)
       for (const t of textures) gl.deleteTexture(t)
-      gl.deleteFramebuffer(shadow)
+      for (const f of [shadow, first, second]) gl.deleteFramebuffer(f)
       // Den Speicher der Grafikeinheit erst freigeben, wenn das Feld wirklich weg ist.
       window.setTimeout(() => {
         if (!canvas.isConnected) gl.getExtension('WEBGL_lose_context')?.loseContext()
