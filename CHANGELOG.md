@@ -7,7 +7,7 @@ Alle spürbaren Änderungen an der App, die neuesten oben.
 ### Dehnen: der Hüftbeuger in 3D
 
 - Beim Hüftbeuger im Ausfallschritt gibt es neben der Figur den Knopf „In 3D ansehen". Dort macht eine räumliche Figur die ganze Übung vor: hinknien, Fuß nach vorn stellen, Hände ablegen, Becken nach vorn schieben, halten und atmen, zurückkommen. Darunter steht jeweils, was gerade zu tun ist.
-- Die Figur sieht aus wie mit dem Bleistift gezeichnet, mit Umriss und Schraffur. Farbig ist nur die Stelle, an der man die Dehnung spürt.
+- Die Figur sieht aus wie mit dem Bleistift gezeichnet, mit Umriss und Schraffur. Farbig ist nur die Stelle, an der man die Dehnung spürt. Das Gesicht bleibt frei, die Figur ist niemand Bestimmtes.
 - Mit dem Finger lässt sich die Figur drehen und auch von schräg oben ansehen. „Noch einmal zeigen" beginnt von vorn, „Anhalten" lässt sie stehen.
 - Für die zweite Seite ist die Figur seitenverkehrt.
 - Solange die Ansicht offen ist, hält die Uhr der Dehnrunde an. Danach läuft sie weiter.

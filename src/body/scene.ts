@@ -306,7 +306,7 @@ float sunlight(vec4 spot, float spread) {
 `
 
 // Erster Durchgang. Er malt noch nichts, sondern notiert für jeden Bildpunkt:
-// layer0 = Senkrechte (2), Druck des Stifts, gezeichnete Striche (Gesicht, Falten, Säume)
+// layer0 = Senkrechte (2), Druck des Stifts, gezeichnete Striche (Falten, Säume)
 // layer1 = Teil, Schraffur, Leuchten
 const BODY_FRAGMENT = /* glsl */ `#version 300 es
 precision highp float;
@@ -339,13 +339,6 @@ float toLine(vec3 p, vec3 a, vec3 b) {
   vec3 ab = b - a;
   return length(p - a - ab * clamp(dot(p - a, ab) / dot(ab, ab), 0.0, 1.0));
 }
-/** Ein geschwungener Strich im Gesicht, zu den Enden hin dünner */
-float curve(vec2 p, vec2 mid, float half_, float bow, float thick) {
-  float x = (p.x - mid.x) / half_;
-  float y = p.y - mid.y - bow * (x * x - 0.5);
-  float w = thick * sqrt(max(0.0, 1.0 - x * x));
-  return smoothstep(w + 0.0004, w - 0.0004, abs(y)) * step(abs(x), 1.0);
-}
 vec2 held(int bone, vec2 bend) {
   vec4 h = uHold[bone];
   vec2 d = gl_FragCoord.xy / uPx - h.xy + bend;
@@ -361,15 +354,6 @@ void main() {
   float id = vPart < 2 ? float(vPart + 1) : vPart < 10 ? float(vPart / 2 + 2) : shirt ? 7.0 : 8.0;
 
   float ink = 0.0;
-  if (vPart == 0) {
-    vec3 f = vBind - uFace;
-    if (f.z > 0.03) {
-      vec2 side = vec2(abs(f.x), f.y);
-      ink = curve(side, vec2(0.0285, -0.0045), 0.0135, 0.0052, 0.0014);
-      ink = max(ink, curve(side, vec2(0.0295, 0.0195), 0.0165, -0.0042, 0.0019));
-      ink = max(ink, curve(f.xy, vec2(0.0, -0.0585), 0.0155, 0.003, 0.0012));
-    }
-  }
   if (shirt || shorts) {
     vec3 bn = normalize(cross(dFdx(vBind), dFdy(vBind)));
     for (int i = 0; i < ${FOLDS.length * 2}; i++) {
@@ -407,6 +391,12 @@ void main() {
   float light = smoothstep(-0.35, 0.75, dot(n, uSun)) * mix(0.45, 1.0, lit);
   float own = hair ? 0.62 : shirt ? 0.12 : shorts ? 0.5 : 0.0;
   float tone = own + (1.0 - light) * (hair || shorts ? 1.0 : shirt ? 0.46 : 0.42) + smoothstep(0.55, 0.15, vOpen) * 0.25;
+  if (vPart == 0) {
+    // Das Gesicht bleibt frei, damit die Figur niemand Bestimmtes ist. Von der Stirn läuft Schraffur aus:
+    // So wirkt es wie eine Skizze und nicht wie eine Maske.
+    vec3 f = vBind - uFace;
+    tone += smoothstep(-0.055, 0.06, f.y) * smoothstep(0.0, 0.05, f.z) * 0.29;
+  }
   vec3 angles = vec3(0.92, 0.55, -0.5) + (shirt ? 0.25 : 0.0);
   // Jeder Knochen nimmt seine Striche mit. Am Gelenk laufen beide Lagen kurz übereinander.
   float level = clamp(vLevel, 0.0, 2.0);
