@@ -363,11 +363,13 @@ const BANDS = [
   [6, 0.62, 0.026, 0, 0.92, 0.05], [7, 0.745, 0.012, 0.3, 0.9, 0.03], [8, 0.8, 0.026, 0, 0.95, 0.06],
   [9, 0.93, 0.022, 0.05, 0.9, 0.04],
 ]
+/** Die Spritzer wandern auf diesem Stück der hohlen Seite: Anfang und Länge */
+const DOT_FROM = 0.2, DOT_WAY = 0.7
 const DOTS = (() => {
   const r = random(41)
   return Array.from({ length: 120 }, () => {
     const u = 0.12 + 0.62 * r(), big = r()
-    return { u: u + 0.12, v: 0.03 + 0.85 * r() ** 1.2, size: 0.0035 + 0.011 * big ** 4 + 0.003 * r(), a: r() * TAU }
+    return { u: u + 0.12, v: 0.03 + 0.85 * r() ** 1.2, size: 0.0035 + 0.011 * big ** 4 + 0.003 * r(), a: r() * TAU, go: 0.045 + 0.035 * r() }
   })
 })()
 
@@ -579,11 +581,47 @@ export function createWave(canvas: HTMLCanvasElement, night: boolean): Wave | nu
   }
   const pts = (l: Line) => { const o: Point[] = []; for (let i = 0; i <= STEPS; i++) o.push([l[2 * i], l[2 * i + 1]]); return o }
 
+  let high = 0, low = 0, clock = 0
+  /** Höhe der Spitze, wie sie ohne das Wogen läge. Daran hängt die Gischt, sonst rückte sie beim Wechsel zum Halten. */
+  let free = 0
+  /**
+   * Was sich auch dann bewegt, wenn die Welle steht: Sie soll leben, ohne zu steigen oder zu sinken, sonst
+   * sähe das Halten nach Ein- oder Ausatmen aus. `high` = wie sehr sie steht (oben), `low` = wie sehr sie
+   * liegt (unten). Beides läuft weich an und aus, damit beim Wechsel nichts springt.
+   */
+  function live({ phase, share, seconds, still }: WaveState, open: number) {
+    clock = seconds
+    high = still ? 0 : phase === 0 ? ease(0.75, 1, open) : phase === 1 ? 1 : phase === 2 ? 1 - ease(0, 0.3, share) : 0
+    low = still ? 0 : phase === 0 ? 1 - ease(0, 0.3, open) : phase === 1 ? 0 : phase === 2 ? ease(0.7, 1, share) : 1
+  }
+  /** Lässt eine Linie sacht wogen. Beide Enden bleiben, wo sie sind. `way` = wie dicht und in welche Richtung */
+  function ripple(l: Line, much: number, way: number) {
+    let px = l[0], py = l[1]
+    for (let i = 1; i < STEPS; i++) {
+      const u = i / STEPS, x = l[2 * i], y = l[2 * i + 1]
+      const dx = l[2 * i + 2] - px, dy = l[2 * i + 3] - py, d = Math.hypot(dx, dy) || 1
+      const go = high * much * Math.sin(Math.PI * u) * (Math.sin(clock * 1.5 - u * way) + 0.5 * Math.sin(clock * 0.9 - u * 1.9 * way + 2))
+      l[2 * i] = x - (dy / d) * go
+      l[2 * i + 1] = y + (dx / d) * go
+      px = x; py = y
+    }
+  }
+
   /** Rechnet die vier Linien für einen Stand aus. Der Kamm liegt immer genau dort, wo der Atem steht. */
   function shape(open: number, falling: boolean) {
     poseAt(falling ? poses.out : poses.in, open, flat)
     let top = -9
     KEYS.forEach((k, i) => sample(flat, i * POINTS * 2, line[k]))
+    for (let i = 0; i <= STEPS; i++) top = Math.max(top, line.O[2 * i + 1])
+    free = (line.O[2 * STEPS + 1] - FLOOR) * (mix(LOW, HIGH, open) - FLOOR) / (top - FLOOR) + FLOOR
+    top = -9
+    if (high > 0) {
+      for (const k of KEYS) {
+        // Alles wogt zur Spitze hin. Die hohle Seite ist von dort abwärts gezeichnet, die anderen Linien hinauf.
+        const hollow = k === 'I' || k === 'G'
+        ripple(line[k], hollow ? 0.007 : 0.012, hollow ? -8 : 8)
+      }
+    }
     for (let i = 0; i <= STEPS; i++) top = Math.max(top, line.O[2 * i + 1])
     const scale = (mix(LOW, HIGH, open) - FLOOR) / (top - FLOOR)
     for (const k of KEYS) {
@@ -610,6 +648,7 @@ export function createWave(canvas: HTMLCanvasElement, night: boolean): Wave | nu
     was = phase
     const open = phase < 0 ? 0 : still ? Number(phase < 2) : state.open
     const falling = !still && (phase === 2 || phase === 3)
+    live(state, open)
     shape(open, falling)
 
     c.setTransform(1, 0, 0, 1, 0, 0)
@@ -762,11 +801,11 @@ export function createWave(canvas: HTMLCanvasElement, night: boolean): Wave | nu
       const f = phase === 2 ? share : 0
       const size = d.size * born * (1 - ease(d.gone, d.gone + 0.3, f))
       if (size < 0.002) continue
-      const lift = 0.012 * Math.sin(seconds * 0.8 + d.a)
+      const lift = (0.012 + 0.016 * high) * Math.sin(seconds * 0.8 + d.a), aside = 0.018 * high * Math.sin(seconds * 0.55 + 2 * d.a)
       // Beim Einatmen löst sie sich von der Spitze, danach gehört sie sich selbst.
       const far = phase === 0 ? open * open : 1, l = line.O
-      const x0 = phase === 0 ? l[2 * STEPS] : tip[0], y0 = phase === 0 ? l[2 * STEPS + 1] : tip[1]
-      const x = x0 - 0.1 + d.x * far + 0.3 * f * d.push, y = y0 + d.y * far + lift - (0.25 * f + 1.5 * f * f) * d.drop
+      const x0 = phase === 0 ? l[2 * STEPS] : tip[0], y0 = phase === 0 ? free : tip[1]
+      const x = x0 - 0.1 + d.x * far + aside + 0.3 * f * d.push, y = y0 + d.y * far + lift - (0.25 * f + 1.5 * f * f) * d.drop
       const here = size * (phase === 2 ? ease(-0.6, -0.25, y) : 1)
       if (here > 0.0025) list.push(x, y, here, d.a)
     }
@@ -801,7 +840,8 @@ export function createWave(canvas: HTMLCanvasElement, night: boolean): Wave | nu
         const d = v + drift * (u - 0.4) + 0.012 * Math.sin(u * 7 + k * 2)
         l.push([mix(p[0], q[0], d), mix(p[1], q[1], d)])
       }
-      const run = open * 1.6 + state.seconds * 0.05
+      // Das Wasser strömt die hohle Seite hinauf, auch wenn die Welle steht.
+      const run = open * 0.8 + state.seconds * 0.24
       stroke(c, l, (t) => w * Math.min(1, t * 5) * Math.min(1, (1 - t) * 2.4) * (0.55 + 0.9 * noise(t * 4 + run, k)))
     }
     c.fill()
@@ -809,7 +849,8 @@ export function createWave(canvas: HTMLCanvasElement, night: boolean): Wave | nu
     c.fillStyle = C.foam
     c.beginPath()
     for (const d of DOTS) {
-      const u = d.u - 0.12 * open + 0.012 * Math.sin(state.seconds * 0.5 + d.a), size = d.size * ease(0.25, 0.8, open)
+      const way = (d.u - DOT_FROM) / DOT_WAY - state.seconds * d.go, f = way - Math.floor(way)
+      const u = DOT_FROM + DOT_WAY * f - 0.12 * open, size = d.size * ease(0.25, 0.8, open) * Math.min(1, 7 * f, 7 * (1 - f))
       if (size < 0.0015) continue
       look(I, u, p); look(G, u, q)
       blot(mix(p[0], q[0], d.v), mix(p[1], q[1], d.v), size, d.a)
@@ -845,6 +886,9 @@ export function createWave(canvas: HTMLCanvasElement, night: boolean): Wave | nu
       look(E, h.u, p); look(O, h.u, q); look(E, h.u - du, p2); look(O, h.u - du, q2)
       const x = mix(p[0], q[0], h.w), y = mix(p[1], q[1], h.w)
       const a = Math.atan2(y - mix(p2[1], q2[1], h.w), x - mix(p2[0], q2[0], h.w)) + h.turn + 0.06 * Math.sin(state.seconds * 0.9 + h.sway)
+        // Steht die Welle, läuft ein Zug durch alle Hände: Nachbarn gehen mit, sonst schauten Spitzen unter dem Weiß hervor.
+        // Die vorderen am Kamm liegen zu dicht dafür.
+        + (h.kind === 'front' ? 0 : 0.1) * high * Math.sin(state.seconds * 1.5 - h.u * 8)
       h.x = x; h.y = y
       h.ca = Math.cos(a) * h.now; h.sa = Math.sin(a) * h.now
     }
@@ -919,7 +963,7 @@ export function createWave(canvas: HTMLCanvasElement, night: boolean): Wave | nu
   function heights(s: (typeof SWELLS)[number], state: WaveState, open: number, falling: boolean) {
     const y: number[] = [], push = falling ? Math.sin(Math.PI * open) ** 2 * s.push : 0
     for (let i = 0; i < 7; i++) {
-      y.push(mix(s.calm[i], s.full[i], open) + push * Math.exp(-((i - 3.9) ** 2) / 2.4) + 0.008 * Math.sin(state.seconds * 0.7 + i * 1.7 + s.seed))
+      y.push(mix(s.calm[i], s.full[i], open) + push * Math.exp(-((i - 3.9) ** 2) / 2.4) + (0.01 + 0.012 * low) * Math.sin(state.seconds * 0.9 - i * 1.7 + s.seed))
     }
     return (x: number) => {
       const t = clamp((x + 1.1) / 2.2) * 6, k = Math.min(5, Math.floor(t)), f = t - k
@@ -941,7 +985,7 @@ export function createWave(canvas: HTMLCanvasElement, night: boolean): Wave | nu
         c.beginPath()
         for (const t of s.tongues) {
           if (t.tone !== tone) continue
-          const l: Point[] = [], x0 = t.x - slide + 0.02 * Math.sin(state.seconds * 0.45 + t.k)
+          const l: Point[] = [], x0 = t.x - slide + (0.025 + 0.02 * low) * Math.sin(state.seconds * 0.6 + t.k)
           if (x0 - t.len / 2 > 1 || x0 + t.len / 2 < -1) continue
           for (let i = 0; i <= 8; i++) {
             const x = x0 + (i / 8 - 0.5) * t.len

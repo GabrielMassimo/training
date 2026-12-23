@@ -4,12 +4,18 @@ Alle spürbaren Änderungen an der App, die neuesten oben.
 
 ## 2026-12-23
 
+### Atmen: ruhiges Halten, und die Welle bleibt lebendig
+
+- Das Piepen beim Halten ist weg. Mit voller Lunge bleibt der Klang jetzt warm und leise stehen, mit leerer wird es nach einem tiefen Ton still bis auf das Meer. Nichts tickt mehr im Sekundentakt.
+- Bevor es weitergeht, kommen zwei weiche, tiefe Töne statt der zwei hohen: fallend vor dem Ausatmen, steigend vor dem Einatmen.
+- Steht die Welle, bewegt sie sich trotzdem ein wenig: Wasser strömt an ihr hinauf, der Schaum wogt, die Gischt schwebt. Ihre Höhe bleibt dabei gleich.
+
 ### Atmen: japanischer Holzschnitt und ein Klang, dem man blind folgen kann
 
 - Die Welle ist jetzt gezeichnet wie auf einem alten japanischen Holzschnitt, mit Krallen aus Schaum, roter Sonne und einem Berg dahinter. Beim Einatmen türmt sie sich auf, beim Ausatmen bricht sie und läuft aus. Abends steht ein Mond am Himmel, und alles ist dunkel.
 - Beim Halten zieht ein Pinsel einen Kreis um das Bild. Ist er geschlossen, geht es weiter. Kleine Pinselstriche am Rand zeigen, wie weit die Welle steigt und fällt.
 - Das Meer ist jetzt echt: Aufnahmen von Stränden in Peru und Neuseeland und eine Nachtaufnahme ersetzen das künstliche Rauschen.
-- Mit geschlossenen Augen mitatmen: Beim Einatmen schwillt ein Klang an. Beim Halten zählen Tropfen die Sekunden, hell mit voller Lunge, tief mit leerer. Beim Ausatmen erklingt eine Klangschale, und die Welle läuft aus. Zwei schnelle Tropfen heißen: Gleich geht es weiter.
+- Mit geschlossenen Augen mitatmen: Beim Einatmen schwillt ein Klang an. Beim Ausatmen erklingt eine Klangschale, und die Welle läuft aus.
 - In den ersten drei Atemzügen erklärt ein Satz unter der Zahl, was du hörst. Danach steht dort wieder der Hinweis zur Übung.
 - Der Klang beim Atmen kommt jetzt auch, wenn das iPhone auf lautlos steht. Dafür hält er laufende Musik an. Sind „Meer" und „Töne" beide aus, bleibt alles still und die Musik läuft weiter. Beim Dehnen ändert sich nichts.
 

@@ -4,12 +4,14 @@
  *
  *   Einatmen   wird geblasen: Ein Akkord wie von der Shō (japanische Mundorgel) schwillt an, Ton für Ton
  *              kommt dazu. Eine Welle rollt heran.
- *   Halten     tropft: Jede Sekunde fällt ein Tropfen, wie im Tonkrug eines japanischen Gartens
- *              (Suikinkutsu). Voll eingeatmet klingt er hoch, ausgeatmet tief. Das Meer tritt zurück.
+ *   Halten     steht: ein weicher Ton zu Beginn, danach bewegt sich nichts. Mit voller Lunge bleibt der
+ *              Akkord warm und leise liegen, mit leerer ist es still bis auf das ruhige Meer. Hier darf
+ *              nichts im Sekundentakt ticken: Hohe Tropfen klangen wie ein Warnsignal.
  *   Ausatmen   wird angeschlagen: eine Klangschale, die Welle bricht und läuft aus. Der Akkord
  *              verschwindet von oben nach unten.
  *
- * Bevor sich der Atem wieder bewegt, fallen zwei schnelle Tropfen: „tropf, tropf, jetzt".
+ * Bevor sich der Atem wieder bewegt, kommen zwei weiche Töne, vor dem Ausatmen fallend, vor dem
+ * Einatmen steigend.
  *
  * Das Meer sind echte Aufnahmen (src/sounds/, Herkunft in QUELLEN.md dort). Alles andere entsteht im
  * Gerät (Web Audio). Jeder Abschnitt wird im Ganzen auf der Uhr des Tons geplant, nicht Bild für Bild.
@@ -70,7 +72,7 @@ const SWELL_TOPS = [5.2, 5.4]
 const EDGE = 0.1
 
 /*
- * Tonvorrat: reine Quinten auf A (A H D E Fis), damit Akkord, Schale und Tropfen zusammenpassen.
+ * Tonvorrat: reine Quinten auf A (A H D E Fis), damit Akkord, Schale und die weichen Töne zusammenpassen.
  * Einen Klang allein zu verschieben zerstört die Stimmung.
  */
 /** Der Akkord von unten nach oben: Tonhöhe in Hertz und Stärke */
@@ -82,12 +84,23 @@ const CHORD: [number, number][] = [
   [742.5, 0.32],
   [990, 0.26],
 ]
-/** Diese Töne des Akkords bleiben beim Halten als dünner Faden stehen. */
-const THREAD = [1, 3, 5]
+/**
+ * Diese Töne des Akkords bleiben beim Halten liegen: nur die zwei tiefsten, die hohen klängen dünn und wach.
+ * Der dritte (440) fehlt, weil das Halten mit ihm beginnt: Zusammen löschen sie sich je nach Zufall aus.
+ */
+const REST = [0, 1]
+/** Ein kürzeres Halten mit leerer Lunge beginnt ohne eigenen Ton. */
+export const SHORT_HOLD = 3
 const REED = [1, 0.5, 0.28, 0.16, 0.1, 0.06, 0.03, 0.02]
-const DROP_HIGH = 1173.3
-/** Eine Oktave tiefer: Hoch und tief sollen sich auch einzeln gehört nicht verwechseln lassen. */
-const DROP_LOW = 586.7
+/**
+ * Die weichen Töne. Alle liegen unter 450 Hz: Darüber klingt ein einzelner Ton schnell wie ein Piepen.
+ * Mit voller Lunge beginnt das Halten eine Oktave höher als mit leerer.
+ */
+const SOFT_FULL = 440
+const SOFT_EMPTY = 220
+/** Die zwei Töne vor dem Wechsel, eine Quarte auseinander */
+const SOFT_HIGH = 440
+const SOFT_LOW = 330
 /** Derselbe Ton wie im Akkord. Knapp daneben (früher 247,5) reibt er sich mit dem tiefsten Ton. */
 const BOWL_OUT = 330
 /** Die Schale zu Beginn und am Ende der Übung klingt höher als die beim Ausatmen. */
@@ -230,15 +243,16 @@ export function createBreathSound(audio: BaseAudioContext, night: boolean): Brea
   /** Wird abends mit jedem Atemzug etwas leiser */
   const tired = gainInto(toneBus.node, 1)
 
-  // Der Akkord: Jeder Ton besteht aus zwei fast gleichen Schwingungen, das gibt ein ruhiges Schimmern.
+  // Der Akkord: Jeder Ton besteht aus zwei fast gleichen Schwingungen, das gibt ein ruhiges Schimmern. Der
+  // Abstand ist je Ton ein anderer, sonst schwillt der liegende Akkord beim Halten im Takt an und ab.
   const chordLevel = gainInto(tired.node, 0)
   const chordTone = filterInto(chordLevel.node, 700)
   const reed = audio.createPeriodicWave(new Float32Array(REED.length + 1), new Float32Array([0, ...REED]))
   /** Was durchgehend klingt und erst am Ende gestoppt wird */
   const lasting: AudioScheduledSourceNode[] = []
-  const voices = CHORD.map(([pitch]) => {
+  const voices = CHORD.map(([pitch], i) => {
     const voice = gainInto(chordTone.node, 0)
-    for (const [offset, share] of [[0, 1], [0.6, 0.25]]) {
+    for (const [offset, share] of [[0, 1], [[0.31, 0.43, 0.57][i] ?? 0.6, 0.14]]) {
       const source = audio.createOscillator()
       source.setPeriodicWave(reed)
       source.frequency.value = pitch + offset
@@ -283,17 +297,17 @@ export function createBreathSound(audio: BaseAudioContext, night: boolean): Brea
     gain.connect(tired.node)
     if (wet) gain.connect(jarSend)
     note(source, at, at + attack + fade * 8)
-    return source
   }
 
-  /** Ein Tropfen im Tonkrug. Nie kürzer oder härter machen: Kurze Klicks hört man als Knistern. */
-  const drop = (at: number, pitch: number, level: number) => {
-    const loud = 0.075 * level * (night ? 0.5 : 1) * (pitch === DROP_LOW ? 1.2 : 1)
-    for (const [ratio, share, fade] of [[1, 1, 0.22], [2, 0.16, 0.09], [2.76, 0.06, 0.05]]) {
-      const source = strike(at, pitch * ratio, loud * share, 0.008, fade, true)
-      // Der Ton springt ein wenig nach oben, daran erkennt man das Wasser.
-      source.frequency.setValueAtTime(pitch * ratio * 0.93, at)
-      source.frequency.setTargetAtTime(pitch * ratio, at, 0.018)
+  /**
+   * Ein weicher Ton, wie mit Filz angeschlagen. Er kommt langsam und verklingt lange. Nie kürzer oder härter
+   * machen, sonst wird daraus wieder ein Signal. Die Oktave darüber trägt ihn auf dem kleinen Lautsprecher.
+   */
+  const soft = (at: number, pitch: number, level: number, fade: number) => {
+    const loud = 0.075 * level * (night ? 0.5 : 1)
+    const attack = night ? 0.07 : 0.05
+    for (const [ratio, share, length] of [[1, 1, 1], [2, pitch < 300 ? 0.4 : 0.14, 0.6], [3, 0.05, 0.35]]) {
+      strike(at, pitch * ratio, loud * share, attack, fade * length, true)
     }
   }
 
@@ -401,8 +415,8 @@ export function createBreathSound(audio: BaseAudioContext, night: boolean): Brea
       const fade = Math.min(0.9, steps * 1.1)
       // Die ersten beiden Töne sind sofort zu hören, damit der Beginn klar ist.
       voices.forEach((dial, i) => dial(change(i, Math.max(0, i - 1) * steps, i < 2 ? 0.4 : fade, true), into, 0.12))
-      // Kommt gleich der nächste Atemzug, gibt der Akkord kurz nach, damit man die Tropfen davor hört.
-      const last: Curve = next === 'out' ? [[length - 1.1, 0.85], [length - 0.8, 0.5], [length, 0.5]] : [[length, 0.95]]
+      // Kommt gleich der nächste Atemzug, gibt der Akkord kurz nach, damit man die zwei Töne davor hört.
+      const last: Curve = next === 'out' ? [[length - 2, 0.8], [length - 1.1, 0.3], [length, 0.3]] : [[length, 0.95]]
       chord([[0, night ? 0.12 : 0.06], [night ? 0.3 : 0.4, night ? 0.45 : 0.25], ...last], [[0, 700], [length, 2200]], 0.12)
       water([[0, db(-22)], [length, db(-24)]], into)
       if (samples) {
@@ -419,10 +433,15 @@ export function createBreathSound(audio: BaseAudioContext, night: boolean): Brea
     }
 
     if (part === 'full') {
-      voices.forEach((dial, i) => dial([[0.8, THREAD.includes(i) ? CHORD[i][1] : 0]], into, 0.5))
-      // Der Faden sagt auch zwischen den Tropfen: Die Lunge ist voll.
-      const thread = night ? 0.24 : 0.17
-      chord([[0, 0.9], [0.35, thread + 0.12], [0.9, thread], [length, thread - 0.03]], [[0, 2000], [0.8, 1200]], 0.12)
+      voices.forEach((dial, i) => {
+        if (CHORD[i][0] === SOFT_FULL) dial([[0, 0]], into, 0.1)
+        else dial([[0, CHORD[i][1]], [1.1, REST.includes(i) ? CHORD[i][1] : 0]], into, 0.5)
+      })
+      // Der Akkord sinkt zurück und bleibt liegen: Die Lunge ist voll. Zum Schluss lässt er los.
+      const rest = night ? 0.56 : 0.48
+      const lets = Math.max(1.3, length - 1.2)
+      chord([[0, 0.9], [0.3, 0.55], [1.2, rest], [lets, rest], [length, rest * 0.4]], [[0, 2000], [1.2, 850]], 0.12)
+      if (!late(0)) soft(at(Math.max(into, 0.01)), SOFT_FULL, 1, 0.9)
       water([[0, db(-24)], [length, db(-23)]], into)
     }
 
@@ -460,23 +479,19 @@ export function createBreathSound(audio: BaseAudioContext, night: boolean): Brea
       voices.forEach((dial) => dial([[0.4, 0]], into, 0.3))
       chord([[0.4, 0]], [[0.4, 700]], 0.3)
       water([[0, db(-21)], [length, db(-23)]], into)
+      // Ist das Halten kurz, gehört es den zwei Tönen vor dem Einatmen. Drei Töne wären wieder ein Takt.
+      if (!late(0) && length >= SHORT_HOLD) soft(at(Math.max(into, 0.01)), SOFT_EMPTY, 1.1, 0.9)
     }
 
-    const drops: [number, number, number][] = []
-    const holding = part === 'full' || part === 'empty'
-    if (holding) {
-      const pitch = part === 'full' ? DROP_HIGH : DROP_LOW
-      for (let second = 0; second < length - 0.9; second++) drops.push([second, pitch, second ? 1 : 1.5])
-    }
-    // Zwei Tropfen, bevor sich der Atem bewegt: Vor dem Ausatmen fällt die Tonhöhe, vor dem Einatmen steigt sie.
+    // Zwei weiche Töne, bevor sich der Atem bewegt: Vor dem Ausatmen fallen sie, vor dem Einatmen steigen sie.
     if (next === 'in' || next === 'out') {
-      const [first, second] = next === 'out' ? [DROP_HIGH, DROP_LOW] : [DROP_LOW, DROP_HIGH]
-      const loud = part === 'out' ? 0.65 : 1
-      if (!holding) drops.push([length - 1, first, loud])
-      drops.push([length - 0.5, second, loud])
-    }
-    for (const [second, pitch, level] of drops) {
-      if (!late(second)) drop(at(Math.max(into, second)), pitch, level)
+      const pair = next === 'out' ? [SOFT_HIGH, SOFT_LOW] : [SOFT_LOW, SOFT_HIGH]
+      // Über Akkord und Welle brauchen sie mehr, in der Stille reicht wenig.
+      const loud = { before: 0.75, in: 1.2, full: 0.75, out: 0.6, empty: 0.5 }[part]
+      pair.forEach((pitch, i) => {
+        const second = length - 1.1 + i * 0.55
+        if (!late(second)) soft(at(Math.max(into, second)), pitch, loud, 0.3)
+      })
     }
   }
 

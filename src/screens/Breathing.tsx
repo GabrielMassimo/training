@@ -7,7 +7,7 @@ import {
   type ReactNode,
 } from 'react'
 import { ChevronLeft } from 'lucide-react'
-import { loadSea } from '../breathSound'
+import { loadSea, SHORT_HOLD } from '../breathSound'
 import {
   BREATH_PREP_SECONDS,
   BREATHS,
@@ -225,8 +225,9 @@ interface Shown {
  */
 function tipOf(breath: Breath, tones: boolean, round: number, phase: number): string {
   if (!tones || phase < 0 || round > 2) return breath.tip
-  if (round === 0) return PHASES[phase].hear
-  if (round === 1) return 'Zwei schnelle Tropfen heißen: Gleich geht es weiter'
+  // Ein kurzes Halten beginnt ohne den tiefen Ton.
+  if (round === 0) return phase === 3 && breath.beat[3] < SHORT_HOLD ? 'Du hörst: Es wird still' : PHASES[phase].hear
+  if (round === 1) return 'Zwei weiche Töne heißen: Gleich geht es weiter'
   return 'Jetzt geht es auch mit geschlossenen Augen'
 }
 

@@ -8,9 +8,9 @@ import type { Part } from './breathSound'
 /** Die vier Abschnitte eines Atemzugs, immer in dieser Reihenfolge. `hear` = woran man ihn mit geschlossenen Augen erkennt */
 export const PHASES: { word: string; short: string; part: Exclude<Part, 'before'>; hear: string }[] = [
   { word: 'Einatmen', short: 'ein', part: 'in', hear: 'Du hörst: Der Klang schwillt an' },
-  { word: 'Halten', short: 'halten', part: 'full', hear: 'Du hörst: helle Tropfen' },
+  { word: 'Halten', short: 'halten', part: 'full', hear: 'Du hörst: Der Klang bleibt ruhig stehen' },
   { word: 'Ausatmen', short: 'aus', part: 'out', hear: 'Du hörst: eine Klangschale, dann wird es leiser' },
-  { word: 'Halten', short: 'halten', part: 'empty', hear: 'Du hörst: tiefe Tropfen' },
+  { word: 'Halten', short: 'halten', part: 'empty', hear: 'Du hörst: einen tiefen Ton, dann wird es still' },
 ]
 
 export interface Breath {
