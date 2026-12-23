@@ -16,11 +16,8 @@ import { StretchRow } from '../StretchRow'
 import { StreakFlame, streakNote } from '../StreakFlame'
 import { DarkStatus } from '../StatusTone'
 import { DrawnCheck } from '../motion'
-import upperPhoto from '../images/oberkoerper.webp'
-import lowerPhoto from '../images/unterkoerper.webp'
-
-/** Studiofoto je Workout: Hantelbank für den Oberkörper, Beinpresse für den Unterkörper */
-const PHOTOS: Record<WorkoutId, string> = { upper: upperPhoto, lower: lowerPhoto }
+import { StudioPhoto } from '../StudioPhoto'
+import { photoOf, useDaytime } from '../studio-photos'
 
 /** So hoch liegen die hellen Hügel unten auf dem Foto */
 const HILLS_ON_PHOTO = 40
@@ -56,6 +53,8 @@ export function Home({
   // Mit einer neuen Woche wird neu gerechnet, auch wenn sich an den Daten nichts geändert hat.
   const week = startOfWeek(Date.now())
   const streak = useLiveQuery(() => loadStreak(), [week])
+  // Morgens, tagsüber und abends hat das Studio ein anderes Licht.
+  const daytime = useDaytime()
 
   // Solange das Foto am oberen Rand steht, ist auch der Bereich mit Uhrzeit und Akku dunkel.
   const [hero, setHero] = useState<HTMLElement | null>(null)
@@ -95,7 +94,7 @@ export function Home({
         {photoOnTop && !page && <DarkStatus />}
         <header className="wn-hero" ref={setHero}>
           {/* Das Foto ist nur Stimmung. Alle Angaben stehen als Text darüber. */}
-          <img key={next} src={PHOTOS[next]} alt="" fetchPriority="high" />
+          <StudioPhoto workout={next} daytime={daytime} arrive />
           <Hills place="photo" />
           <div className="wn-head">
             <time dateTime={isoDay(now)}>{formatHeadDate(now)}</time>
@@ -136,7 +135,7 @@ export function Home({
             aria-label={`${WORKOUT_NAMES[other]} starten, ${countText(counts[other])}`}
           >
             <Hills place="other" />
-            <img src={PHOTOS[other]} alt="" />
+            <img src={photoOf(other, daytime)} alt="" />
             <span className="wn-copy">
               <span className="wn-label">{WORKOUT_NAMES[other]}</span>
               <span>{countText(counts[other])}</span>

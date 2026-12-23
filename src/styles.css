@@ -216,6 +216,29 @@ button {
   }
 }
 
+/* Das Studiofoto: bleibt beim Scrollen etwas zurück, setzt sich beim ersten Öffnen, und das Licht kommt herein */
+@keyframes photo-lag {
+  to {
+    transform: translateY(88px);
+  }
+}
+
+@keyframes photo-settle {
+  from {
+    transform: scale(1.04);
+    opacity: 0.72;
+  }
+}
+
+@keyframes photo-light {
+  from {
+    transform: translateX(-34%);
+  }
+  to {
+    transform: translateX(41%);
+  }
+}
+
 /* „Bewegung reduzieren" am iPhone: alles steht sofort an seinem Platz. */
 @media (prefers-reduced-motion: reduce) {
   *,

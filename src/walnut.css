@@ -70,6 +70,8 @@
   /* Aquarellton der trainierten Muskeln in der Statistik, zart und satt (nur als #rrggbb) */
   --wn-wash: #c3cba9;
   --wn-wash-deep: #74895f;
+  /* Staub im Licht auf dem Studiofoto, gelesen von src/studio.ts (nur als #rrggbb) */
+  --wn-mote: #ffe2b8;
 
   /*
    * Der Baum im Verlauf und nach dem Training. Diese Farben gibt es nur dort. src/tree/scene.ts liest sie
@@ -270,25 +272,16 @@
   background: var(--wn-espresso);
 }
 
-.wn-hero > img,
-.wn-hero::after {
-  position: absolute;
-  width: 100%;
-  height: 100%;
-  inset: 0;
-  z-index: -2;
-  object-fit: cover;
-  object-position: 50% 52%;
-  pointer-events: none;
-}
-
 /*
  * Dunkler Verlauf oben und unten, damit die helle Schrift auf dem Foto lesbar bleibt. Der untere Teil ist
  * vom unteren Rand gemessen: Dort steht der Name der Einheit, gleich wie hoch das Foto ist.
  */
 .wn-hero::after {
   content: '';
+  position: absolute;
+  inset: 0;
   z-index: -1;
+  pointer-events: none;
   background: linear-gradient(
     180deg,
     rgb(var(--wn-shade) / 0.75),
@@ -298,6 +291,80 @@
     rgb(var(--wn-shade) / 0.66) calc(100% - 114px),
     rgb(var(--wn-shade) / 0.8)
   );
+}
+
+/*
+ * Das Studiofoto (src/StudioPhoto.tsx): zuunterst das Bild, darüber dasselbe Bild in Bewegung. Die
+ * Abläufe stehen in styles.css.
+ */
+.wn-hero > .wn-photo {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.wn-photo-far,
+.wn-photo-in,
+.wn-photo img,
+.wn-photo canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+/* Der Ausschnitt steht auch in src/studio.ts (FOCUS), beide müssen gleich sein. */
+.wn-photo img {
+  object-fit: cover;
+  object-position: 50% 52%;
+}
+
+/* Dasselbe Bild in Bewegung. Es erscheint erst, wenn das erste Bild gezeichnet ist. */
+.wn-photo canvas {
+  display: block;
+  opacity: 0;
+}
+
+.wn-photo.is-alive canvas {
+  opacity: 1;
+  transition: opacity 0.5s linear;
+}
+
+/* Beim ersten Öffnen: Das Bild setzt sich, und das Licht wandert vom Fenster in den Raum. */
+.wn-photo.is-arriving:not(.is-here) .wn-photo-in {
+  opacity: 0;
+}
+
+.wn-photo.is-arriving.is-here .wn-photo-in {
+  animation: photo-settle 1.3s cubic-bezier(0.2, 0.65, 0.2, 1) backwards;
+}
+
+.wn-photo-shade {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 260%;
+  background: linear-gradient(105deg, transparent, rgb(var(--wn-shade) / 0.55) 42%);
+  transform: translateX(100%);
+}
+
+.is-here > .wn-photo-shade {
+  animation: photo-light 1.5s cubic-bezier(0.4, 0.05, 0.35, 1) backwards;
+}
+
+/*
+ * Tiefe beim Scrollen: Das Foto bleibt etwas zurück, die Hügel davor nicht. Das macht der Browser allein,
+ * ohne Code. Kennt er es nicht, scrollt das Foto wie bisher mit. Beim Überziehen nach oben steht es still.
+ */
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: scroll()) {
+    .wn-photo-far {
+      animation: photo-lag linear both;
+      animation-timeline: scroll(root block);
+      animation-range: 0 480px;
+    }
+  }
 }
 
 .wn-head,
