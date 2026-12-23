@@ -61,17 +61,26 @@
   --wn-glow: #f0824a;
   /* Der Stift, mit dem der 3D-Körper gezeichnet ist */
   --wn-pencil: #452a1c;
-  /* Der einfache Kreis beim Atmen und sein Feld, wenn es keine Welle gibt */
-  --wn-breath: #a1ac8c;
-  --wn-breath-field: #e6e4d3;
-  /* Die Welle beim Atmen, gelesen von src/water.ts (nur als #rrggbb) */
-  --wn-sand: #ecdfc8;
-  --wn-sand-wet: #d3bf9f;
-  --wn-sea-shallow: #a3b99c;
-  --wn-sea: #6c917f;
-  --wn-sea-deep: #3d6456;
-  --wn-foam: #fffaf3;
-  --wn-sea-glow: #000000;
+  /*
+   * Der Holzschnitt mit der Welle beim Atmen, gelesen von src/wave.ts (nur als #rrggbb): verblasstes
+   * Preußischblau auf altem Papier. Das Rot der Sonne kommt nur dort vor.
+   */
+  --wn-print-sky: #ead9bd;
+  --wn-print-sky-top: #7d8f96;
+  --wn-print-sky-low: #8b8a86;
+  --wn-print-sun: #bf5540;
+  --wn-print-hill: #5a7480;
+  --wn-print-snow: #fbf5e9;
+  --wn-print-mist: #f0e3cb;
+  --wn-print-line: #1c3246;
+  --wn-print-deep: #213f58;
+  --wn-print-mid: #42718a;
+  --wn-print-light: #b3cac6;
+  --wn-print-foam: #fcf6ea;
+  --wn-print-ring: #2c1a12;
+  --wn-print-track: #e4d6c6;
+  --wn-print-fiber: #fff7e6;
+  --wn-print-grain: #46280f;
   /* Orange und heller Kern gehören allein der Flamme der Serie. */
   --wn-fire: #ff810e;
   --wn-core: #ffd35c;
@@ -2441,15 +2450,22 @@ html:has(.wn-dialog[open]) {
   --wn-espresso: #5b3a26;
   --wn-sage: #8a9c78;
   --wn-sage-soft: #3a3324;
-  --wn-breath: #5f7557;
-  --wn-breath-field: #2a1f14;
-  --wn-sand: #2e2115;
-  --wn-sand-wet: #1f160d;
-  --wn-sea-shallow: #34493c;
-  --wn-sea: #273c33;
-  --wn-sea-deep: #1a2d27;
-  --wn-foam: #8f9c80;
-  --wn-sea-glow: #345f4c;
+  --wn-print-sky: #20282e;
+  --wn-print-sky-top: #0c1217;
+  --wn-print-sky-low: #363837;
+  --wn-print-sun: #a69672;
+  --wn-print-hill: #17242d;
+  --wn-print-snow: #6d6c63;
+  --wn-print-mist: #3b3e3b;
+  --wn-print-line: #0a141b;
+  --wn-print-deep: #12222e;
+  --wn-print-mid: #213b4a;
+  --wn-print-light: #3a5250;
+  --wn-print-foam: #767165;
+  --wn-print-ring: #94806a;
+  --wn-print-track: #33241a;
+  --wn-print-fiber: #ffebcd;
+  --wn-print-grain: #000000;
   color-scheme: dark;
 }
 
@@ -2467,76 +2483,96 @@ body:has(.wn.is-night) {
   transition: none;
 }
 
-/* Der Kreis, der den Atem führt. Seine Größe setzt src/screens/Breathing.tsx. */
-.wn-br-circle {
-  position: relative;
-  display: grid;
-  place-items: center;
-  width: min(92cqi, 46dvh, 350px);
-  aspect-ratio: 1;
-  /* Die Schrift in der Mitte richtet sich nach der Größe des Kreises. */
-  container-type: inline-size;
+/*
+ * Das Fenster mit der Welle (src/wave.ts) reicht bis an beide Außenkanten und nimmt die Höhe, die Wort,
+ * Kopf und Fuß übrig lassen. Der Kreis darin richtet sich nach der kleineren Seite.
+ */
+.wn-br-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  margin-inline: calc(-1 * var(--wn-gap));
+  text-align: center;
 }
 
-.wn-br-field,
-.wn-br-core,
-.wn-br-water,
-.wn-br-lines {
+.wn-br-window {
+  position: relative;
+  flex: 0 1 min(104vw, 460px);
+  min-height: 0;
+}
+
+.wn-br-window canvas {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
-  border-radius: 50%;
 }
 
-.has-water > .wn-br-field,
-.has-water > .wn-br-core,
-.wn-br-circle:not(.has-water) > .wn-br-water {
-  visibility: hidden;
+.wn-br-word {
+  display: grid;
+  justify-items: center;
+  padding-top: clamp(4px, 1.5dvh, 14px);
+  font-family: var(--wn-serif);
+  font-size: 2.5rem;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.025em;
 }
 
-.has-water > .wn-br-water {
-  animation: fade-in 0.45s ease-out backwards;
+/* Die Zahl behält ihren Platz, auch wenn beim ruhigen Takt keine dasteht. */
+.wn-br-count {
+  min-height: 1.1em;
+  margin-top: 3px;
+  font-family: var(--wn-sans);
+  font-weight: 400;
+  line-height: 1.1;
 }
 
-/* Die Linien, an denen der Kreis stoppt. Das Ziel des Abschnitts tritt hervor. */
-.wn-br-lines {
-  overflow: visible;
+/* Hier steht erst, was man hört, später der Hinweis zur Übung. Der Platz bleibt immer gleich. */
+.wn-br-tip {
+  min-height: 2.7em;
+  max-width: 34ch;
+  margin: 8px auto 12px;
+  padding-inline: var(--wn-gap);
+  color: var(--wn-muted);
+  text-wrap: balance;
 }
 
-.wn-br-lines circle {
-  transition: opacity 0.45s var(--ease);
+/* Auf schmalen Displays ist der Rand der Seite kleiner, dort reicht das Fenster genauso bis außen. */
+@media (max-width: 354px) {
+  .wn-br-body {
+    margin-inline: -14px;
+  }
 }
 
-.wn-br-lines .is-outer {
-  stroke: var(--wn-mid);
-  stroke-width: 0.9;
-  opacity: 0.4;
+/* Auf niedrigen Displays stehen Wort und Zahl nebeneinander. */
+@media (max-height: 740px) {
+  .wn-br-word {
+    grid-auto-flow: column;
+    align-items: baseline;
+    justify-content: center;
+    gap: 14px;
+    font-size: 2.1rem;
+  }
+
+  .wn-br-count {
+    min-width: 0.7em;
+    min-height: 0;
+    margin-top: 0;
+    text-align: left;
+  }
+
+  .wn-br-tip {
+    margin: 4px auto 8px;
+  }
 }
 
-.wn-br-lines .is-inner {
-  stroke: var(--wn-ivory);
-  stroke-width: 1.2;
-  opacity: 0.4;
-}
-
-.to-outer .is-outer,
-.to-inner .is-inner {
-  opacity: 1;
-}
-
-.wn-br-lines .is-arc {
-  stroke: var(--wn-sage);
-  stroke-width: 2.4;
-  stroke-linecap: round;
-  stroke-dasharray: 1;
-  opacity: 0;
-  transition-duration: 0.2s;
-}
-
-.is-night .wn-br-lines .is-inner,
-.is-night .wn-br-lines .is-arc {
-  stroke: var(--wn-ink);
+@media (max-height: 600px) {
+  .wn-br-word {
+    font-size: 1.75rem;
+  }
 }
 
 /* Schalter in der Fußzeile: unterstrichen ist, was ein Tipp ändert. */
@@ -2548,53 +2584,6 @@ body:has(.wn.is-night) {
   text-decoration: underline;
   text-decoration-thickness: 1px;
   text-underline-offset: 5px;
-}
-
-.wn-br-field {
-  background: var(--wn-breath-field);
-}
-
-.wn-br-core {
-  background: var(--wn-breath);
-  will-change: transform;
-}
-
-.wn-br-word {
-  position: relative;
-  display: grid;
-  justify-items: center;
-  font-family: var(--wn-serif);
-  font-size: min(1.69rem, 8.2cqi);
-  font-weight: 700;
-  line-height: 1.05;
-  letter-spacing: -0.02em;
-}
-
-.has-water > .wn-br-word {
-  color: var(--wn-ivory);
-}
-
-/* Die Zahl behält ihren Platz, auch wenn beim ruhigen Takt keine dasteht. */
-.wn-br-count {
-  min-height: 1.15em;
-  font-family: var(--wn-sans);
-  font-size: 1.11em;
-  font-weight: 400;
-  line-height: 1.15;
-}
-
-.wn-br-tip {
-  min-height: 2.7em;
-  max-width: 34ch;
-  margin-top: 26px;
-  color: var(--wn-muted);
-  text-wrap: balance;
-}
-
-@media (max-height: 600px) {
-  .wn-br-tip {
-    margin-top: 14px;
-  }
 }
 
 /* Abschluss: Der Gruß steht in der Mitte. */

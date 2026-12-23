@@ -4,6 +4,15 @@ Alle spürbaren Änderungen an der App, die neuesten oben.
 
 ## 2026-12-23
 
+### Atmen: japanischer Holzschnitt und ein Klang, dem man blind folgen kann
+
+- Die Welle ist jetzt gezeichnet wie auf einem alten japanischen Holzschnitt, mit Krallen aus Schaum, roter Sonne und einem Berg dahinter. Beim Einatmen türmt sie sich auf, beim Ausatmen bricht sie und läuft aus. Abends steht ein Mond am Himmel, und alles ist dunkel.
+- Beim Halten zieht ein Pinsel einen Kreis um das Bild. Ist er geschlossen, geht es weiter. Kleine Pinselstriche am Rand zeigen, wie weit die Welle steigt und fällt.
+- Das Meer ist jetzt echt: Aufnahmen von Stränden in Peru und Neuseeland und eine Nachtaufnahme ersetzen das künstliche Rauschen.
+- Mit geschlossenen Augen mitatmen: Beim Einatmen schwillt ein Klang an. Beim Halten zählen Tropfen die Sekunden, hell mit voller Lunge, tief mit leerer. Beim Ausatmen erklingt eine Klangschale, und die Welle läuft aus. Zwei schnelle Tropfen heißen: Gleich geht es weiter.
+- In den ersten drei Atemzügen erklärt ein Satz unter der Zahl, was du hörst. Danach steht dort wieder der Hinweis zur Übung.
+- Der Klang beim Atmen kommt jetzt auch, wenn das iPhone auf lautlos steht. Dafür hält er laufende Musik an. Sind „Meer" und „Töne" beide aus, bleibt alles still und die Musik läuft weiter. Beim Dehnen ändert sich nichts.
+
 ### Dehnen: erst die ganze Übung sehen, dann mitmachen
 
 - Vor jeder Übung führt die Figur sie einmal komplett vor, mit allen Hinweisen. Darüber steht „So geht’s". Danach geht sie in die Startposition, und du hast ein paar Sekunden, um dich bereit zu machen.

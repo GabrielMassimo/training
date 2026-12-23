@@ -7,24 +7,25 @@ import {
   type ReactNode,
 } from 'react'
 import { ChevronLeft } from 'lucide-react'
+import { loadSea } from '../breathSound'
 import {
   BREATH_PREP_SECONDS,
   BREATHS,
   breathMinutes,
   breathSeconds,
   momentOf,
+  partAfter,
   PHASES,
   type Breath,
   type BreathMoment,
 } from '../breathing'
 import { formatDecimal } from '../format'
 import { DrawnCheck, reducedMotion } from '../motion'
-import type { SeaPhase } from '../sea'
 import { DarkStatus } from '../StatusTone'
-import { playTone, unlockTone, type Tone } from '../tone'
+import { unlockTone } from '../tone'
 import { useAwake } from '../useAwake'
-import { useSea } from '../useSea'
-import { createWater, type Water } from '../water'
+import { SEA_SWITCH, switchOn, TONES_SWITCH, useBreathSound } from '../useBreathSound'
+import { createWave, type Wave } from '../wave'
 
 /** Unter so vielen Sekunden ist der letzte Abschnitt schmaler als seine Beschriftung. */
 const NARROW_SECONDS = 3
@@ -41,6 +42,11 @@ export function Breathing({
   onBack: () => void
   onStart: (breath: Breath) => void
 }) {
+  // Die Aufnahmen vom Meer liegen so schon bereit, wenn die Übung beginnt.
+  useEffect(() => {
+    loadSea().catch(() => {})
+  }, [])
+
   return (
     <main className="wn wn-page">
       <button type="button" className="wn-back" onClick={onBack}>
@@ -77,7 +83,7 @@ export function Breathing({
                   seconds > 0 ? (
                     <span
                       key={i}
-                      className={`is-${PHASES[i].tone}${seconds < NARROW_SECONDS ? ' is-narrow' : ''}`}
+                      className={`is-${PHASES[i].part}${seconds < NARROW_SECONDS ? ' is-narrow' : ''}`}
                       style={{ '--seconds': seconds } as CSSProperties}
                     >
                       {formatDecimal(seconds)} {PHASES[i].short}
@@ -98,20 +104,14 @@ export function Breathing({
  * und die Wahl gilt nur bis zum Schließen des Bildschirms.
  */
 function useSwitch(key: string): [boolean, () => void] {
-  const [on, setOn] = useState(() => {
-    try {
-      return localStorage.getItem(key) !== 'aus'
-    } catch {
-      return true
-    }
-  })
+  const [on, setOn] = useState(() => switchOn(key))
   const toggle = () => {
     // Der Tipp macht den Ton wieder bereit, falls er unterbrochen war.
     unlockTone()
     try {
       localStorage.setItem(key, on ? 'aus' : 'an')
     } catch {
-      // siehe oben
+      // Dann gilt die Wahl nur bis zum Schließen.
     }
     setOn(!on)
   }
@@ -145,15 +145,12 @@ function Switch({
   )
 }
 
-/** So lange klingt das Meer nach der Übung aus, in Sekunden */
-const SEA_END_SECONDS = 6
-
 /** Eine Atemübung mit Abschluss. Sie wird nicht gespeichert. */
 export function BreathRound({ breath, onClose }: { breath: Breath; onClose: () => void }) {
   const [done, setDone] = useState(false)
-  const [tones, toggleTones] = useSwitch('atmen-toene')
-  const [waves, toggleWaves] = useSwitch('atmen-meer')
-  const sea = useSea(waves)
+  const [tones, toggleTones] = useSwitch(TONES_SWITCH)
+  const [sea, toggleSea] = useSwitch(SEA_SWITCH)
+  const sound = useBreathSound(breath.night === true, sea, tones)
 
   const again = () => {
     unlockTone()
@@ -166,21 +163,21 @@ export function BreathRound({ breath, onClose }: { breath: Breath; onClose: () =
     return (
       <main className={`wn wn-stretch wn-breath${night}`}>
         {breath.night && <DarkStatus />}
-        <Circle
+        <Round
           breath={breath}
           tones={tones}
-          sea={sea}
+          sound={sound}
           onDone={() => {
-            sea.hush(SEA_END_SECONDS)
+            sound.finish()
             setDone(true)
           }}
         >
-          <Switch name="Meer" label="Meeresrauschen" on={waves} onToggle={toggleWaves} />
-          <Switch name="Töne" label="Töne zum Wechsel" on={tones} onToggle={toggleTones} />
+          <Switch name="Meer" label="Meeresrauschen" on={sea} onToggle={toggleSea} />
+          <Switch name="Töne" label="Töne zum Mitatmen" on={tones} onToggle={toggleTones} />
           <button type="button" className="wn-quiet" onClick={onClose}>
             Beenden
           </button>
-        </Circle>
+        </Round>
       </main>
     )
   }
@@ -208,46 +205,46 @@ export function BreathRound({ breath, onClose }: { breath: Breath; onClose: () =
   )
 }
 
-/** So weit reicht der Kreis nach dem Ausatmen und nach dem Einatmen. 1 ist der Rand des Feldes. */
-const SMALL = 0.41
-const LARGE = 0.9
-/** So schnell trocknet der Sand, über den die Welle gelaufen ist, in Sekunden */
-const DRY_SECONDS = 1.6
-/** Ein Abschnitt, der so viele Sekunden dauert oder kürzer ist, lässt das Wasser voll strömen. */
-const FAST_SECONDS = 4
-
-/** Wie das Meer in den Abschnitten aus PHASES klingt */
-const SEA_PHASES: SeaPhase[] = ['in', 'full', 'out', 'empty']
-
-/** Welche Linie gerade das Ziel ist: beim Einatmen die äußere, beim Ausatmen die innere */
-const GOALS: Record<number, string> = { 0: ' to-outer', 2: ' to-inner' }
+/** Dauert ein Bild im Schnitt länger als so viele Millisekunden, wird gröber gezeichnet: erst ab dem einen, dann ab dem anderen Wert. 33 sind normal, wenn das iPhone Strom spart. */
+const SLOW_MS = [40, 60]
+/** Über so viele Bilder wird gemessen, bevor sich etwas ändert */
+const MEASURED = 45
 
 /** Was gerade zu lesen ist. Es ändert sich höchstens ein paar Mal pro Sekunde. */
 interface Shown {
-  /** Platz in PHASES, -1 = noch vor dem ersten Atemzug */
-  phase: number
   word: string
   count: string
   line: string
+  tip: string
   left: number
 }
 
 /**
- * Der Kreis, der den Atem führt: eine Welle auf Sand (src/water.ts). Zwei Linien zeigen, wo sie beim
- * Einatmen und beim Ausatmen stoppt. Beim Halten läuft ein Bogen auf der Linie einmal herum.
- * Alles rechnet aus der vergangenen Zeit, nie mit einem Zähler. Der Kreis wird Bild für Bild direkt
+ * Der Satz unter der Zahl. In den ersten Atemzügen erklärt er, was man hört, solange man noch zusieht.
+ * Danach geht es mit geschlossenen Augen, und es steht der Hinweis zur Übung da.
+ */
+function tipOf(breath: Breath, tones: boolean, round: number, phase: number): string {
+  if (!tones || phase < 0 || round > 2) return breath.tip
+  if (round === 0) return PHASES[phase].hear
+  if (round === 1) return 'Zwei schnelle Tropfen heißen: Gleich geht es weiter'
+  return 'Jetzt geht es auch mit geschlossenen Augen'
+}
+
+/**
+ * Der laufende Teil: ein rundes Fenster mit der Welle (src/wave.ts), darunter Wort und Zahl. Alles
+ * rechnet aus der vergangenen Zeit, nie mit einem Zähler. Die Welle wird Bild für Bild direkt
  * gezeichnet, React erfährt nur, wenn sich der Text ändert.
  */
-function Circle({
+function Round({
   breath,
   tones,
-  sea,
+  sound,
   onDone,
   children,
 }: {
   breath: Breath
   tones: boolean
-  sea: ReturnType<typeof useSea>
+  sound: ReturnType<typeof useBreathSound>
   onDone: () => void
   /** Die Schaltflächen unter der Hauptaktion */
   children: ReactNode
@@ -255,25 +252,19 @@ function Circle({
   const total = breathSeconds(breath)
   const [running, setRunning] = useState(true)
   const [shown, setShown] = useState<Shown>({
-    phase: -1,
     word: 'Gleich',
     count: String(BREATH_PREP_SECONDS),
     line: 'Mach es dir bequem',
+    tip: breath.tip,
     left: total,
   })
   /** startedAt = Beginn des laufenden Stücks (null = angehalten), spent = Zeit davor, in ms */
   const time = useRef<{ startedAt: number | null; spent: number }>({ startedAt: Date.now(), spent: 0 })
-  /** Der Abschnitt, für den der Ton schon kam */
-  const heard = useRef('')
-  const core = useRef<HTMLSpanElement>(null)
   const canvas = useRef<HTMLCanvasElement>(null)
-  const arc = useRef<SVGCircleElement>(null)
+  const wave = useRef<Wave | null>(null)
+  /** So oft wurde schon gröber gestellt, auch über Pausen hinweg */
+  const grade = useRef(0)
   const progress = useRef<HTMLSpanElement>(null)
-  // Ohne Wasser (Bewegung reduziert oder vom Gerät nicht unterstützt) steht da ein einfacher Kreis.
-  const water = useRef<Water | null>(null)
-  const [hasWater, setHasWater] = useState(false)
-  /** Stand beim letzten Bild: vergangene Sekunden und bis wohin der Sand nass war */
-  const last = useRef({ seconds: 0, wet: 0 })
   // Die Schleife läuft weiter, wenn sich nur der Ton ändert. Deshalb liest sie ihn von hier.
   const tonesOn = useRef(tones)
   tonesOn.current = tones
@@ -283,41 +274,16 @@ function Circle({
   const spentMs = () =>
     time.current.spent + (time.current.startedAt === null ? 0 : Date.now() - time.current.startedAt)
 
-  const tone = (name: Tone) => {
-    if (tonesOn.current) playTone(name)
-  }
-
-  /** Zeichnet Welle und Bogen. null = noch vor dem ersten Atemzug */
+  /** Zeichnet die Welle. null = noch vor dem ersten Atemzug */
   const paint = (moment: BreathMoment | null) => {
-    const { phase, share, open } = moment ?? { phase: -1, share: 0, open: 0 }
-    const reach = SMALL + (LARGE - SMALL) * open
-    const still = reducedMotion()
-
-    if (water.current) {
-      const seconds = spentMs() / 1000
-      const dried = Math.exp((last.current.seconds - seconds) / DRY_SECONDS)
-      const wet = reach + Math.max(0, last.current.wet - reach) * Math.min(1, dried)
-      last.current = { seconds, wet }
-      const rush = moment
-        ? Math.sin(Math.PI * share) * Math.min(1, FAST_SECONDS / breath.beat[phase])
-        : 0
-      const flow = phase === 0 ? rush : phase === 2 ? -rush : 0
-      water.current.draw({ seconds, reach, wet, flow })
-    } else if (core.current) {
-      // Ohne Bewegung: Statt zu wachsen, wird der Kreis kräftiger und wieder blasser.
-      if (still) core.current.style.opacity = String(0.35 + 0.65 * open)
-      else core.current.style.transform = `scale(${reach})`
-    }
-
-    if (arc.current) {
-      // Beim Halten zeigt der Bogen, wie lange noch. Ohne Bewegung tut er das bei jedem Abschnitt.
-      const visible = phase % 2 === 1 || (still && moment !== null)
-      arc.current.style.opacity = visible ? '1' : '0'
-      if (visible) {
-        arc.current.setAttribute('r', String(100 * (phase === 3 && !still ? SMALL : LARGE)))
-        arc.current.style.strokeDashoffset = String(1 - share)
-      }
-    }
+    wave.current?.draw({
+      seconds: spentMs() / 1000,
+      phase: moment?.phase ?? -1,
+      share: moment?.share ?? 0,
+      open: moment?.open ?? 0,
+      length: moment ? breath.beat[moment.phase] : BREATH_PREP_SECONDS,
+      still: reducedMotion(),
+    })
   }
 
   /** Zeichnet den jetzigen Stand. false = Die Übung ist zu Ende. */
@@ -326,41 +292,50 @@ function Circle({
     let next: Shown
     if (seconds < 0) {
       next = {
-        phase: -1,
         word: 'Gleich',
         count: String(Math.ceil(-seconds)),
         line: 'Mach es dir bequem',
+        tip: breath.tip,
         left: total,
       }
       paint(null)
-      sea.follow('davor', 'calm', -seconds)
+      sound.follow('davor', {
+        part: 'before',
+        length: BREATH_PREP_SECONDS,
+        into: BREATH_PREP_SECONDS + seconds,
+        round: 0,
+        next: 'in',
+      })
     } else {
       const moment = momentOf(breath, seconds)
       if (!moment) return false
       const { round, phase, into } = moment
-      const key = `${round}-${phase}`
-      if (heard.current !== key) {
-        heard.current = key
-        tone(PHASES[phase].tone)
-      }
-      sea.follow(key, SEA_PHASES[phase], breath.beat[phase] - into)
+      const length = breath.beat[phase]
+      paint(moment)
+      sound.follow(`${round}-${phase}`, {
+        part: PHASES[phase].part,
+        length,
+        into,
+        round,
+        next: partAfter(breath, round, phase),
+      })
       next = {
-        phase,
         word: PHASES[phase].word,
-        // Gezählt wird nur in ganzen Sekunden. Beim ruhigen Takt (5,5) führt allein der Kreis.
-        count: Number.isInteger(breath.beat[phase]) ? String(Math.floor(into) + 1) : '',
+        // Gezählt wird nur in ganzen Sekunden. Beim ruhigen Takt (5,5) führt allein die Welle.
+        count: Number.isInteger(length) ? String(Math.floor(into) + 1) : '',
         line: `Runde ${round + 1} von ${breath.rounds}`,
+        tip: tipOf(breath, tonesOn.current, round, phase),
         left: Math.ceil(total - seconds),
       }
-      paint(moment)
     }
     if (progress.current) {
       progress.current.style.transform = `scaleX(${Math.max(0, seconds) / total})`
     }
     setShown((old) =>
-      old.phase === next.phase &&
+      old.word === next.word &&
       old.count === next.count &&
       old.line === next.line &&
+      old.tip === next.tip &&
       old.left === next.left
         ? old
         : next,
@@ -374,49 +349,44 @@ function Circle({
     paint(seconds < 0 ? null : momentOf(breath, seconds))
   }
 
-  // Das Wasser steht schon klein da, bevor das erste Bild zu sehen ist. Das iPhone nimmt der App die
-  // Grafikeinheit manchmal weg, während sie im Hintergrund ist. Dann springt der einfache Kreis ein,
-  // und sobald sie wieder frei ist, wird das Wasser neu aufgebaut.
+  // Das ruhige Meer steht schon da, bevor das erste Bild zu sehen ist.
   useLayoutEffect(() => {
-    const field = canvas.current
-    if (!field) return
-    const fill = () => {
-      water.current = reducedMotion() ? null : createWater(field)
-      setHasWater(water.current !== null)
-      repaint()
-    }
-    const lose = (event: Event) => {
-      event.preventDefault()
-      water.current = null
-      setHasWater(false)
-      repaint()
-    }
-    fill()
-    field.addEventListener('webglcontextlost', lose)
-    field.addEventListener('webglcontextrestored', fill)
+    if (!canvas.current) return
+    wave.current = createWave(canvas.current, breath.night === true)
+    repaint()
     // Beim Drehen des iPhones ändert sich die Größe, auch während einer Pause.
-    window.addEventListener('resize', repaint)
+    const size = new ResizeObserver(repaint)
+    size.observe(canvas.current)
     return () => {
-      field.removeEventListener('webglcontextlost', lose)
-      field.removeEventListener('webglcontextrestored', fill)
-      window.removeEventListener('resize', repaint)
-      water.current?.dispose()
-      water.current = null
+      size.disconnect()
+      wave.current = null
     }
   }, [])
 
   useEffect(() => {
     if (!running) return
     let frame = 0
-    const loop = () => {
-      // Schon angehalten, nur noch nicht neu gezeichnet: Ein Bild mehr würde das Rauschen wieder wecken.
+    let before = 0
+    let count = 0
+    let spent = 0
+    /** Kommt das Gerät nicht mit, wird gröber gezeichnet. */
+    const measure = (now: number) => {
+      const ms = now - before
+      before = now
+      // Nach einer Unterbrechung sagt der Abstand nichts über das Zeichnen.
+      if (ms > 250) return
+      spent += ms
+      if (++count < MEASURED) return
+      if (spent / count > (SLOW_MS[grade.current] ?? Infinity) && wave.current?.coarser()) grade.current++
+      count = 0
+      spent = 0
+    }
+    const loop = (now: number) => {
+      // Schon angehalten, nur noch nicht neu gezeichnet: Ein Bild mehr würde den Klang wieder wecken.
       if (time.current.startedAt === null) return
-      if (draw()) {
-        frame = requestAnimationFrame(loop)
-      } else {
-        tone('rest')
-        onDone()
-      }
+      measure(now)
+      if (draw()) frame = requestAnimationFrame(loop)
+      else onDone()
     }
     frame = requestAnimationFrame(loop)
     return () => cancelAnimationFrame(frame)
@@ -425,7 +395,7 @@ function Circle({
   const pause = () => {
     if (time.current.startedAt === null) return
     time.current = { startedAt: null, spent: spentMs() }
-    sea.hush(0.5)
+    sound.hush(0.5)
     setRunning(false)
   }
 
@@ -459,25 +429,18 @@ function Circle({
         </div>
       </header>
 
-      <div className="wn-st-body">
-        <div className={`wn-br-circle${hasWater ? ' has-water' : ''}${GOALS[shown.phase] ?? ''}`}>
-          <span className="wn-br-field" />
-          <span className="wn-br-core" ref={core} />
-          <canvas className="wn-br-water" ref={canvas} aria-hidden="true" />
-          <svg className="wn-br-lines" viewBox="-100 -100 200 200" fill="none" aria-hidden="true">
-            <circle className="is-outer" r={100 * LARGE} />
-            <circle className="is-inner" r={100 * SMALL} />
-            <circle className="is-arc" ref={arc} pathLength="1" transform="rotate(-90)" />
-          </svg>
-          <p className="wn-br-word">
-            {/* Vorlese-Funktionen sagen bei jedem Wechsel das Wort an, nicht jede Sekunde. */}
-            <span role="status">{shown.word}</span>
-            <span className="wn-br-count" aria-hidden="true">
-              {shown.count}
-            </span>
-          </p>
+      <div className="wn-br-body">
+        <div className="wn-br-window">
+          <canvas ref={canvas} aria-hidden="true" />
         </div>
-        <p className="wn-br-tip">{breath.tip}</p>
+        <p className="wn-br-word">
+          {/* Vorlese-Funktionen sagen bei jedem Wechsel das Wort an, nicht jede Sekunde. */}
+          <span role="status">{shown.word}</span>
+          <span className="wn-br-count" aria-hidden="true">
+            {shown.count}
+          </span>
+        </p>
+        <p className="wn-br-tip">{shown.tip}</p>
       </div>
 
       <footer className="wn-st-foot">

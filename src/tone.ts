@@ -1,15 +1,12 @@
-// Kurze Töne fürs Dehnen und Atmen. Sie werden im Gerät erzeugt (Web Audio): Es gibt keine
+// Kurze Töne fürs Dehnen, dazu der Zugang zum Ton für beide Übungen. Die Töne werden im Gerät erzeugt (Web Audio): Es gibt keine
 // Tondatei, deshalb funktionieren sie auch ohne Netz.
 //
-// Auf dem iPhone richten sich diese Töne nach dem Stummschalter: Steht das iPhone auf lautlos,
-// bleibt auch die App still. Laufende Musik wird nicht unterbrochen. Beides ließe sich nur
-// zusammen ändern (`navigator.audioSession.type = 'playback'`), deshalb bleibt es so.
+// Beim Dehnen richtet sich der Ton nach dem Stummschalter des iPhones und unterbricht keine Musik.
+// Beim Atmen ist es umgekehrt (`soundOverMute`): Wer die Augen zu hat, braucht den Klang auch dann,
+// wenn das iPhone auf lautlos steht. Beides zusammen lässt das iPhone nicht zu.
 
-/**
- * Dehnen: start = jetzt dehnen, end = Abschnitt vorbei, done = Runde geschafft.
- * Atmen: in = einatmen, hold = halten, out = ausatmen, rest = Übung zu Ende.
- */
-export type Tone = 'start' | 'end' | 'done' | 'in' | 'hold' | 'out' | 'rest'
+/** start = jetzt dehnen, end = Abschnitt vorbei, done = Runde geschafft */
+export type Tone = 'start' | 'end' | 'done'
 
 interface Sound {
   /** Tonhöhen in Hertz, nacheinander gespielt */
@@ -23,23 +20,30 @@ interface Sound {
 }
 
 const stretch = (notes: number[]): Sound => ({ notes, length: 0.32, rise: 0.02, volume: 0.25 })
-// Beim Atmen klingen die Töne tiefer, leiser und länger, denn sie sollen auch abends nicht stören.
-const breath = (notes: number[], volume = 0.07): Sound => ({ notes, length: 0.9, rise: 0.06, volume })
 
 const SOUNDS: Record<Tone, Sound> = {
   start: stretch([784]),
   end: stretch([659, 523]),
   done: stretch([523, 659, 784]),
-  in: breath([392]),
-  hold: breath([330], 0.03),
-  out: breath([262]),
-  rest: breath([262, 330]),
 }
 
 /** Abstand zwischen zwei Tönen einer Folge, in Sekunden */
 const GAP = 0.2
 
 let context: AudioContext | null = null
+
+/**
+ * true = Der Ton kommt auch, wenn das iPhone auf lautlos steht, dafür hält andere Musik an.
+ * Am besten vor `unlockTone` aufrufen. Ältere Geräte kennen die Einstellung nicht.
+ */
+export function soundOverMute(on: boolean): void {
+  try {
+    const session = (navigator as unknown as { audioSession?: { type: string } }).audioSession
+    if (session) session.type = on ? 'playback' : 'auto'
+  } catch {
+    // Dann gilt der Stummschalter.
+  }
+}
 
 /**
  * Macht den Ton bereit. Das muss direkt in einem Tipp passieren (Starten, Weiter dehnen, Weiter atmen),
@@ -61,7 +65,7 @@ export function unlockTone(): void {
   }
 }
 
-/** Der bereite Ton, für das Meeresrauschen (src/useSea.ts). null = noch nicht oder nicht mehr bereit */
+/** Der bereite Ton, für den Klang beim Atmen (src/useBreathSound.ts). null = noch nicht oder nicht mehr bereit */
 export const soundContext = (): AudioContext | null =>
   context?.state === 'running' ? context : null
 
@@ -96,5 +100,8 @@ export function releaseTone(): void {
   const audio = context
   context = null
   // Kurz warten, damit der letzte Ton ausklingen kann.
-  if (audio) window.setTimeout(() => void audio.close().catch(() => {}), 1500)
+  window.setTimeout(() => {
+    void audio?.close().catch(() => {})
+    if (!context) soundOverMute(false)
+  }, 1500)
 }

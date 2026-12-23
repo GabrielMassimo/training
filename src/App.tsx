@@ -3,7 +3,8 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { db, type Session, type WorkoutId } from './db'
 import { discardWorkout, finishWorkout, startWorkout } from './actions'
 import { reducedMotion, wait } from './motion'
-import { releaseTone, unlockTone } from './tone'
+import { releaseTone, soundOverMute, unlockTone } from './tone'
+import { breathSoundOn } from './useBreathSound'
 import { TabBar, type Tab } from './TabBar'
 import { Home } from './screens/Home'
 import { History } from './screens/History'
@@ -159,6 +160,7 @@ export function App() {
 
   // Der Ton muss direkt im Tipp auf „Starten" bereit gemacht werden, sonst bleibt das iPhone still.
   const startStretch = () => {
+    soundOverMute(false)
     unlockTone()
     setStretching(true)
   }
@@ -169,6 +171,7 @@ export function App() {
   }
 
   const startBreath = (next: Breath) => {
+    soundOverMute(breathSoundOn())
     unlockTone()
     setBreath(next)
   }

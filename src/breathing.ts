@@ -1,16 +1,16 @@
-import type { Tone } from './tone'
+import type { Part } from './breathSound'
 
 /*
  * Die Atemübungen. Name und Zählzeiten folgen dem Buch „Breath – Atem" von James Nestor.
  * Sie stehen fest hier und lassen sich in der App nicht ändern.
  */
 
-/** Die vier Abschnitte eines Atemzugs, immer in dieser Reihenfolge */
-export const PHASES: { word: string; short: string; tone: Tone }[] = [
-  { word: 'Einatmen', short: 'ein', tone: 'in' },
-  { word: 'Halten', short: 'halten', tone: 'hold' },
-  { word: 'Ausatmen', short: 'aus', tone: 'out' },
-  { word: 'Halten', short: 'halten', tone: 'hold' },
+/** Die vier Abschnitte eines Atemzugs, immer in dieser Reihenfolge. `hear` = woran man ihn mit geschlossenen Augen erkennt */
+export const PHASES: { word: string; short: string; part: Exclude<Part, 'before'>; hear: string }[] = [
+  { word: 'Einatmen', short: 'ein', part: 'in', hear: 'Du hörst: Der Klang schwillt an' },
+  { word: 'Halten', short: 'halten', part: 'full', hear: 'Du hörst: helle Tropfen' },
+  { word: 'Ausatmen', short: 'aus', part: 'out', hear: 'Du hörst: eine Klangschale, dann wird es leiser' },
+  { word: 'Halten', short: 'halten', part: 'empty', hear: 'Du hörst: tiefe Tropfen' },
 ]
 
 export interface Breath {
@@ -86,6 +86,12 @@ export interface BreathMoment {
   share: number
   /** Wie weit der Kreis offen ist: 0 = ausgeatmet, 1 = eingeatmet */
   open: number
+}
+
+/** Was nach diesem Abschnitt kommt. Abschnitte ohne Dauer entfallen. null = Die Übung ist zu Ende. */
+export function partAfter(breath: Breath, round: number, phase: number): Part | null {
+  for (let next = phase + 1; next < 4; next++) if (breath.beat[next] > 0) return PHASES[next].part
+  return round + 1 < breath.rounds ? 'in' : null
 }
 
 /** Wo die Übung nach so vielen Sekunden steht. null = Sie ist zu Ende. */
