@@ -19,7 +19,7 @@ import {
 } from './gear'
 import { LAYER, type Scene } from './scene'
 import type { Exercise } from './exercise'
-import { FORWARD, RIGHT, UP, at, cos, from, mirror, mix, mix3, sin, toward, type V3 } from './space'
+import { FORWARD, RIGHT, UP, at, cos, from, mirror, mix, mix3, sin, sub, toward, type V3 } from './space'
 
 /** Beide Seiten nacheinander: erst rechts, dann links */
 const sides = (draw: (side: 1 | -1) => void) => {
@@ -135,7 +135,7 @@ export const UPPER_BODY: Record<string, Exercise> = {
       person(s, {
         ...trunk,
         nod: mix(0, 9, t),
-        arms: { hand: onTrunk(trunk, 37, 15, -5), elbow: [0.1, -0.5, 1], grip: UP },
+        arms: { hand: [30, 69, 15], elbow: [-0.7, -0.3, 0.8], palm: [1, -0.1, -0.15] },
         legs: { ankle: [44, 24, 10], toe: toward(16) },
       })
       ground(s, 10, 50, 22)
@@ -212,7 +212,7 @@ export const UPPER_BODY: Record<string, Exercise> = {
 
   // Mit der Langhantel. Hammercurls gehen mit Kurzhanteln.
   bizepscurls: {
-    view: [52, 8],
+    view: [66, 8],
     still: 0.7,
     draw: (s, t) => {
       const { hand } = curl(s, t, 20)
@@ -221,7 +221,7 @@ export const UPPER_BODY: Record<string, Exercise> = {
   },
 
   hammercurls: {
-    view: [40, 8],
+    view: [48, 8],
     still: 0.7,
     draw: (s, t) => {
       const { hand, angle } = curl(s, t, 24)
@@ -298,8 +298,9 @@ export const UPPER_BODY: Record<string, Exercise> = {
     },
   },
 
+  // Vom Kopfende her: So sind Kopf und Brust auch unten zu sehen.
   bankdruecken: {
-    view: [38, 16],
+    view: [-46, 16],
     still: 0.95,
     draw: (s, t) => {
       const hip: V3 = [0, 55, 0]
@@ -484,9 +485,11 @@ export const UPPER_BODY: Record<string, Exercise> = {
     draw: (s, t) => {
       const bend = mix(6, 62, t)
       const trunk = { hip: [0, 11, 0] as V3, lean: 180 - bend / 2, bend, bendFrom: 12, nod: mix(4, 16, t), lap: true }
+      // Die Hände liegen flach am Hinterkopf, ohne zu ziehen.
+      const wrist = onTrunk(trunk, 59, 0, 13.5)
       person(s, {
         ...trunk,
-        arms: { hand: onTrunk(trunk, 63, mix(3, 6, t), 11), elbow: [0, 0.2, 1], grip: UP },
+        arms: { hand: wrist, elbow: [0, 0.2, 1], palm: sub(onTrunk(trunk, 72, -5, 6), wrist) },
         legs: { ankle: [44, 8, 11], knee: [0.3, 1, 0], toe: FORWARD },
       })
       ground(s, -10, 72, 24)

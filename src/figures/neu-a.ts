@@ -89,8 +89,8 @@ function shrug(s: Scene, pose: Pose, lift: number) {
     const nape = [60.4, 59, 55, 51].map((y, i) =>
       pen.disc(onTrunk(pose, y, -1), times(FORWARD, 5.4), times(RIGHT, i === 0 ? 4.6 : 5.7)),
     )
-    pen.form([nape], { tone: 'skin', ink: 0, shade: 1.2 })
-    pen.hatch(nape, pen.tones.skin.line, { reach: 0.9, gap: 2, alpha: 0.5 })
+    const inside = pen.form([nape], { tone: 'skin', ink: 0, shade: 1.2 })
+    pen.hatch(inside, nape, 9, pen.tones.skin.line, { reach: 1.1, gap: 2, alpha: 0.6 })
   })
 
   // Der Trapezmuskel zieht vom Nacken zu beiden Schultern und spitz den Rücken hinab.

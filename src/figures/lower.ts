@@ -40,7 +40,7 @@ function hips(s: Scene, wide: number, cushion: 1 | -1) {
     // Der linke Arm stützt sich hinter dem Oberschenkel ab.
     arms: [
       { hand, elbow, grip },
-      { hand: mirror(hand), elbow: mirror(elbow), grip, layer: LAYER.farArm },
+      { hand: mirror(hand), elbow: mirror(elbow), grip, layer: LAYER.farArm, sleeve: LAYER.shirt + 0.5 },
     ],
     legs: { ankle, knee: [cos(wide), 0.6, sin(wide)], toe: [cos(wide), 0.06, sin(wide)] },
   })
@@ -169,9 +169,9 @@ export const LOWER_BODY: Record<string, Exercise> = {
     },
   },
 
-  adduktoren: { view: [64, 11], still: 0.85, draw: (s, t) => hips(s, mix(44, 4, t), -1) },
+  adduktoren: { view: [74, 16], still: 0.85, draw: (s, t) => hips(s, mix(44, 4, t), -1) },
 
-  abduktoren: { view: [56, 15], still: 1, draw: (s, t) => hips(s, mix(4, 44, t), 1) },
+  abduktoren: { view: [64, 22], still: 1, draw: (s, t) => hips(s, mix(4, 44, t), 1) },
 
   // Fußballen auf der Kante, Ferse tief und hoch
   wadenheben: {
@@ -257,7 +257,7 @@ export const LOWER_BODY: Record<string, Exercise> = {
         lean,
         arms: { hand, elbow: [-1, 0, 0.2], grip: [1, 0, 0] },
         legs: [
-          { ankle: [40, ANKLE, 9] },
+          { ankle: [40, ANKLE, 9], toe: [1, 0, 0] },
           { ankle: [-50, 23, -9], knee: [1, -0.4, 0], toe: toward(-66) },
         ],
       })

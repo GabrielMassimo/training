@@ -22,6 +22,20 @@ import {
 /** Richtung zum Licht: von links oben, vom Betrachter aus gesehen */
 const LIGHT: Spot = { x: -0.42, y: -0.91 }
 
+/**
+ * Mindestens so viele Befehle bekommt jede Form aus mehreren Teilen. Bei weniger wählen Edge und Chrome
+ * am PC einen anderen Weg, sie zu füllen, und der stürzt bei manchen Handhaltungen ab. Dann sind alle
+ * Leinwände der Seite für einen Moment leer. Sicher ist erst das Zeichnen über den Prozessor (ExerciseFigure.tsx),
+ * das hier ist die zweite Vorkehrung.
+ */
+const AMPLE = 120
+
+/** Füllt einen Umriss bis AMPLE auf: ein Strich der Länge null auf der Ecke x, y. Zu sehen ist davon nichts. */
+function ample(path: Path2D, steps: number, x: number, y: number) {
+  if (steps < AMPLE) path.moveTo(x, y)
+  for (let i = steps; i < AMPLE; i += 1) path.lineTo(x, y)
+}
+
 /** Eine Ellipse auf dem Blatt: Mitte und Ausdehnung (als Matrix, so lässt sie sich in jede Richtung messen) */
 export interface Disc {
   x: number
@@ -33,8 +47,11 @@ export interface Disc {
 
 export type Chain = Disc[]
 
-/** So weit wird eine Form in Richtung (nx, ny) größer gezeichnet. s: 0 = Anfang der Kette, 1 = Ende */
-type Grow = (nx: number, ny: number, s: number) => number
+/**
+ * So weit wird eine Form in Richtung (nx, ny) größer gezeichnet. s: 0 = Anfang der Kette, 1 = Ende,
+ * half: halbe Dicke der Form in dieser Richtung
+ */
+type Grow = (nx: number, ny: number, s: number, half: number) => number
 
 interface Sink {
   moveTo: (x: number, y: number) => void
@@ -97,22 +114,43 @@ export function mixPalette({ paper, ivory, ink, warm, glow }: Inks, small: boole
     line: css(sepia(base, line)),
   })
   const skin = blend(ivory, warm, 0.16)
-  const far = small ? 0.16 : 0.2
+  // Groß trägt die Schraffur die Töne, die Flächen darunter bleiben hell wie Papier. Klein ist für
+  // Striche kein Platz, dort sind die Flächen selbst dunkler.
+  const cloth: Omit<Palette, 'ink' | 'glow' | 'fibre' | 'paper'> = small
+    ? {
+        skin: wash(0, 0.13, 0.72, skin),
+        skinFar: wash(0.16, 0.28, 0.72, skin),
+        shirt: wash(0.2, 0.33, 0.8),
+        shirtFar: wash(0.38, 0.47, 0.85),
+        shorts: wash(0.72, 0.84, 1),
+        shortsFar: wash(0.82, 0.9, 1),
+        hair: wash(0.78, 0.92, 1),
+        shoe: wash(0.02, 0.2, 0.75, ivory),
+        shoeFar: wash(0.24, 0.36, 0.8),
+        pad: wash(0.42, 0.58, 0.9, blend(paper, warm, 0.25)),
+        steel: wash(0.1, 0.28, 0.7),
+        steelFar: wash(0.12, 0.2, 0.5),
+        iron: wash(0.74, 0.9, 1),
+        ironFar: wash(0.6, 0.74, 0.9),
+      }
+    : {
+        skin: wash(0, 0.05, 0.85, skin),
+        skinFar: wash(0.1, 0.15, 0.85, skin),
+        shirt: wash(0.09, 0.15, 0.9),
+        shirtFar: wash(0.2, 0.26, 0.95),
+        shorts: wash(0.5, 0.6, 1),
+        shortsFar: wash(0.6, 0.68, 1),
+        hair: wash(0.68, 0.78, 1),
+        shoe: wash(0.02, 0.1, 0.85, ivory),
+        shoeFar: wash(0.16, 0.24, 0.9),
+        pad: wash(0.26, 0.4, 0.95, blend(paper, warm, 0.3)),
+        steel: wash(0.04, 0.16, 0.8),
+        steelFar: wash(0.08, 0.14, 0.6),
+        iron: wash(0.68, 0.84, 1),
+        ironFar: wash(0.5, 0.64, 0.95),
+      }
   return {
-    skin: wash(0, 0.13, 0.72, skin),
-    skinFar: wash(far, far + 0.12, 0.72, skin),
-    shirt: wash(0.2, 0.33, 0.8),
-    shirtFar: wash(0.38, 0.47, 0.85),
-    shorts: wash(0.72, 0.84, 1),
-    shortsFar: wash(0.82, 0.9, 1),
-    hair: wash(0.78, 0.92, 1),
-    shoe: wash(0.02, 0.2, 0.75, ivory),
-    shoeFar: wash(0.24, 0.36, 0.8),
-    pad: wash(0.42, 0.58, 0.9, blend(paper, warm, 0.25)),
-    steel: wash(0.1, 0.28, 0.7),
-    steelFar: wash(0.12, 0.2, 0.5),
-    iron: wash(0.74, 0.9, 1),
-    ironFar: wash(0.6, 0.74, 0.9),
+    ...cloth,
     ink: css(ink),
     glow: css(glow),
     fibre: css(blend(glow, ink, 0.5)),
@@ -120,7 +158,7 @@ export function mixPalette({ paper, ivory, ink, warm, glow }: Inks, small: boole
   }
 }
 
-export interface FormOptions {
+interface FormOptions {
   tone: ToneName
   /** Stärke der Kontur, 1 = üblich, 0 = keine */
   ink?: number
@@ -142,6 +180,9 @@ export type Arc = [Spot, Spot, Spot]
 export class Pen {
   /** Grenzen von allem, was gezeichnet wurde */
   readonly box = { left: Infinity, right: -Infinity, top: Infinity, bottom: -Infinity }
+  /** Befehle im Umriss, der gerade entsteht, und seine letzte Ecke */
+  private steps = 0
+  private corner = { x: 0, y: 0 }
 
   /**
    * px: so viele Zentimeter sind ein Punkt auf dem Bildschirm. small: vereinfachte Fassung für
@@ -207,6 +248,8 @@ export class Pen {
       for (let i = n - 4; i >= 0; i -= 2) path.lineTo(points[i], points[i + 1])
     }
     path.closePath()
+    this.steps += n / 2 + 1
+    this.corner = { x: points[0], y: points[1] }
   }
 
   private ellipse(path: Sink, d: Disc, grow: Grow, s: number) {
@@ -230,7 +273,7 @@ export class Pen {
       const nb = b / short / len
       const nx = na * ux - nb * uy
       const ny = na * uy + nb * ux
-      const g = grow(nx, ny, s)
+      const g = grow(nx, ny, s, a * long * na + b * short * nb)
       const x = d.x + a * long * ux - b * short * uy + nx * g
       const y = d.y + a * long * uy + b * short * ux + ny * g
       points.push(x, y)
@@ -281,7 +324,9 @@ export class Pen {
       return null
     }
     const path = new Path2D()
+    this.steps = 0
     for (const chain of chains) this.trace(path, chain, grow)
+    ample(path, this.steps, this.corner.x, this.corner.y)
     return path
   }
 
@@ -296,49 +341,44 @@ export class Pen {
   /** Zeichnet Ketten als eine zusammenhängende Form: Kontur, Schatten, Licht. */
   form(chains: Chain[], { tone, ink = 1, fade = 0, shade = 1 }: FormOptions) {
     const t = this.tones[tone]
-    const base = (this.small ? 0.62 : 0.82) * this.px * ink
+    const base = (this.small ? 0.62 : 1) * this.px * ink
+    // Wo die Form aus der dahinter wächst, liegt die Tusche ganz unter der Farbe, sonst schaut ihr
+    // Rand als feine Linie hervor.
+    const under = -0.6 * this.px
     if (ink > 0) {
       const contour = this.outline(chains, (nx, ny, s) => {
         const light = nx * LIGHT.x + ny * LIGHT.y
-        const swell = 0.72 + 0.62 * clamp(-light) - 0.24 * clamp(light)
-        return base * swell * (fade > 0 ? ease(fade * 0.45, fade, s) : 1)
+        // Die Hand drückt mal mehr, mal weniger auf.
+        const press = this.small ? 1 : 1 + 0.16 * Math.sin(s * 13 + nx * 4) + 0.1 * Math.sin(s * 31 + ny * 6)
+        const width = base * press * (0.72 + 0.62 * clamp(-light) - 0.24 * clamp(light))
+        return fade > 0 ? mix(under, width, ease(fade * 0.45, fade, s)) : width
       })
       this.fill(contour, this.tones.ink)
     }
     const body = this.outline(chains, () => 0)
     this.fill(body, shade > 0 ? t.shade : t.lit)
     if (shade > 0 && this.ctx) {
-      const lit = new Path2D()
-      for (const chain of chains) {
-        // Wie weit der Schatten hereinreicht, richtet sich nach der Dicke an dieser Stelle.
-        const reach = chain.map((d) => Math.sqrt(Math.min(d.xx, d.yy)))
-        const last = Math.max(1, chain.length - 1)
-        this.trace(lit, chain, (nx, ny, s) => {
-          const light = nx * LIGHT.x + ny * LIGHT.y
-          const soft = fade > 0 ? ease(0, fade * 1.4, s) : 1
-          return -shade * soft * 0.62 * clamp(0.12 - light) * reach[Math.round(s * last)]
-        })
-      }
+      const lit = this.outline(chains, (nx, ny, s, half) => {
+        const light = nx * LIGHT.x + ny * LIGHT.y
+        const soft = fade > 0 ? ease(0, fade * 1.4, s) : 1
+        return -shade * soft * 0.5 * clamp(0.1 - light) * half
+      })
       this.fill(lit, t.lit)
     }
     return body
   }
 
-  /** Eine Linie aus Punkten im Raum */
-  line(points: V3[], width: number, color: string, alpha = 1) {
-    this.stroke(
-      points.map((p) => this.view.flat(p)),
-      width,
-      color,
-      alpha,
-    )
-  }
-
-  stroke(points: Spot[], width: number, color: string, alpha = 1) {
-    if (points.length < 2) return
-    for (const p of points) this.grown(p.x, p.y)
+  /** Weiche Linie durch Punkte im Raum. inside: Nur innerhalb dieser Form ist sie zu sehen. */
+  line(spots: V3[], width: number, color: string, alpha = 1, inside: Path2D | null = null) {
+    if (spots.length < 2) return
+    const points = spots.map((p) => this.view.flat(p))
+    if (!inside) for (const p of points) this.grown(p.x, p.y)
     const c = this.ctx
     if (!c) return
+    if (inside) {
+      c.save()
+      c.clip(inside)
+    }
     c.globalAlpha = alpha
     c.strokeStyle = color
     c.lineWidth = width * this.px
@@ -358,6 +398,7 @@ export class Pen {
     }
     c.stroke()
     c.globalAlpha = 1
+    if (inside) c.restore()
   }
 
   /** Ein gebogener Strich für `strokes` */
@@ -381,11 +422,23 @@ export class Pen {
   }
 
   /**
-   * Schraffur quer über eine Kette: kurze, leicht schräge Striche von der Schattenseite herein.
-   * reach: wie weit sie reichen (1 = bis zur Mitte), gap: Abstand in Punkten auf dem Bildschirm.
+   * Schraffur quer über eine Kette, wie im Kupferstich: Die Striche setzen am Rand der Schattenseite
+   * kräftig an und laufen nach innen spitz aus. reach: wie weit sie reichen (1 = bis zur Mitte),
+   * gap: Abstand in Punkten auf dem Bildschirm, width: Stärke am Rand, full: Stärke von Strichen über
+   * die ganze Breite, für dunklen Stoff und alles, was hinten liegt.
+   *
+   * long: wahre Länge des Glieds in Zentimetern. Daran hängt die Zahl der Striche. So springt sie
+   * nicht, wenn sich das Glied neigt, die Striche rücken nur zusammen und werden feiner.
    */
-  hatch(chain: Chain, color: string, { reach = 0.8, gap = 2.3, alpha = 0.5, slant = 0.5, even = 0, start = 0, end = 1 } = {}) {
-    if (this.small || !this.ctx) return
+  hatch(
+    inside: Path2D | null,
+    chain: Chain,
+    long: number,
+    color: string,
+    { reach = 0.8, gap = 2.3, width = 0.8, full = 0, alpha = 0.7, slant = 0.4, start = 0, end = 1 } = {},
+  ) {
+    const c = this.ctx
+    if (this.small || !c || !inside) return
     const last = chain.length - 1
     // Länge der Kette auf dem Blatt
     const mile = [0]
@@ -393,10 +446,11 @@ export class Pen {
       mile.push(mile[i - 1] + Math.hypot(chain[i].x - chain[i - 1].x, chain[i].y - chain[i - 1].y))
     }
     const total = mile[last]
-    if (total < 1) return
-    const lines: [Spot, Spot, Spot][] = []
-    // Die Zahl der Striche hängt an der wahren Länge und springt nicht, wenn sich das Glied neigt.
-    const count = Math.max(2, Math.round(total / (gap * this.px)))
+    if (total < long * 0.06) return
+    const path = new Path2D()
+    const count = Math.max(2, Math.round(long / (gap * this.px)))
+    const fine = clamp(total / long, 0.3, 1)
+    let steps = 0
     let i = 0
     for (let k = 0; k <= count; k += 1) {
       const share = (k + 0.5 + 0.1 * wobble(k + last)) / (count + 1)
@@ -416,56 +470,43 @@ export class Pen {
       const len = Math.hypot(b.x - a.x, b.y - a.y) || 1
       const dx = (b.x - a.x) / len
       const dy = (b.y - a.y) / len
+      // Strich vom Punkt p nach innen: cut lang, am Anfang thick breit, am Ende spitz. Alle laufen in
+      // dieselbe Richtung herum, sonst blieben Löcher, wo sie sich kreuzen.
+      const stroke = (p: [number, number], nx: number, ny: number, cut: number, thick: number, blunt: number) => {
+        const h = ((thick * fine * this.px) / 2) * Math.sign(dx * ny - dy * nx)
+        steps += 5
+        const bow = cut * 0.16
+        const mx = p[0] - nx * cut * 0.5 + dx * (cut * slant * 0.5 + bow)
+        const my = p[1] - ny * cut * 0.5 + dy * (cut * slant * 0.5 + bow)
+        const ex = p[0] - nx * cut + dx * cut * slant
+        const ey = p[1] - ny * cut + dy * cut * slant
+        path.moveTo(p[0] - dx * h, p[1] - dy * h)
+        path.quadraticCurveTo(mx - dx * h, my - dy * h, ex - dx * h * blunt, ey - dy * h * blunt)
+        path.lineTo(ex + dx * h * blunt, ey + dy * h * blunt)
+        path.quadraticCurveTo(mx + dx * h, my + dy * h, p[0] + dx * h, p[1] + dy * h)
+        path.closePath()
+      }
+      if (full > 0) {
+        const p = support(d, -dy, dx, () => 0, 0)
+        const wide = Math.hypot(p[0] - d.x, p[1] - d.y)
+        stroke(p, -dy, dx, wide * 2, full * (1 + 0.2 * wobble(k * 5)), 1)
+      }
       for (const side of [1, -1]) {
         const nx = -dy * side
         const ny = dx * side
-        const dark = clamp(-(nx * LIGHT.x + ny * LIGHT.y) + 0.1 + even)
-        if (dark < 0.12) continue
+        const dark = clamp(-(nx * LIGHT.x + ny * LIGHT.y) + 0.1)
+        if (dark < 0.06) continue
         const p = support(d, nx, ny, () => 0, 0)
         const wide = Math.hypot(p[0] - d.x, p[1] - d.y)
-        const cut = wide * reach * dark * (0.9 + 0.14 * wobble(k * 3 + side))
-        const bow = cut * 0.2
-        lines.push([
-          { x: p[0] - nx * 0.25 * this.px, y: p[1] - ny * 0.25 * this.px },
-          {
-            x: p[0] - nx * cut * 0.5 + dx * (cut * slant * 0.5 + bow),
-            y: p[1] - ny * cut * 0.5 + dy * (cut * slant * 0.5 + bow),
-          },
-          { x: p[0] - nx * cut + dx * cut * slant, y: p[1] - ny * cut + dy * cut * slant },
-        ])
+        const cut = wide * reach * dark * (0.86 + 0.2 * wobble(k * 3 + side))
+        stroke(p, nx, ny, cut, width * (0.45 + 0.75 * dark) * ease(0.08, 0.4, dark) * (1 + 0.15 * wobble(k * 9 + side)), 0.12)
       }
     }
-    this.strokes(lines, 0.42, color, alpha)
-  }
-
-  /** Zwei lange Striche entlang eines Glieds auf der Schattenseite. Sie zeigen, wie rund es ist. */
-  lines(chain: Chain, color: string, start: number, end: number) {
-    if (this.small || !this.ctx) return
-    const last = chain.length - 1
-    const a = chain[0]
-    const b = chain[last]
-    const len = Math.hypot(b.x - a.x, b.y - a.y)
-    const long = Math.sqrt(Math.max(a.xx, a.yy))
-    if (len < long * 1.5) return
-    let nx = -(b.y - a.y) / len
-    let ny = (b.x - a.x) / len
-    const dark = -(nx * LIGHT.x + ny * LIGHT.y)
-    if (dark < 0) {
-      nx = -nx
-      ny = -ny
-    }
-    const strength = ease(0.08, 0.45, Math.abs(dark))
-    for (const [share, low, high, alpha] of [
-      [0.62, start, end, 0.5],
-      [0.36, start + 0.14, end - 0.3, 0.34],
-    ]) {
-      const points: Spot[] = []
-      for (let i = Math.round(low * last); i <= Math.round(high * last); i += 1) {
-        const p = support(chain[i], nx, ny, () => 0, 0)
-        points.push({ x: mix(chain[i].x, p[0], share), y: mix(chain[i].y, p[1], share) })
-      }
-      this.stroke(points, 0.45, color, alpha * strength)
-    }
+    ample(path, steps, chain[0].x, chain[0].y)
+    c.save()
+    c.clip(inside)
+    this.fill(path, color, alpha)
+    c.restore()
   }
 
   /** Fasern im leuchtenden Muskel: feine Striche entlang along, nebeneinander entlang beside */
@@ -628,7 +669,7 @@ export class Pen {
   }
 }
 
-export const withAlpha = (color: string, alpha: number) => color.replace(')', ` / ${alpha})`)
+const withAlpha = (color: string, alpha: number) => color.replace(')', ` / ${alpha})`)
 
 /** Hülle um Punkte auf dem Blatt */
 function hullOf(points: Spot[]): Spot[] {
@@ -651,7 +692,7 @@ function support(d: Disc, nx: number, ny: number, grow: Grow, s: number): [numbe
   const mx = d.xx * nx + d.xy * ny
   const my = d.xy * nx + d.yy * ny
   const h = Math.sqrt(Math.max(1e-6, nx * mx + ny * my))
-  const g = grow(nx, ny, s)
+  const g = grow(nx, ny, s, h)
   return [d.x + mx / h + nx * g, d.y + my / h + ny * g]
 }
 

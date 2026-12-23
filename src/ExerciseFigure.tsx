@@ -126,8 +126,12 @@ export function ExerciseFigure({ id, size, wide = size, animated = false, placeh
   )
 }
 
+/** Lohnt ein neues Bild? Atem und Leuchten verändern wenig, dort genügen größere Schritte. */
 const changed = (a: Moment, b: Moment) =>
-  Math.abs(a.t - b.t) > STEP || Math.abs(a.effort - b.effort) > STEP * 6 || (a.t !== b.t && (a.t === 0 || a.t === 1))
+  Math.abs(a.t - b.t) > STEP ||
+  Math.abs(a.breath - b.breath) > STEP * 4 ||
+  Math.abs(a.effort - b.effort) > STEP * 6 ||
+  (a.t !== b.t && (a.t === 0 || a.t === 1))
 
 /** Zeichnet einen Augenblick ohne Umweg über React. */
 function paint(
@@ -138,14 +142,20 @@ function paint(
   high: number,
   grade: number,
 ) {
-  const ctx = canvas.getContext('2d')
+  // willReadFrequently heißt hier: Der Prozessor zeichnet, nicht die Grafikeinheit. Für so kleine Bilder ist das
+  // schneller. Vor allem fielen in Edge sonst manchmal alle Figuren auf einmal aus, und mit ihnen Baum und Foto.
+  const ctx = canvas.getContext('2d', { willReadFrequently: true })
   if (!ctx) return
+  // Auf schmalen Displays macht das CSS die Figur kleiner. Gezeichnet wird in der Größe, in der sie
+  // steht, sonst würde das Bild verkleinert und die feinen Striche unscharf.
+  const across = canvas.clientWidth || wide
+  const down = canvas.clientHeight || high
   const density = Math.min(window.devicePixelRatio || 1, DENSITY[grade])
-  const width = Math.round(wide * density)
-  const height = Math.round(high * density)
+  const width = Math.round(across * density)
+  const height = Math.round(down * density)
   if (canvas.width !== width || canvas.height !== height) {
     canvas.width = width
     canvas.height = height
   }
-  figure.paint(ctx, wide, high, density, moment, inksOf(canvas))
+  figure.paint(ctx, across, down, density, moment, inksOf(canvas))
 }

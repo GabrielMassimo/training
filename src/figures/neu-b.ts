@@ -5,7 +5,7 @@ import { ANKLE, BACK, FORE, STAND, TORSO, UPPER, onTrunk, person } from './body'
 import { barbell, block, cable, drum, dumbbell, foot, ground, pad, pulley, rod, stack, tower } from './gear'
 import { LAYER, type Scene } from './scene'
 import type { Exercise } from './exercise'
-import { FORWARD, RIGHT, UP, across, at, cos, cross, from, mirror, mix, mix3, sin, sub, times, toward, unit, type V3 } from './space'
+import { FORWARD, RIGHT, UP, across, at, cos, cross, from, mirror, mix, sin, sub, times, toward, unit, type V3 } from './space'
 
 const ZERO: V3 = [0, 0, 0]
 
@@ -83,23 +83,6 @@ function crease(s: Scene, { hip, knee }: { hip: V3; knee: V3 }, back: V3, r = 9)
   s.on(LAYER.hips - 1, () => pen.form([[pen.ball(from(hip, [u, 1], [across(back, u), 1]), r), pen.ball(from(hip, [u, 9], [across(back, u), 0.6]), r)]], { tone: 'shorts' }))
 }
 
-/**
- * Kragen von hinten: Beugt sich die Figur vom Betrachter weg, verdeckt das T-Shirt den Ansatz des
- * Halses. trunk: Haltung des Oberkörpers
- */
-function collar(s: Scene, trunk: Parameters<typeof onTrunk>[0]) {
-  const { pen } = s
-  const [low, high] = [onTrunk(trunk, 45, -1.4), onTrunk(trunk, 52.5, -1.4)]
-  const up = unit(sub(high, low))
-  if (pen.faces(up) >= 0) return
-  const front = unit(sub(onTrunk(trunk, 50, 5), onTrunk(trunk, 50, 0)))
-  const ring = (p: V3, r: number) => pen.disc(p, times(front, r), times(cross(front, up), r + 0.4), times(up, 0.8))
-  s.on(LAYER.head + 0.5, () => {
-    pen.form([[ring(high, 7.1)]], { tone: 'shirt', shade: 0, ink: 0.8 })
-    pen.form([[ring(low, 6.4), ring(mix3(low, high, 0.5), 7), ring(high, 7.1)]], { tone: 'shirt', shade: 0, ink: 0 })
-  })
-}
-
 /** Bank quer hinter der Figur. x: Mitte, top: Höhe der Liegefläche */
 function benchAcross(s: Scene, x: number, top: number, half = 32) {
   block(s, LAYER.back, [x, top - 4, 0], [[14, 0, 0], [0, 4, 0], [0, 0, half]], 2, 'pad')
@@ -168,23 +151,26 @@ export const NEW_B: Record<string, Exercise> = {
 
   // Im Sitzen, zurückgelehnt, den Ball von einer Seite zur anderen
   'russischer-twist': {
-    view: [66, 17],
+    view: [42, 14],
     still: 0.95,
+    pace: 'sway',
     draw: (s, t) => {
       const way = mix(-1, 1, t)
       const trunk = { hip: [0, 11, 0] as V3, lean: 116, bend: 18, twist: 46 * way, nod: 20, lap: true }
       // Der Ball läuft im Bogen vor der Brust her und kommt neben der Hüfte an.
       const swing = 80 * way
       const ball: V3 = [-16 + 40 * cos(swing), mix(30, 54, cos(swing)), 42 * sin(swing)]
-      const side: V3 = [-sin(swing), 0, cos(swing)]
-      // Eine Hand liegt vor dem Ball, eine dahinter. Beim Drehen tauschen sie den Platz.
+      // Die rechte Hand bleibt vor dem Ball, die linke dahinter. Dafür drehen sich die Hände etwas
+      // weniger als der Ball wandert, sonst tauschten sie unterwegs sichtbar den Platz.
+      const hold = mix(-80, 40, t)
+      const side: V3 = [-sin(hold), 0, cos(hold)]
       const before = LAYER.torso + 3
       const behind = LAYER.torso + 0.5
       person(s, {
         ...trunk,
         arms: [
-          { hand: from(ball, [side, 9.5]), elbow: [-0.3, -1, 0.5], grip: UP, layer: way > 0.3 ? behind : before },
-          { hand: from(ball, [side, -9.5]), elbow: [-0.3, -1, -0.5], grip: UP, layer: way > 0.3 ? before : way > -0.5 ? behind : LAYER.farArm },
+          { hand: from(ball, [side, 9.5]), elbow: [-0.3, -1, 0.5], grip: UP, bright: true, layer: before },
+          { hand: from(ball, [side, -9.5]), elbow: [-0.3, -1, -0.5], grip: UP, bright: true, layer: way > -0.5 ? behind : LAYER.farArm },
         ],
         legs: { ankle: [54, ANKLE, 9], knee: [0.3, 1, 0], toe: FORWARD },
       })
@@ -197,6 +183,7 @@ export const NEW_B: Record<string, Exercise> = {
   unterarmstuetz: {
     view: [41, 4],
     still: 1,
+    pace: 'hold',
     draw: (s) => {
       const ankle: V3 = [-124, 21, 0]
       const angle = 6 + 0.5 * s.breath
@@ -217,6 +204,7 @@ export const NEW_B: Record<string, Exercise> = {
   seitstuetz: {
     view: [27, 9],
     still: 1,
+    pace: 'hold',
     draw: (s) => {
       const tilt = 18 + 0.5 * s.breath
       const up = toward(tilt)
@@ -341,7 +329,6 @@ export const NEW_B: Record<string, Exercise> = {
         legs: { ankle: [0, ANKLE, 12], knee: [1, 0, 0.1], toe: [1, 0, 0.1] },
       })
       ground(s, 2, 40, 34)
-      collar(s, trunk)
       barbell(s, LAYER.nearLeg + 3, bar, { farLayer: LAYER.farArm - 2, plates: [22.5] })
     },
   },

@@ -4,7 +4,9 @@
 // Bewegung (t: 0 = Anfang der Wiederholung, 1 = Umkehrpunkt) und stellt Mensch und Geräte hinein.
 // Umrisse, Licht, Schraffur, Hände, Falten und die leuchtenden Muskeln entstehen von selbst.
 //
-//   src/figures/upper.ts, lower.ts  die Übungen
+//   src/figures/upper.ts, neu-a.ts  die Übungen für den Oberkörper
+//   src/figures/lower.ts, neu-b.ts  die Übungen für die Beine, dazu weitere für Rumpf und Arme
+//   src/figures/exercise.ts         was zu einer Übung gehört
 //   src/figures/body.ts             der Mensch: Skelett, Körperformen, Muskeln
 //   src/figures/gear.ts             Bausteine für Geräte
 //   src/figures/ink.ts              der Zeichenstift: Kontur, Licht und Schatten, Schraffur, Töne
@@ -14,13 +16,14 @@
 //
 // --- Eine neue Übung in fünf Schritten ---
 //
-// 1. Eintrag in upper.ts oder lower.ts unter der Kennung aus src/catalog.ts. Die leuchtenden
+// 1. Eintrag in einer der vier Dateien mit Übungen unter der Kennung aus src/catalog.ts. Die leuchtenden
 //    Muskeln kommen aus src/muscles.ts (`main`), dort muss die Übung stehen.
 //
 //      'kreuzheben-leicht': {
 //        view: [-36, 9],        // Blick: 0 = von der Seite, 90 = von vorn, −90 = von hinten. Dann von oben.
 //        still: 0.8,            // Standbild für die Listen: der Augenblick, an dem man die Übung erkennt
 //        lowerFirst: true,      // nur, wenn sie mit dem Ablassen beginnt (Kniebeugen, Liegestütze, Dips)
+//                               // pace: 'hold' für Halteübungen, 'sway' für gleichmäßiges Hin und Her
 //        draw: (s, t) => {
 //          const hip: V3 = [mix(0, -20, t), mix(92, 80, t), 0]
 //          const trunk = { hip, lean: mix(88, 35, t) }
@@ -47,6 +50,8 @@
 //    auf der abgewandten Seite `LAYER.farArm + LAYER.held`. Was hinter allem steht: `LAYER.back`.
 //    `lap: true` gehört dazu, wenn die Oberschenkel vor dem Bauch liegen: in der Hocke, vorgebeugt
 //    oder im Liegen, wenn man eher von den Füßen her schaut. Sonst fällt das T-Shirt über die Hose.
+//    Schaut man fast von vorn und liegt nur der Unterarm hinter etwas, bekommt der Arm mit `sleeve`
+//    eine eigene Ebene für die Schulter (Beispiel: adduktoren).
 // 5. Ansehen: http://localhost:5173/entwuerfe/labor/figuren/index.html?ids=<Kennung>&ts=0,.5,1&size=300
 //    und dasselbe mit size=40. Steht die Figur richtig? Greifen die Hände? Verdeckt nichts die
 //    Stelle, um die es geht? Meistens hilft ein anderer Blickwinkel, mit &blick=40,12 lässt er
@@ -72,7 +77,11 @@ const LIFT_MS = 1000
 const HOLD_MS = 380
 const LOWER_MS = 1950
 const REST_MS = 420
-const REP_MS = LIFT_MS + HOLD_MS + LOWER_MS + REST_MS
+/** Hin und her ohne Gewicht: ein Weg und die kleine Pause danach */
+const SWAY_MS = 1500
+const TURN_MS = 220
+/** Ein ruhiger Atemzug, wenn die Figur nur hält */
+const BREATH_MS = 5200
 
 /** Ein Augenblick der Übung */
 export interface Moment {
@@ -103,42 +112,68 @@ export interface Figure {
 /** Weicher Weg von 0 nach 1, ohne Ruck am Anfang und am Ende */
 const glide = (n: number) => n * n * n * (n * (n * 6 - 15) + 10)
 
-/** Wo die Wiederholung nach so vielen Millisekunden steht. Gehoben wird mit dem Ausatmen. */
-function repAt(ms: number, lowerFirst: boolean): Moment {
-  let left = ((ms % REP_MS) + REP_MS) % REP_MS
-  // 0 = Gewicht unten, 1 = Gewicht oben
-  const moment = (up: number, effort: number, breath: number): Moment => ({
-    t: lowerFirst ? 1 - up : up,
-    effort,
-    breath,
-  })
-  const lift = (): Moment => {
-    const n = glide(left / LIFT_MS)
-    return moment(n, lowerFirst ? between(0.9, 0.45, n) + 0.3 * Math.sin(Math.PI * n) : between(0.45, 1, n), 1 - n)
+/** Ein Abschnitt der Wiederholung: seine Dauer und was darin geschieht, n läuft von 0 bis 1 */
+type Part = [length: number, at: (n: number) => Moment]
+
+/**
+ * Die Abschnitte einer Wiederholung. Der erste führt immer von t = 0 nach 1. Gehoben wird mit dem
+ * Ausatmen, abgelassen mit dem Einatmen.
+ */
+function partsOf({ pace, lowerFirst }: Exercise): Part[] {
+  if (pace === 'hold') {
+    return [
+      [
+        BREATH_MS,
+        (n) => {
+          const breath = 0.5 - 0.5 * Math.cos(2 * Math.PI * n)
+          return { t: 1, effort: 1 - 0.2 * breath, breath }
+        },
+      ],
+    ]
   }
-  const lower = (): Moment => {
-    const n = glide(left / LOWER_MS)
-    return moment(1 - n, lowerFirst ? between(0.45, 0.9, n) : between(1, 0.45, n), n)
+  if (pace === 'sway') {
+    // In der Mitte des Wegs atmet die Figur ein, an beiden Enden ist sie ausgeatmet und angespannt.
+    const way = (t: number): Moment => ({ t, effort: 0.7 + 0.3 * Math.abs(2 * t - 1), breath: 4 * t * (1 - t) })
+    return [
+      [SWAY_MS, (n) => way(glide(n))],
+      [TURN_MS, () => way(1)],
+      [SWAY_MS, (n) => way(1 - glide(n))],
+      [TURN_MS, () => way(0)],
+    ]
   }
-  // Beginnt die Übung mit dem Ablassen, kommt das Sammeln oben statt unten.
-  const parts: [number, () => Moment][] = lowerFirst
-    ? [
-        [LOWER_MS, lower],
-        [HOLD_MS, () => moment(0, 0.9, 1)],
-        [LIFT_MS, lift],
-        [REST_MS, () => moment(1, 0.45, 0)],
-      ]
-    : [
-        [LIFT_MS, lift],
-        [HOLD_MS, () => moment(1, 1, 0)],
-        [LOWER_MS, lower],
-        [REST_MS, () => moment(0, 0.45, 1)],
-      ]
-  for (const [length, part] of parts) {
-    if (left < length) return part()
+  // Beginnt die Übung mit dem Ablassen, kommt das Sammeln oben statt unten. Oben ist dort leicht,
+  // unten schwer: Eine Kniebeuge kostet in der Hocke die meiste Kraft.
+  if (lowerFirst) {
+    return [
+      [LOWER_MS, (n) => ({ t: glide(n), effort: between(0.45, 0.9, glide(n)), breath: glide(n) })],
+      [HOLD_MS, () => ({ t: 1, effort: 0.9, breath: 1 })],
+      [
+        LIFT_MS,
+        (n) => {
+          const up = glide(n)
+          return { t: 1 - up, effort: between(0.9, 0.45, up) + 0.3 * Math.sin(Math.PI * up), breath: 1 - up }
+        },
+      ],
+      [REST_MS, () => ({ t: 0, effort: 0.45, breath: 0 })],
+    ]
+  }
+  return [
+    [LIFT_MS, (n) => ({ t: glide(n), effort: between(0.45, 1, glide(n)), breath: 1 - glide(n) })],
+    [HOLD_MS, () => ({ t: 1, effort: 1, breath: 0 })],
+    [LOWER_MS, (n) => ({ t: 1 - glide(n), effort: between(1, 0.45, glide(n)), breath: glide(n) })],
+    [REST_MS, () => ({ t: 0, effort: 0.45, breath: 1 })],
+  ]
+}
+
+/** Wo die Wiederholung nach so vielen Millisekunden steht. Danach beginnt sie von vorn. */
+function momentOf(parts: Part[], ms: number): Moment {
+  const total = parts.reduce((sum, [length]) => sum + length, 0)
+  let left = ms % total
+  for (const [length, at] of parts) {
+    if (left < length) return at(left / length)
     left -= length
   }
-  return parts[0][1]()
+  return parts[0][1](0)
 }
 
 /** Grenzen der Zeichnung in Zentimetern */
@@ -146,20 +181,21 @@ type Box = Pen['box']
 
 function build(id: string, exercise: Exercise): Figure {
   const view = viewFrom(...exercise.view)
-  const lowerFirst = exercise.lowerFirst ?? false
+  const parts = partsOf(exercise)
   const muscles = workOf(id)?.main ?? []
-  const palettes = new Map<boolean, Palette>()
+  /** Die gemischten Töne, je einmal für klein und groß, mit den Farben, aus denen sie stammen */
+  const palettes = new Map<boolean, { inks: Inks; tones: Palette }>()
   const boxes = new Map<boolean, Box>()
 
   // Der erste Abschnitt führt von 0 nach 1. Darin liegt der Augenblick des Standbilds.
   let start = 0
-  let end = lowerFirst ? LOWER_MS : LIFT_MS
+  let end = exercise.pace === 'hold' ? 0 : parts[0][0]
   for (let i = 0; i < 24; i += 1) {
     const middle = (start + end) / 2
-    if (repAt(middle, lowerFirst).t < exercise.still) start = middle
+    if (momentOf(parts, middle).t < exercise.still) start = middle
     else end = middle
   }
-  const still = repAt(start, lowerFirst)
+  const still = momentOf(parts, start)
 
   const compose = (pen: Pen, moment: Moment) => {
     const scene = new Scene(pen, { muscles, effort: moment.effort }, moment.breath)
@@ -186,11 +222,12 @@ function build(id: string, exercise: Exercise): Figure {
 
   return {
     still,
-    momentAt: (ms) => repAt(start + ms, lowerFirst),
+    momentAt: (ms) => momentOf(parts, start + ms),
     paint: (ctx, width, height, density, moment, inks) => {
       const small = height < SMALL
-      let tones = palettes.get(small)
-      if (!tones) palettes.set(small, (tones = mixPalette(inks, small)))
+      let palette = palettes.get(small)
+      if (palette?.inks !== inks) palettes.set(small, (palette = { inks, tones: mixPalette(inks, small) }))
+      const { tones } = palette
       const box = boxFor(tones, small)
       const margin = small ? 0.75 : 2
       const scale = Math.min(
@@ -238,12 +275,14 @@ export function inksOf(element: Element): Inks {
     const hex = style.getPropertyValue(name).trim()
     return [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)) as Rgb
   }
-  read = {
+  const inks: Inks = {
     paper: color('--wn-cream'),
     ivory: color('--wn-ivory'),
     ink: color('--wn-pencil'),
     warm: color('--wn-skin'),
     glow: color('--wn-glow'),
   }
-  return read
+  // Fehlt das CSS noch, nichts merken, sonst blieben die Figuren für immer farblos.
+  if (Object.values(inks).flat().every(Number.isFinite)) read = inks
+  return inks
 }

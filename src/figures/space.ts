@@ -82,7 +82,7 @@ export function viewFrom(turn: number, rise: number): View {
 }
 
 /** Zwei Glieder mit einem Gelenk dazwischen, das in Richtung bend ausweicht */
-export interface Bend {
+interface Bend {
   joint: V3
   end: V3
   /** Die Achse, um die sich das Gelenk dreht */

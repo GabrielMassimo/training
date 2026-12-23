@@ -44,8 +44,8 @@ export const ANKLE = 8
 /** Hüfthöhe im geraden Stand */
 export const STAND = ANKLE + SHIN + THIGH
 /** Halber Abstand der Hüftgelenke und der Schultergelenke */
-export const HIP_SIDE = 9
-export const SHOULDER_SIDE = 17.5
+const HIP_SIDE = 9
+const SHOULDER_SIDE = 17.5
 /** Vom Hüftgelenk bis zur Sitzfläche */
 export const SEAT = 10.5
 /** Vom Rumpf bis zur Lehne oder Bank im Rücken */
@@ -60,10 +60,14 @@ export interface Arm {
   grip?: V3
   /** Flache Hand in diese Richtung statt einer Faust */
   palm?: V3
+  /** Der Arm liegt vor dem Körper: Er bleibt hell, auch auf der abgewandten Seite. */
+  bright?: boolean
   layer?: number
+  /** Eigene Ebene für den Ärmel, wenn der Unterarm hinter etwas liegt, die Schulter aber nicht */
+  sleeve?: number
 }
 
-export interface Leg {
+interface Leg {
   ankle: V3
   /** Richtung, in die das Knie zeigt. Ohne Angabe nach vorn. */
   knee?: V3
@@ -130,11 +134,11 @@ const TRUNK = refine(
     [-9, -1.2, 9.2, 13.4],
     [-4, -2, 11.4, 15.6],
     [2, -2, 11.8, 16.1],
-    [8, -1.2, 11, 15.6],
-    [15, -0.2, 10, 14.4],
-    [22, 0.4, 10, 14.4],
-    [30, 0.9, 11.2, 15.8],
-    [38, 1.1, 12.2, 17],
+    [8, -1.2, 11, 15.3],
+    [15, -0.2, 9.8, 13.8],
+    [22, 0.4, 9.9, 13.9],
+    [30, 0.9, 11.3, 15.8],
+    [38, 1.1, 12.4, 17.2],
     [44, 0.4, 11.8, 17.2],
     [48.5, -0.6, 9.4, 14.6],
     [51.5, -1.3, 7.5, 10.2],
@@ -214,17 +218,20 @@ const SLEEVE_ROWS = refine(
   ],
   2,
 )
-/** Schuh: Weg von der Ferse zur Spitze in cm, halbe Höhe, halbe Breite */
-const SHOE: readonly (readonly [number, number, number])[] = [
-  [0, 3, 2.8],
-  [2.5, 3.9, 3.5],
-  [7, 4.5, 3.7],
-  [11, 4.4, 3.9],
-  [15, 3.5, 4.4],
-  [20, 2.6, 4.7],
-  [24, 2, 4],
-  [26.5, 1.4, 2.6],
-]
+/** Schuh: Weg von der Ferse zur Spitze in cm, Höhe der Unterkante, halbe Höhe, halbe Breite */
+const SHOE = refine(
+  [
+    [0, 0, 3, 2.8],
+    [2.5, 0, 3.9, 3.5],
+    [7, 0, 4.5, 3.7],
+    [11, 0, 4.4, 3.9],
+    [15, 0, 3.5, 4.4],
+    [20, 0, 2.6, 4.7],
+    [24, 0, 2, 4],
+    [26.5, 0, 1.4, 2.6],
+  ],
+  2,
+)
 
 // --- Muskeln ---
 
@@ -368,7 +375,7 @@ export function onTrunk(pose: Omit<Pose, 'arms' | 'legs'>, y: number, front: num
 }
 
 /** Wo eine Haltung ihre Gelenke hat. Übungen nutzen das, um Geräte daran auszurichten. */
-export function jointsOf(pose: Pose) {
+function jointsOf(pose: Pose) {
   const back = spine(pose)
   const chest = back.at(TORSO)
   const arms = Array.isArray(pose.arms) ? pose.arms : [pose.arms, flip(pose.arms, pose)]
@@ -451,6 +458,12 @@ function restOf(rows: readonly Row[], s: number): Row[] {
 const LEG_OUT = [restOf(THIGH_ROWS, 0.5), restOf(THIGH_ROWS, 0.575)]
 const ARM_OUT = [restOf(UPPER_ROWS, 0.48), restOf(UPPER_ROWS, 0.555)]
 
+/** Dunkler Stoff: Striche über die ganze Breite, im Schatten kräftiger */
+const CLOTH = { reach: 1.4, gap: 2.2, width: 1.2, full: 0.7, slant: 0.3, alpha: 0.6 }
+
+/** Haut auf der abgewandten Seite: gleichmäßige Striche über die ganze Breite */
+const BEHIND = { reach: 0, gap: 2.4, full: 0.55, alpha: 0.5 }
+
 /** Setzt den Menschen in die Zeichnung. */
 export function person(scene: Scene, pose: Pose) {
   const { pen, glow, breath } = scene
@@ -487,6 +500,7 @@ export function person(scene: Scene, pose: Pose) {
     // Hüfte und Hosenbeine sind ein Stück Stoff, deshalb eine gemeinsame Kontur.
     const hips = trunk(-9, pose.lap ? HEM - 1 : SHORTS_TOP, 0)
     const inside = pen.form([hips, ...legs.filter((leg) => !leg.far).map((leg) => leg.shorts)], { tone: 'shorts' })
+    pen.hatch(inside, hips, 16, pen.tones.shorts.line, CLOTH)
     shine(pen, glow, inside, bothSides(HIP_MUSCLES), frameOn(back), TRUNK, true)
   })
 
@@ -494,14 +508,17 @@ export function person(scene: Scene, pose: Pose) {
     const shirt = trunk(HEM, 54, 0.8)
     // Vom Hals zu den Schultern: Der Stoff folgt den Armen, wenn sie sich heben.
     const nape = back.at(49)
-    const yokes = joints.arms.map((arm) => [
-      pen.ball(from(nape.p, [nape.front, -0.8], [nape.outer, arm.side * 5]), 5.6),
-      pen.ball(mix3(from(nape.p, [nape.outer, arm.side * 5]), arm.shoulder, 0.55), 6),
-      pen.ball(arm.shoulder, 6.5),
-    ])
+    const yokes = joints.arms.map((arm) => {
+      const { center, r } = shoulderCap(arm)
+      return [
+        pen.ball(from(nape.p, [nape.front, -0.8], [nape.outer, arm.side * 5]), 5.8),
+        pen.ball(mix3(from(nape.p, [nape.outer, arm.side * 5]), center, 0.55), 5.9),
+        pen.ball(center, r),
+      ]
+    })
     const inside = pen.form([shirt, ...yokes], { tone: 'shirt' })
     shine(pen, glow, inside, bothSides(TRUNK_MUSCLES), frameOn(back), TRUNK, true)
-    pen.hatch(shirt, pen.tones.shirt.line, { reach: 0.7, gap: 2.5, alpha: 0.45 })
+    pen.hatch(inside, shirt, 49, pen.tones.shirt.line, { reach: 1.25, gap: 2.4, width: 1, alpha: 0.6 })
     if (!pen.small) drawFolds(pen, back)
     if (!pen.small) {
       const low = back.at(HEM)
@@ -519,35 +536,43 @@ export function person(scene: Scene, pose: Pose) {
   const headUp = tip(nod, 'up')
   const headFront = tip(nod, 'front')
   const neckUp = tip(nod * 0.55 + 8, 'up')
-  const base = back.at(51.5)
+  // Zeigt der Hals vom Betrachter weg, verdeckt das T-Shirt seinen Ansatz, sonst sitzt der Kragen
+  // davor etwas tiefer. Dazwischen gleitet er, damit beim Vorbeugen nichts springt.
+  const away = pen.faces(chestUp.up)
+  const base = back.at(mix(54.5, 51.5, ease(0, 0.14, away)))
   const neckLow = from(base.p, [base.front, -1.2])
-  const neckTop = from(neckLow, [neckUp, 10])
+  const neckTop = from(back.at(51.5).p, [base.front, -1.2], [neckUp, 10])
   const head = from(neckTop, [headUp, 7], [headFront, 2.2])
-  scene.on(pose.lap ? LAYER.head : LAYER.shirt + 1, () => {
+  const shirtLayer = pose.lap ? LAYER.torso : LAYER.shirt
+  scene.on(away < 0 ? shirtLayer - 0.5 : pose.lap ? LAYER.head : LAYER.shirt + 1, () => {
     const neck = tube(
       pen,
       neckLow,
       neckTop,
       tip(nod * 0.55, 'front'),
       [
-        [0, 0, 6.2, 6.6],
-        [0.3, 0, 5.8, 6],
-        [0.7, 0, 5.7, 5.8],
-        [1.1, 0, 5.6, 5.7],
+        [0, 0, 6.2, 6.8],
+        [0.3, 0, 5.5, 5.7],
+        [0.7, 0, 5.3, 5.3],
+        [1.1, 0, 5.3, 5.3],
       ],
       chestUp.outer,
     )
-    pen.form([neck], { tone: 'skin', shade: 1.3 })
-    pen.hatch(neck, pen.tones.skin.line, { reach: 0.9, gap: 2, alpha: 0.5 })
-    if (!pen.small) rim(pen, from(neckLow, [base.up, 0.2]), times(base.front, 6.5), times(base.outer, 7), 0.6, 0.8)
+    const inside = pen.form([neck], { tone: 'skin', shade: 1.3 })
+    pen.hatch(inside, neck, 11, pen.tones.skin.line, { reach: 1.1, gap: 2, alpha: 0.6 })
+    if (!pen.small && away >= 0) rim(pen, from(neckLow, [base.up, 0.2]), times(base.front, 6.5), times(base.outer, 7), 0.6, 0.8)
     drawHead(pen, head, headFront, headUp, chestUp.outer)
   })
 
   // --- Arme ---
   for (const arm of joints.arms) {
-    const far = isFar(arm.side)
-    const layer = arm.layer ?? (far ? LAYER.farArm : LAYER.nearArm)
-    scene.on(layer, () => drawArm(pen, glow, arm, far, chestUp))
+    const layer = arm.layer ?? (isFar(arm.side) ? LAYER.farArm : LAYER.nearArm)
+    const far = isFar(arm.side) && !arm.bright
+    const { bare, sleeve, towardEye } = shapeArm(pen, glow, arm, far, chestUp)
+    // Kommt der Arm auf den Betrachter zu, liegt er vor seinem Ärmel, sonst dahinter.
+    if (towardEye) scene.on(arm.sleeve ?? layer, sleeve)
+    scene.on(layer, bare)
+    if (!towardEye) scene.on(arm.sleeve ?? layer, sleeve)
     scene.on(layer + LAYER.hand, () => drawHand(pen, arm, far))
   }
   return joints
@@ -619,6 +644,7 @@ function shapeLeg(pen: Pen, leg: LegJoints, far: boolean, spineUp: V3) {
   const front2 = cross(axis, v)
   // Im Stand beginnt das Hosenbein unter dem Saum des T-Shirts, gebeugt schon am Hüftgelenk.
   const start = from(hip, [u, 5.5 * ease(0.35, 0.95, -dot(u, spineUp))])
+  const shorts = [pen.ball(start, 8.8), ...limb(pen, hip, knee, front1, outer, SHORTS_ROWS).slice(2)]
   return {
     ...leg,
     far,
@@ -629,12 +655,18 @@ function shapeLeg(pen: Pen, leg: LegJoints, far: boolean, spineUp: V3) {
     front2,
     shin: limb(pen, knee, ankle, front2, outer, SHIN_ROWS),
     thigh: limb(pen, hip, knee, front1, outer, LEG_OUT[pen.faces(u) > 0 ? 1 : 0]),
-    shorts: [pen.ball(start, 8.8), ...limb(pen, hip, knee, front1, outer, SHORTS_ROWS).slice(2)],
+    shorts,
+    // Für die Schraffur: Sie beginnt schon auf der Rundung über dem Hüftgelenk.
+    crown: [
+      pen.disc(from(start, [u, -9]), times(front1, 5.5), times(outer, 5.5)),
+      pen.disc(from(start, [u, -4.5]), times(front1, 9), times(outer, 9)),
+      ...shorts.slice(1),
+    ],
   }
 }
 
 function drawLeg(pen: Pen, glow: Glow, leg: ReturnType<typeof shapeLeg>) {
-  const { hip, knee, ankle, far, u, v, outer, front1, front2, shin, thigh, shorts } = leg
+  const { hip, knee, ankle, far, u, v, outer, front1, front2, shin, thigh, shorts, crown } = leg
   const skin: ToneName = far ? 'skinFar' : 'skin'
   const place = (a: V3, dir: V3, len: number, front: V3) => () => ({ a, u: dir, len, front, outer })
   const onThigh = place(hip, u, length(sub(knee, hip)), front1)
@@ -644,13 +676,13 @@ function drawLeg(pen: Pen, glow: Glow, leg: ReturnType<typeof shapeLeg>) {
     const inside = pen.form([thigh, shin, cap], { tone: skin })
     shine(pen, glow, inside, LOW_THIGH, onThigh, THIGH_ROWS, false)
     shine(pen, glow, inside, SHIN_MUSCLES, place(knee, v, length(sub(ankle, knee)), front2), SHIN_ROWS, false)
-    if (far) pen.hatch(shin, pen.tones[skin].line, { reach: 1.5, gap: 2.4, even: 0.3, end: 0.94, alpha: 0.4 })
-    else pen.lines(shin, pen.tones[skin].line, 0.12, 0.86)
+    if (far) for (const [chain, long] of [[thigh, THIGH * 0.45], [shin, SHIN]] as const) pen.hatch(inside, chain, long, pen.tones[skin].line, BEHIND)
+    else pen.hatch(inside, shin, SHIN, pen.tones[skin].line, { reach: 0.8, gap: 2.4, width: 0.7, end: 0.94, alpha: 0.5 })
   }
   const cloth = () => {
     const inside = pen.form([shorts], { tone: far ? 'shortsFar' : 'shorts', fade: 0.45 })
     shine(pen, glow, inside, THIGH_MUSCLES, onThigh, THIGH_ROWS, false)
-    pen.hatch(shorts, pen.tones.shorts.line, { reach: 1.1, gap: 2.2, start: 0.3, alpha: 0.5 })
+    pen.hatch(inside, crown, THIGH * 0.58 + 9, pen.tones.shorts.line, CLOTH)
   }
   // Zeigt der Oberschenkel zum Betrachter, liegt das Knie vor dem Hosenbein.
   if (pen.faces(u) > 0) {
@@ -668,10 +700,10 @@ function drawShoe(pen: Pen, leg: LegJoints, shinFront: V3, outer: V3, far: boole
   const wide = across(outer, toe)
   const heel = from(leg.ankle, [up, -ANKLE], [toe, -6.5])
   const by = pen.small ? 1.15 : 1
-  const chain: Chain = SHOE.map(([x, h, w]) =>
-    pen.disc(from(heel, [toe, x], [up, h]), times(up, h * by), times(wide, w * by)),
+  const chain: Chain = SHOE.filter((_, i) => !pen.small || i % 2 === 0).map(([x, low, h, w]) =>
+    pen.disc(from(heel, [toe, x], [up, low + h]), times(up, h * by), times(wide, w * by)),
   )
-  pen.form([chain], { tone: far ? 'shoeFar' : 'shoe' })
+  const inside = pen.form([chain], { tone: far ? 'shoeFar' : 'shoe' })
   if (pen.small) return
   // Sohle
   const near = pen.faces(wide) >= 0 ? wide : times(wide, -1)
@@ -685,10 +717,18 @@ function drawShoe(pen: Pen, leg: LegJoints, shinFront: V3, outer: V3, far: boole
     0.55,
     pen.tones.ink,
     0.8,
+    inside,
   )
 }
 
-function drawArm(pen: Pen, glow: Glow, arm: ArmJoints, far: boolean, chest: { front: V3; outer: V3; up: V3 }) {
+/** Rundung der Schulter. Hängt der Arm, sitzt sie etwas tiefer, so fallen die Schultern vom Hals her ab. */
+const shoulderCap = ({ shoulder, elbow }: ArmJoints) => ({
+  center: from(shoulder, [unit(sub(elbow, shoulder)), 1.7]),
+  r: 6.1,
+})
+
+/** Ein Arm in zwei Teilen, damit Ärmel und Unterarm auf verschiedenen Ebenen liegen können */
+function shapeArm(pen: Pen, glow: Glow, arm: ArmJoints, far: boolean, chest: { front: V3; outer: V3; up: V3 }) {
   const { shoulder, elbow, hand, axis, side } = arm
   const skin: ToneName = far ? 'skinFar' : 'skin'
   const u = unit(sub(elbow, shoulder))
@@ -698,44 +738,46 @@ function drawArm(pen: Pen, glow: Glow, arm: ArmJoints, far: boolean, chest: { fr
   const front2 = times(cross(axis, v), -1)
   const outer = times(axis, dot(axis, times(chest.outer, side)) >= 0 ? 1 : -1)
   const towardEye = pen.faces(u) > 0
-  const upper = limb(pen, shoulder, elbow, front1, outer, ARM_OUT[towardEye ? 1 : 0])
-  const fore = limb(pen, elbow, arm.palm ? from(hand, [v, FORE - WRIST]) : hand, front2, outer, FORE_ROWS)
   const place = (a: V3, dir: V3, len: number, front: V3) => () => ({ a, u: dir, len, front, outer })
   const len = length(sub(elbow, shoulder))
   const onUpper = place(shoulder, u, len, front1)
   const bare = () => {
+    const upper = limb(pen, shoulder, elbow, front1, outer, ARM_OUT[towardEye ? 1 : 0])
+    const fore = limb(pen, elbow, arm.palm ? from(hand, [v, FORE - WRIST]) : hand, front2, outer, FORE_ROWS)
     const tip = [pen.ball(elbow, pen.small ? 4.7 : 4.1)]
     const inside = pen.form([upper, fore, tip], { tone: skin })
     shine(pen, glow, inside, UPPER_MUSCLES, onUpper, UPPER_ROWS, false)
     shine(pen, glow, inside, FORE_MUSCLES, place(elbow, v, FORE, front2), FORE_ROWS, false)
-    if (far) pen.hatch(fore, pen.tones[skin].line, { reach: 1.5, gap: 2.3, even: 0.3, alpha: 0.4 })
-    else pen.lines(fore, pen.tones[skin].line, 0.05, 0.75)
+    if (far) pen.hatch(inside, fore, WRIST, pen.tones[skin].line, BEHIND)
+    else pen.hatch(inside, fore, WRIST, pen.tones[skin].line, { reach: 0.8, gap: 2.3, width: 0.7, alpha: 0.5 })
   }
-  if (!towardEye) bare()
-  const sleeve = limb(pen, shoulder, elbow, front1, outer, SLEEVE_ROWS)
-  const cloth = pen.form([[pen.ball(shoulder, 6.6), ...sleeve.slice(1)]], { tone: far ? 'shirtFar' : 'shirt', fade: 0.45 })
-  shine(pen, glow, cloth, UPPER_MUSCLES, onUpper, UPPER_ROWS, false)
-  // Die drei Teile der Schulter sitzen am Rumpf fest und drehen sich nicht mit dem Arm.
-  for (const [muscle, dir] of [
-    ['frontDelt', add(times(chest.front, 0.8), times(chest.outer, 0.45 * side))],
-    ['sideDelt', times(chest.outer, side)],
-    ['rearDelt', add(times(chest.front, -0.85), times(chest.outer, 0.4 * side))],
-  ] as [Muscle, V3][]) {
-    if (!glow.muscles.includes(muscle)) continue
-    const n = across(dir, u)
-    pen.glow(
-      cloth,
-      from(shoulder, [u, 4.5], [n, 3.4]),
-      [times(u, 9.5), times(cross(u, n), 6), times(n, 4.6)],
-      ease(-0.42, 0.3, pen.faces(n)) * (0.5 + 0.5 * glow.effort),
-    )
+  const sleeve = () => {
+    const cuff = limb(pen, shoulder, elbow, front1, outer, SLEEVE_ROWS)
+    const cap = shoulderCap(arm)
+    const cloth = pen.form([[pen.ball(cap.center, cap.r), ...cuff.slice(1)]], { tone: far ? 'shirtFar' : 'shirt', fade: 0.45 })
+    shine(pen, glow, cloth, UPPER_MUSCLES, onUpper, UPPER_ROWS, false)
+    // Die drei Teile der Schulter sitzen am Rumpf fest und drehen sich nicht mit dem Arm.
+    for (const [muscle, dir] of [
+      ['frontDelt', add(times(chest.front, 0.8), times(chest.outer, 0.45 * side))],
+      ['sideDelt', times(chest.outer, side)],
+      ['rearDelt', add(times(chest.front, -0.85), times(chest.outer, 0.4 * side))],
+    ] as [Muscle, V3][]) {
+      if (!glow.muscles.includes(muscle)) continue
+      const n = across(dir, u)
+      pen.glow(
+        cloth,
+        from(shoulder, [u, 4.5], [n, 3.4]),
+        [times(u, 9.5), times(cross(u, n), 6), times(n, 4.6)],
+        ease(-0.42, 0.3, pen.faces(n)) * (0.5 + 0.5 * glow.effort),
+      )
+    }
+    pen.hatch(cloth, cuff, UPPER * 0.56, pen.tones.shirt.line, { reach: 1.25, gap: 2.3, width: 1, full: far ? 0.5 : 0, alpha: 0.6, start: 0.2 })
+    if (!pen.small) {
+      const c = from(shoulder, [u, len * 0.56], [front1, 0.5])
+      rim(pen, c, times(front1, 6.7), times(outer, 6.3), 0.6, 0.8)
+    }
   }
-  pen.hatch(sleeve, pen.tones.shirt.line, { reach: 0.8, gap: 2.2, alpha: 0.5, start: 0.25 })
-  if (!pen.small) {
-    const c = from(shoulder, [u, len * 0.56], [front1, 0.5])
-    rim(pen, c, times(front1, 6.7), times(outer, 6.3), 0.6, 0.8)
-  }
-  if (towardEye) bare()
+  return { bare, sleeve, towardEye }
 }
 
 function drawHand(pen: Pen, arm: ArmJoints, far: boolean) {
@@ -752,7 +794,21 @@ function drawHand(pen: Pen, arm: ArmJoints, far: boolean) {
       pen.disc(from(arm.hand, [dir, 11], [flat, 1.2]), times(flat, 1.2 * by), times(wide, 3.8 * by)),
       pen.disc(from(arm.hand, [dir, 16.5], [flat, 1.6]), times(flat, 0.8 * by), times(wide, 2.6 * by)),
     ]
-    pen.form([chain], { tone })
+    const inside = pen.form([chain], { tone })
+    if (pen.small) return
+    const top = pen.faces(flat) >= 0 ? 1 : -1
+    for (const k of [-1.7, 0.1, 1.9]) {
+      pen.line(
+        [
+          from(arm.hand, [dir, 8.5], [wide, k * 1.15], [flat, 1 + top * 1.3]),
+          from(arm.hand, [dir, 18], [wide, k * 0.8], [flat, 1.6 + top * 0.6]),
+        ],
+        0.5,
+        pen.tones.ink,
+        0.6,
+        inside,
+      )
+    }
     return
   }
   const grip = across(arm.grip ?? [0, 0, 1], v)
@@ -821,15 +877,15 @@ function drawHead(pen: Pen, center: V3, front: V3, up: V3, outer: V3) {
     [
       pen.disc(p(2.6, 0), ...axes(6.6, 7, 6.6)),
       pen.disc(p(4, -4.6), ...axes(4.9, 4.6, 5.4)),
-      pen.disc(p(5.2, -8.2), ...axes(3.5, 3, 3.6)),
+      pen.disc(p(4.9, -7.9), ...axes(3.8, 3.2, 4.1)),
     ],
     // Hinterkopf in den Nacken
     [pen.disc(p(-2.5, 0), ...axes(6.6, 6.4, 6.2)), pen.disc(p(-1, -6), ...axes(5, 4, 4.8))],
   ]
   // Die Nase ist nur angedeutet.
   if (!pen.small) shapes.push([pen.disc(p(8.3, 0.6), ...axes(1.1, 1.4, 1)), pen.disc(p(10, -2.6), ...axes(1.2, 1.1, 1.3)), pen.disc(p(8.4, -3.6), ...axes(1, 0.9, 1.2))])
-  pen.form(shapes, { tone: 'skin' })
-  pen.hatch(shapes[1], pen.tones.skin.line, { reach: 0.5, gap: 2, start: 0.2, alpha: 0.55 })
+  const face = pen.form(shapes, { tone: 'skin' })
+  pen.hatch(face, shapes[1], 9, pen.tones.skin.line, { reach: 0.6, gap: 2, start: 0.2, alpha: 0.6 })
 
   // Haare: das Stück der Schädeloberfläche über dem Haaransatz
   const surface = (angle: number, height: number, more = 1): V3 => {
@@ -841,8 +897,8 @@ function drawHead(pen: Pen, center: V3, front: V3, up: V3, outer: V3) {
       [up, sin(height) * SKULL[1] * by * more],
     )
   }
-  const steps = pen.small ? 16 : 30
-  const rings = pen.small ? 3 : 5
+  const steps = pen.small ? 16 : 36
+  const rings = pen.small ? 3 : 7
   pen.patches(
     (add2) => {
       for (let i = 0; i < steps; i += 1) {
