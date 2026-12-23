@@ -8,6 +8,7 @@ import { WEEK_GOAL } from '../queries'
 import { loadStreak } from '../streak'
 import { BodyWeightRow } from '../BodyWeightRow'
 import { BreathRow } from '../BreathRow'
+import { Hills } from '../Hills'
 import type { Breath } from '../breathing'
 import { Breathing } from './Breathing'
 import { StretchRow } from '../StretchRow'
@@ -19,6 +20,9 @@ import lowerPhoto from '../images/unterkoerper.webp'
 
 /** Studiofoto je Workout: Hantelbank für den Oberkörper, Beinpresse für den Unterkörper */
 const PHOTOS: Record<WorkoutId, string> = { upper: upperPhoto, lower: lowerPhoto }
+
+/** So hoch liegen die hellen Hügel unten auf dem Foto */
+const HILLS_ON_PHOTO = 40
 
 const countText = (n: number) => (n === 1 ? '1 Übung' : `${n} Übungen`)
 
@@ -58,7 +62,7 @@ export function Home({
   useEffect(() => {
     // Ausgeblendet hat das Foto keinen Platz auf dem Bildschirm, dann gibt es nichts zu messen.
     if (!hero || breathing) return
-    const check = () => setPhotoOnTop(hero.getBoundingClientRect().bottom > 0)
+    const check = () => setPhotoOnTop(hero.getBoundingClientRect().bottom > HILLS_ON_PHOTO)
     check()
     window.addEventListener('scroll', check, { passive: true })
     return () => window.removeEventListener('scroll', check)
@@ -98,6 +102,7 @@ export function Home({
         <header className="wn-hero" ref={setHero}>
           {/* Das Foto ist nur Stimmung. Alle Angaben stehen als Text darüber. */}
           <img key={next} src={PHOTOS[next]} alt="" fetchPriority="high" />
+          <Hills place="photo" />
           <div className="wn-head">
             <time dateTime={isoDay(now)}>{formatHeadDate(now)}</time>
             <StreakFlame streak={streak} weekCount={thisWeek} />
@@ -136,6 +141,7 @@ export function Home({
             disabled={counts[other] === 0}
             aria-label={`${WORKOUT_NAMES[other]} starten, ${countText(counts[other])}`}
           >
+            <Hills place="other" />
             <img src={PHOTOS[other]} alt="" />
             <span className="wn-copy">
               <span className="wn-label">{WORKOUT_NAMES[other]}</span>
@@ -155,6 +161,7 @@ export function Home({
           </button>
 
           <section className="wn-week" aria-labelledby="week-title">
+            <Hills place="week" />
             <div className="wn-stat">
               <h2 className="wn-label" id="week-title">
                 Diese Woche
@@ -185,6 +192,7 @@ export function Home({
 
           {finished.length > 0 && (
             <section className="wn-recent" aria-labelledby="recent-title">
+              <Hills place="recent" />
               <h2 className="wn-label" id="recent-title">
                 Letzte Trainings
               </h2>

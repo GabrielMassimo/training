@@ -4,6 +4,13 @@ Alle spürbaren Änderungen an der App, die neuesten oben.
 
 ## 2026-12-23
 
+### Startseite: sanfte Hügel statt Linien
+
+- Zwischen den Bereichen liegen jetzt ruhige Hügelketten in Sand und Salbeigrün, die nach unten im Dunst verschwinden. Sie ersetzen die feinen Trennlinien.
+- Auch das Foto läuft unten in Hügel aus. Das Foto selbst bleibt das bisherige.
+- Auf kleinen iPhones ist der Name der Einheit auf dem Foto besser zu lesen.
+- „Atmen" und „Körpergewicht" sind dafür etwas nach unten gerückt.
+
 ### Atmen: Sonnenaufgang am Morgen, Vollmond am Abend
 
 - Das Bild richtet sich jetzt nach der Uhrzeit und nicht mehr nach der Übung.

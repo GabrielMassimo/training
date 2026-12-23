@@ -41,6 +41,11 @@
   /* Zurückgenommene Balken im Diagramm und ihre Hilfslinien */
   --wn-soft: #b9a799;
   --wn-grid: #e9ddd1;
+  /* Hügel auf der Startseite (src/Hills.tsx): am Fuß des Fotos, vorn in Sand und Salbei, hinten hell */
+  --wn-hill-near: #bcb08f;
+  --wn-hill-sand: #ddd0b7;
+  --wn-hill-sage: #d5d2b7;
+  --wn-hill-far: #e9e0cd;
   /*
    * Salbeigrün steht für Geschafftes und für Fortschritt: Haken, Wochenziel, Trainingstage.
    * Alles zum Antippen bleibt braun. Der mittlere Ton füllt Flächen im Diagramm, der helle
@@ -49,6 +54,7 @@
   --wn-sage: #566d50;
   --wn-sage-mid: #a1ac8c;
   --wn-sage-soft: #d9dbc7;
+  --wn-sage-open: #ccd0b6;
   /* Die gezeichneten Körper beim Dehnen. „far" ist die abgewandte Seite. */
   --wn-skin: #d29b76;
   --wn-skin-far: #b98260;
@@ -209,8 +215,9 @@
   gap: 48px;
   color: var(--wn-ivory);
   min-height: 365px;
-  min-height: clamp(256px, min(calc(100cqi + var(--wn-top)), 49svh), 470px);
-  padding: calc(12px + var(--wn-top)) calc(var(--wn-gap) + 4px) 15px;
+  min-height: calc(clamp(256px, min(calc(100cqi + var(--wn-top)), 49svh), 470px) + 6px);
+  /* Unten liegen 40 px Hügel auf dem Foto (src/Hills.tsx). */
+  padding: calc(12px + var(--wn-top)) calc(var(--wn-gap) + 4px) 39px;
   /* Fällt das Foto aus, steht der Text auf Espresso. */
   background: var(--wn-espresso);
 }
@@ -227,7 +234,10 @@
   pointer-events: none;
 }
 
-/* Dunkler Verlauf oben und unten, damit die helle Schrift auf dem Foto lesbar bleibt */
+/*
+ * Dunkler Verlauf oben und unten, damit die helle Schrift auf dem Foto lesbar bleibt. Der untere Teil ist
+ * vom unteren Rand gemessen: Dort steht der Name der Einheit, gleich wie hoch das Foto ist.
+ */
 .wn-hero::after {
   content: '';
   z-index: -1;
@@ -236,9 +246,9 @@
     rgb(var(--wn-shade) / 0.75),
     rgb(var(--wn-shade) / 0.45) 18%,
     transparent 38%,
-    transparent 53%,
-    rgb(var(--wn-shade) / 0.62) 80%,
-    rgb(var(--wn-shade) / 0.77)
+    transparent calc(100% - 216px),
+    rgb(var(--wn-shade) / 0.66) calc(100% - 114px),
+    rgb(var(--wn-shade) / 0.8)
   );
 }
 
@@ -502,11 +512,6 @@
   text-wrap: balance;
 }
 
-/* Dehnen: eine Zeile wie beim Körpergewicht, mit einer Linie darunter */
-.wn-stretch-row {
-  border-bottom: 1px solid var(--wn-stroke);
-}
-
 /* Letzte Trainings: offene Liste mit feinen Linien, Werte rechts */
 .wn-recent {
   padding-top: 16px;
@@ -547,13 +552,105 @@
   color: var(--wn-muted);
 }
 
+/*
+ * Hügel statt Trennlinien (src/Hills.tsx), nur auf der Startseite. Sie liegen hinter dem Bereich, haben
+ * eine feste Höhe und enden in der Farbe der Seite. Der Abstand oben gehört dem Kamm.
+ */
+.wn-home .wn-main {
+  isolation: isolate;
+  padding-top: 8px;
+}
+
+.wn-hills {
+  position: absolute;
+  z-index: -1;
+  top: 2px;
+  left: calc(-1 * var(--wn-gap));
+  width: calc(100% + 2 * var(--wn-gap));
+  height: 150px;
+  pointer-events: none;
+}
+
+.wn-hero .wn-hills {
+  /* vor Foto und Verlauf, aber hinter der Schrift */
+  z-index: 0;
+  top: auto;
+  bottom: -1px;
+  left: 0;
+  width: 100%;
+  height: 120px;
+}
+
+.wn-hero > div {
+  position: relative;
+  z-index: 1;
+}
+
+.wn-home .wn-other,
+.wn-home .wn-week,
+.wn-home .wn-weight,
+.wn-home .wn-recent {
+  position: relative;
+  border: 0;
+}
+
+.wn.wn-home .wn-other {
+  padding: 32px 0 0;
+}
+
+/*
+ * Gedrückt oder gesperrt wird nur der Inhalt der Zeile blasser. Läge die Deckkraft auf der ganzen Zeile,
+ * schöben sich ihre Hügel vor die des nächsten Bereichs.
+ */
+.wn.wn-home .wn-other:is(:active, :disabled) {
+  opacity: 1;
+}
+
+.wn-home .wn-other:active > :not(.wn-hills) {
+  opacity: 0.8;
+}
+
+.wn-home .wn-other:disabled > :not(.wn-hills) {
+  opacity: 0.52;
+}
+
+.wn-home .wn-week {
+  padding: 37px 0 0;
+}
+
+.wn-home .wn-weight {
+  min-height: 0;
+  padding: 38px 0 0;
+}
+
+.wn-home .wn-recent {
+  padding-top: 44px;
+}
+
+/* Auf dem Dunst braucht das offene Segment eine Spur mehr Ton. */
+.wn-home .wn-track span:not(.is-on) {
+  background: var(--wn-sage-open);
+}
+
+.wn-home .wn-recent li:last-child .wn-row {
+  border-bottom: 0;
+}
+
+/* In breiten Fenstern laufen die Hügel seitlich aus, statt am Rand des Inhalts abzubrechen. */
+@media (min-width: 481px) {
+  .wn-main .wn-hills {
+    -webkit-mask-image: linear-gradient(90deg, transparent, #000 48px, #000 calc(100% - 48px), transparent);
+    mask-image: linear-gradient(90deg, transparent, #000 48px, #000 calc(100% - 48px), transparent);
+  }
+}
+
 /* Sehr schmale Displays. Nach der Fensterbreite, denn breiter als 480 px wird der Inhalt nie. */
 @media (max-width: 354px) {
-  .wn .wn-hero {
-    padding-inline: 14px;
+  .wn-home {
+    --wn-gap: 14px;
   }
 
-  .wn-main {
+  .wn .wn-hero {
     padding-inline: 14px;
   }
 
@@ -576,16 +673,26 @@
 
 @media (max-height: 700px) {
   .wn .wn-hero {
-    min-height: clamp(215px, 42svh, 294px);
+    min-height: calc(clamp(215px, 42svh, 294px) + 6px);
     gap: 35px;
   }
 
-  .wn .wn-other {
-    padding-block: 10px;
+  /* Flachere Hügel und weniger Abstand, damit mehr auf den Bildschirm passt */
+  .wn-main .wn-hills {
+    height: 112px;
   }
 
-  .wn-week {
-    padding-block: 10px;
+  .wn.wn-home .wn-other {
+    padding-top: 22px;
+  }
+
+  .wn-home .wn-week,
+  .wn-home .wn-weight {
+    padding-top: 29px;
+  }
+
+  .wn-home .wn-recent {
+    padding-top: 34px;
   }
 
   .wn-track {

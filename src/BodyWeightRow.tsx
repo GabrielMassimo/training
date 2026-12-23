@@ -5,6 +5,7 @@ import { saveBodyWeight } from './actions'
 import { Dialog } from './Dialog'
 import { loadBodyWeights, WEIGH_EVERY_DAYS } from './queries'
 import { daysSince, formatKg, formatLastTime, parseBodyKg } from './format'
+import { Hills } from './Hills'
 import { WeightInput } from './WeightInput'
 
 /** Schrittweite von Plus und Minus in kg */
@@ -76,6 +77,7 @@ export function BodyWeightRow() {
 
   return (
     <div className="wn-weight">
+      <Hills place="weight" />
       <div className="wn-copy">
         <h2 className="wn-label">Körpergewicht</h2>
         <p className="wn-detail">{lastText ?? 'Noch nicht eingetragen'}</p>

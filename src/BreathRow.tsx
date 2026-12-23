@@ -1,4 +1,5 @@
 import { BREATHS, breathMinutes } from './breathing'
+import { Hills } from './Hills'
 
 interface Props {
   onOpen: () => void
@@ -8,7 +9,8 @@ interface Props {
 export function BreathRow({ onOpen }: Props) {
   const minutes = BREATHS.map(breathMinutes)
   return (
-    <div className="wn-weight wn-stretch-row">
+    <div className="wn-weight">
+      <Hills place="breath" />
       <div className="wn-copy">
         <h2 className="wn-label">Atmen</h2>
         <p className="wn-detail">

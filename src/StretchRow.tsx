@@ -1,5 +1,6 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { daysSince, formatLastTime } from './format'
+import { Hills } from './Hills'
 import { DrawnCheck } from './motion'
 import { loadLastStretch } from './queries'
 import { ROUND_MINUTES, STRETCHES } from './stretching'
@@ -29,7 +30,8 @@ export function StretchRow({ onStart }: Props) {
       : `Zuletzt ${formatLastTime(last.doneAt, now)}\u00a0· ${length}`
 
   return (
-    <div className="wn-weight wn-stretch-row">
+    <div className="wn-weight">
+      <Hills place="stretch" />
       <div className="wn-copy">
         <h2 className="wn-label">Dehnen</h2>
         <p className="wn-detail">
