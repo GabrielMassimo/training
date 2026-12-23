@@ -1,9 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { MOTIONS } from './body/motions'
-import type { Moment, Motion } from './body/motion'
+import { momentAt, preview, previewAllMs, type Clock, type Moment, type Motion } from './body/motion'
 import { createScene, loadMesh, loadPoses, type Mesh, type Poses, type Scene } from './body/scene'
 import meshUrl from './body/koerper.bin?url'
-import { clamp01, lerp } from './body/math'
 import { reducedMotion } from './motion'
 import { STEPS } from './stretching'
 
@@ -21,25 +20,18 @@ const MEASURED = 45
 /** Wechsel zur nächsten Übung: So schnell verschwindet die eine Figur und erscheint die andere. */
 const FADE_OUT_MS = 180
 const FADE_IN_MS = 320
-/** So lange bleibt die noch einmal gezeigte Dehnung stehen, bevor die Figur zur Uhr zurückkehrt */
-const LINGER_MS = 2600
-const RETURN_MS = 900
 /** So viel Zeit liegt beim Vorausladen zwischen zwei Übungen, damit die Bewegung nicht stockt. */
 const LOAD_GAP_MS = 700
-/** Beim Einrichten vor der ersten Übung ist am meisten Zeit. Mit ihr läuft auch das nochmalige Zeigen. */
-const AGAIN_PREP_MS = 10000
-
-/** Wo die Uhr der Runde steht, in Millisekunden: Einrichten und Dehnen */
-export interface Clock {
-  prep: number
-  hold: number
-}
 
 export const motionOf = (index: number): Motion => MOTIONS[STEPS[index].stretch.id.replace('dehnen-', '')]
 const nameOf = (index: number) => STEPS[index].stretch.id.replace('dehnen-', '')
 
-/** true = Die Figur wiederholt sich von selbst, noch einmal zeigen ist unnötig. */
-export const repeats = (index: number) => motionOf(index).still !== undefined
+/** Wo die Übung nach der Uhr der Runde steht: Haltung der Figur und Text dazu */
+export const momentOf = (index: number, clock: Clock): Moment =>
+  momentAt(motionOf(index), clock, STEPS[index].prep * 1000, STEPS[index].preview)
+
+/** true = Noch einmal zeigen ist unnötig: Die Figur wiederholt sich von selbst oder soll sich nicht bewegen. */
+export const repeats = (index: number) => motionOf(index).still !== undefined || reducedMotion()
 
 interface Props {
   /** Abschnitt der Runde (Platz in STEPS) */
@@ -49,15 +41,16 @@ interface Props {
   clock: () => Clock
   /** Zählt hoch, sobald die Übung noch einmal gezeigt werden soll */
   again: number
-  /** Meldet, welcher Text der Übung gerade gilt */
-  onPart: (part: number) => void
+  /** Meldet beim nochmaligen Zeigen, welcher Text gerade gilt. null = der Text nach der Uhr */
+  onPart: (part: number | null) => void
   /** Das Gerät kann die Figur nicht zeigen. */
   onFail: () => void
 }
 
 /**
  * Die Figur im Dehn-Bildschirm: ein 3D-Körper, der die Übung im Takt der Runde mitmacht. Beim
- * Einrichten geht er in Stellung, mit dem Dehnen in die Dehnung. Hält die Uhr an, steht er still.
+ * Einrichten führt er sie einmal ganz vor und geht dann in Stellung, mit dem Dehnen geht er in die
+ * Dehnung. Hält die Uhr an, steht er still.
  * Mit dem Finger lässt er sich drehen. Die Leinwand bleibt für die ganze Runde dieselbe.
  */
 export function StretchStage({ index, running, clock, again, onPart, onFail }: Props) {
@@ -106,7 +99,7 @@ export function StretchStage({ index, running, clock, again, onPart, onFail }: P
     // Die Übung, auf die die Szene eingestellt ist, und wie deutlich sie zu sehen ist
     let shown = -1
     let fade = 0
-    let part = -1
+    let part: number | null = null
     // Wie schnell das Gerät zeichnet
     let count = 0
     let spent = 0
@@ -154,27 +147,16 @@ export function StretchStage({ index, running, clock, again, onPart, onFail }: P
     }
 
     /** Wo die Figur jetzt steht: nach der Uhr, oder beim nochmaligen Zeigen nach eigener Zeit */
-    const momentOf = (i: number): Moment => {
+    const poseOf = (i: number): Moment => {
       const motion = motionOf(i)
       const n = now.current
-      const { prep, hold } = n.clock()
-      const at = motion.at(prep, hold, STEPS[i].prep * 1000)
+      const at = momentOf(i, n.clock())
       if (still) {
         const way = motion.still?.[at.part] ?? motion.end
         return { way, breath: 0, glow: [way >= motion.end ? 1 : 0, way <= 0 ? 0.85 : 0], part: at.part }
       }
-      if (n.replay === null) return at
-      const lead = motion.lead
-      const stay = lead + motion.settled + LINGER_MS
-      const own = motion.at(Math.min(n.replay, lead), Math.max(0, n.replay - lead), AGAIN_PREP_MS)
-      const back = clamp01((n.replay - stay) / RETURN_MS)
-      if (back >= 1) n.replay = null
-      return {
-        way: lerp(own.way, at.way, back),
-        breath: lerp(own.breath, at.breath, back),
-        glow: [lerp(own.glow[0], at.glow[0], back), lerp(own.glow[1], at.glow[1], back)],
-        part: back > 0 ? at.part : own.part,
-      }
+      if (n.replay !== null && n.replay >= previewAllMs(motion)) n.replay = null
+      return n.replay === null ? at : preview(motion, n.replay, at)
     }
 
     const show = (i: number) => {
@@ -189,7 +171,6 @@ export function StretchStage({ index, running, clock, again, onPart, onFail }: P
       n.sway = n.spin = 0
       n.turned = false
       n.replay = null
-      part = -1
       return true
     }
 
@@ -225,9 +206,10 @@ export function StretchStage({ index, running, clock, again, onPart, onFail }: P
       }
       if (!moving && !n.dirty) return
       n.dirty = false
-      const at = momentOf(shown)
-      if (at.part !== part) {
-        part = at.part
+      const at = poseOf(shown)
+      const told = n.replay === null ? null : at.part
+      if (told !== part) {
+        part = told
         tell.current.onPart(part)
       }
       const motion = motionOf(shown)

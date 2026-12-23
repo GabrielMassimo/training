@@ -2,6 +2,15 @@
 
 Alle spürbaren Änderungen an der App, die neuesten oben.
 
+## 2026-12-23
+
+### Dehnen: erst die ganze Übung sehen, dann mitmachen
+
+- Vor jeder Übung führt die Figur sie einmal komplett vor, mit allen Hinweisen. Darüber steht „So geht’s". Danach geht sie in die Startposition, und du hast ein paar Sekunden, um dich bereit zu machen.
+- Vor der zweiten Seite entfällt die Vorführung, die Übung kennst du dann schon.
+- Eine Runde dauert dadurch rund 8 statt 7 Minuten. Die Dehnzeit selbst ist gleich geblieben.
+- Behoben: Bei langsamem Internet blieb der Text unter der Uhr stehen, bis die Figur geladen war. Jetzt läuft er immer mit.
+
 ## 2026-12-22
 
 ### Dehnen: alle Übungen mit der Bleistift-Figur

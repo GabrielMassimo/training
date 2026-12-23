@@ -34,6 +34,12 @@ export interface Moment {
   part: number
 }
 
+/** Wo die Uhr der Runde steht, in Millisekunden: Einrichten und Dehnen (0 = noch beim Einrichten) */
+export interface Clock {
+  prep: number
+  hold: number
+}
+
 /** Eine Dehnübung in 3D, gezeichnet für die erste Seite. Für die zweite wird sie gespiegelt. */
 export interface Motion {
   /** Die Haltung am Punkt `way` des Wegs */
@@ -52,6 +58,11 @@ export interface Motion {
   lead: number
   /** Nach so vielen Millisekunden Dehnen ist die Haltung erreicht. */
   settled: number
+  /**
+   * So viele Millisekunden vom Dehnen gehören zur Vorführung vor der Übung. Fehlt die Angabe, geht
+   * die Figur einmal in die Dehnung und bleibt kurz dort.
+   */
+  previewed?: number
   /**
    * Bei „Bewegung reduzieren" steht die Figur in der Dehnung still. Wechselt eine Übung zwischen
    * Haltungen, stehen hier die Punkte des Wegs zu den einzelnen Texten.
@@ -132,6 +143,47 @@ export function holding({ enter, end, push, parts }: Hold): Motion['at'] {
     const part = parts.length + (hold > push + 3500 ? 1 : 0)
     return { way: lerp(ready[1], end, t), breath, glow: [glow, 0], part }
   }
+}
+
+/** So lange bleibt eine vorgeführte Dehnung stehen, und so lange dauert danach der Weg zurück. */
+const LINGER_MS = 2000
+const RETURN_MS = 1300
+
+/** So lange dauert die Vorführung einer Übung, ohne den Weg zurück */
+export const previewMs = (motion: Motion) => motion.lead + (motion.previewed ?? motion.settled + LINGER_MS)
+/** Dasselbe mit dem Weg zurück */
+export const previewAllMs = (motion: Motion) => previewMs(motion) + RETURN_MS
+
+/** Die ganze Übung einmal vorgeführt: in Stellung, in die Dehnung, dann weich hinüber zu `after` */
+export function preview(motion: Motion, ms: number, after: Moment): Moment {
+  const t = Math.min(ms, previewMs(motion))
+  const own = motion.at(Math.min(t, motion.lead), Math.max(0, t - motion.lead), motion.lead)
+  if (ms <= previewMs(motion)) return own
+  const back = ease(previewMs(motion), previewAllMs(motion), ms)
+  return {
+    way: lerp(own.way, after.way, back),
+    breath: lerp(own.breath, after.breath, back),
+    glow: [lerp(own.glow[0], after.glow[0], back), lerp(own.glow[1], after.glow[1], back)],
+    part: after.part,
+  }
+}
+
+/**
+ * Wo eine Übung nach der Uhr der Runde steht. Mit `first` zeigt die Figur beim Einrichten erst die
+ * ganze Übung, geht dann in Stellung und wartet dort, bis das Dehnen beginnt.
+ */
+export function momentAt(motion: Motion, { prep, hold }: Clock, prepAll: number, first: boolean): Moment {
+  if (hold > 0 || !first) return motion.at(prep, hold, prepAll)
+  const shown = previewAllMs(motion)
+  const rest = Math.max(1, prepAll - shown)
+  const since = Math.max(0, prep - shown)
+  // Die Texte zum Einrichten teilen sich die Zeit, die nach der Vorführung bleibt.
+  const count = motion.at(motion.lead, 0, motion.lead).part + 1
+  const ready = {
+    ...motion.at(motion.lead + since, 0, motion.lead + rest),
+    part: Math.min(count - 1, Math.floor((since / rest) * count)),
+  }
+  return prep < shown ? preview(motion, prep, ready) : ready
 }
 
 /** Lage einer Hand: Finger zeigen nach `fingers`, die Handfläche schaut nach `palm`. */

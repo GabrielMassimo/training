@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import { saveStretchRound } from '../actions'
 import { Dialog } from '../Dialog'
 import { StretchFigure } from '../StretchFigure'
-import { motionOf, repeats, StretchStage } from '../StretchStage'
+import { previewMs, type Clock } from '../body/motion'
+import { momentOf, motionOf, repeats, StretchStage } from '../StretchStage'
 import { formatClock, formatLongDate } from '../format'
 import { DrawnCheck } from '../motion'
 import { MIN_ROUND_SECONDS, STEPS, STRETCHES } from '../stretching'
@@ -47,6 +48,14 @@ function begin(index: number, held: number[], now: number): Run {
 const remaining = (run: Run, now: number) =>
   run.endsAt === null ? run.left : Math.max(0, run.endsAt - now)
 
+/** Wo die Uhr im laufenden Abschnitt steht. Danach richten sich Figur und Text. */
+function clockOf(run: Run, now: number): Clock {
+  const all = phaseMs(run.index, run.phase)
+  const passed = all - Math.min(all, remaining(run, now))
+  if (run.phase === 'prep') return { prep: passed, hold: 0 }
+  return { prep: phaseMs(run.index, 'prep'), hold: Math.max(1, passed) }
+}
+
 /** true = Es wurde lange genug gedehnt, die Runde zählt. */
 const enough = (held: number[]) =>
   Math.floor(held.reduce((sum, ms) => sum + ms, 0) / 1000) >= MIN_ROUND_SECONDS
@@ -77,14 +86,15 @@ export function Stretching({ onClose }: Props) {
   // Der gültige Stand. Jede Änderung rechnet von hier aus, nicht vom Stand auf dem Bildschirm.
   const current = useRef(run)
   const resumeAfterAsk = useRef(false)
-  // Welcher Text zur Figur gerade gilt, und wie oft die Übung noch einmal gezeigt wurde
-  const [part, setPart] = useState(0)
+  // Wird die Übung noch einmal gezeigt: der Text dazu, sonst null. Und wie oft sie gezeigt wurde
+  const [part, setPart] = useState<number | null>(null)
   const [again, setAgain] = useState(0)
   // true = Das Gerät kann die 3D-Figur nicht zeigen, dann steht dort die gezeichnete.
   const [flat, setFlat] = useState(false)
   const saved = useRef(false)
 
   const change = (next: Run) => {
+    if (next.index !== current.current.index) setPart(null)
     current.current = next
     setRun(next)
     setNow(Date.now())
@@ -187,14 +197,6 @@ export function Stretching({ onClose }: Props) {
     if (resumeAfterAsk.current) resume()
   }
 
-  /** Wo die Uhr im laufenden Abschnitt steht. Danach richtet sich die Figur. */
-  const clock = () => {
-    const r = current.current
-    const all = phaseMs(r.index, r.phase)
-    const passed = all - Math.min(all, remaining(r, Date.now()))
-    return r.phase === 'prep' ? { prep: passed, hold: 0 } : { prep: phaseMs(r.index, 'prep'), hold: Math.max(1, passed) }
-  }
-
   if (finished) {
     if (!counts) return null
     const rows = STRETCHES.map((stretch) => {
@@ -244,21 +246,26 @@ export function Stretching({ onClose }: Props) {
   // Wie weit die ganze Runde ist, mit Einrichten.
   const before = STEPS.reduce((sum, _, i) => (i < run.index ? sum + stepMs(i) : sum), 0)
   const elapsed = before + (prep ? phaseMs(run.index, 'prep') : stepMs(run.index)) - leftMs
-  // Gerundet wie auf der Startseite („rund 7 Minuten"), am Ende bleibt es bei 1.
+  // Gerundet wie auf der Startseite („rund 8 Minuten"), am Ende bleibt es bei 1.
   const restMinutes = Math.max(1, Math.round((TOTAL_MS - elapsed) / 60000))
 
-  const phaseText = !running ? 'Pause' : prep ? 'Bereit machen' : 'Dehnen'
+  // Der Text hängt nur an der Uhr. So stimmt er auch, wenn die Figur noch lädt.
+  const motion = motionOf(run.index)
+  const clock = clockOf(run, now)
+  const texts = motion.texts(step.second)
+  const text = texts[part ?? momentOf(run.index, clock).part]
+  const showing = prep && step.preview && !flat && clock.prep < previewMs(motion)
+
+  const phaseText = !running ? 'Pause' : showing ? 'So geht’s' : prep ? 'Bereit machen' : 'Dehnen'
   const afterText = !after
     ? 'Letzte Übung'
     : after.stretch === step.stretch
       ? 'Danach: andere Seite'
       : `Danach: ${after.stretch.name}`
 
-  const motion = motionOf(run.index)
-  const texts = motion.texts(step.second)
   // Erst wenn die Figur in der Dehnung ist, gibt es etwas noch einmal zu zeigen.
   const repeatable = !flat && !repeats(run.index)
-  const canRepeat = !prep && step.seconds * 1000 - leftMs > motion.settled
+  const canRepeat = clock.hold > motion.settled
 
   return (
     <main className="wn wn-stretch">
@@ -283,7 +290,7 @@ export function Stretching({ onClose }: Props) {
           <StretchStage
             index={run.index}
             running={running}
-            clock={clock}
+            clock={() => clockOf(current.current, Date.now())}
             again={again}
             onPart={setPart}
             onFail={() => setFlat(true)}
@@ -320,7 +327,7 @@ export function Stretching({ onClose }: Props) {
             </ul>
           </div>
         ) : (
-          <p className="wn-st-text">{texts[Math.min(part, texts.length - 1)]}</p>
+          <p className="wn-st-text">{text}</p>
         )}
         <p className="wn-detail wn-st-after">{afterText}</p>
 

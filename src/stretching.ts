@@ -11,14 +11,19 @@ export interface Stretch {
   seconds: number
   /** Nur bei Übungen je Seite: was links und was rechts heißt, erst links, dann rechts. */
   sides?: [string, string]
-  /** Sekunden zum Einrichten vor der Übung. Fehlt die Angabe, gilt PREP_SECONDS. */
+  /** Sekunden zum Einrichten vor der Übung, mit der Vorführung. Fehlt die Angabe, gilt PREP_SECONDS. */
   prep?: number
   /** Zwei kurze Hinweise. Zu sehen nur, wenn das Gerät die 3D-Figur nicht zeigen kann. */
   tips: [string, string]
 }
 
-/** Zeit zum Einrichten vor jedem Abschnitt, in Sekunden */
-export const PREP_SECONDS = 5
+/**
+ * Zeit zum Einrichten vor jeder Übung, in Sekunden. In den ersten rund 11 Sekunden führt die Figur
+ * die ganze Übung vor, danach bleiben gut 4 Sekunden, um in Stellung zu gehen.
+ */
+export const PREP_SECONDS = 15
+/** Vor der zweiten Seite ist die Übung schon bekannt, da reicht der Wechsel. */
+export const SECOND_PREP_SECONDS = 5
 
 /**
  * Ab so vielen gedehnten Sekunden zählt eine Runde. Wer nur durchblättert und fast alles
@@ -27,14 +32,13 @@ export const PREP_SECONDS = 5
 export const MIN_ROUND_SECONDS = 60
 
 // Die Reihenfolge spart Umlagern: erst im Vierfüßlerstand, dann am Boden, zum Schluss im Stehen.
-// Vor der ersten Übung und vor dem Weg zum Türrahmen bleibt mehr Zeit zum Einrichten.
+// Vor dem Weg zum Türrahmen bleibt mehr Zeit zum Einrichten.
 export const STRETCHES: Stretch[] = [
   {
     id: 'dehnen-katze-kuh',
     name: 'Katze-Kuh',
     feel: 'Rücken und Bauch',
     seconds: 45,
-    prep: 10,
     tips: [
       'Hände unter den Schultern, Knie unter der Hüfte',
       'Langsam wechseln: Rücken rund machen, dann durchhängen lassen',
@@ -75,7 +79,7 @@ export const STRETCHES: Stretch[] = [
     name: 'Brust am Türrahmen',
     feel: 'Brust und Schulter',
     seconds: 30,
-    prep: 15,
+    prep: 20,
     sides: ['Linker Arm am Rahmen', 'Rechter Arm am Rahmen'],
     tips: [
       'Unterarm an den Rahmen, Ellbogen auf Schulterhöhe',
@@ -95,6 +99,8 @@ export interface Step {
   second: boolean
   /** Sekunden zum Einrichten davor */
   prep: number
+  /** true = Beim Einrichten führt die Figur zuerst die ganze Übung vor. */
+  preview: boolean
   /** Sekunden, die gehalten wird */
   seconds: number
 }
@@ -102,11 +108,11 @@ export interface Step {
 /** Die Runde als Folge von Abschnitten: Übungen je Seite zählen zweimal. */
 export const STEPS: Step[] = STRETCHES.flatMap((stretch, i): Step[] => {
   const first = stretch.prep ?? PREP_SECONDS
-  const base = { stretch, number: i + 1, seconds: stretch.seconds, second: false }
+  const base = { stretch, number: i + 1, seconds: stretch.seconds, second: false, preview: true }
   if (!stretch.sides) return [{ ...base, side: null, prep: first }]
   return [
     { ...base, side: stretch.sides[0], prep: first },
-    { ...base, side: stretch.sides[1], prep: PREP_SECONDS, second: true },
+    { ...base, side: stretch.sides[1], prep: SECOND_PREP_SECONDS, second: true, preview: false },
   ]
 })
 

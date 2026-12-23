@@ -85,6 +85,8 @@ export const catCow: Motion = {
   end: 1,
   lead: 1500,
   settled: MOVE_MS,
+  // Beide Haltungen einmal
+  previewed: HALF_MS + MOVE_MS + 600,
   still: [NEUTRAL, 0, 1],
   at: (prep, hold, prepAll) => {
     if (hold <= 0) {
