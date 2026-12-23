@@ -1,5 +1,6 @@
 import { lazy, Suspense, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
+import { Guard } from './Guard'
 import { loadTree } from './queries'
 import { nextStage, stageName } from './tree/stages'
 
@@ -22,16 +23,18 @@ export function TreeView({ grows = false, record = false }: { grows?: boolean; r
     <section className="wn-grown" aria-label="Dein Baum">
       <div className="wn-grown__stage">
         {tree && (
-          <Suspense fallback={null}>
-            <TreeStage
-              trainings={tree.trainings}
-              records={tree.records}
-              grow={grows}
-              grewRecord={record}
-              startDelay={grows ? 1100 : 0}
-              onFail={() => setFailed(true)}
-            />
-          </Suspense>
+          <Guard onFail={() => setFailed(true)}>
+            <Suspense fallback={null}>
+              <TreeStage
+                trainings={tree.trainings}
+                records={tree.records}
+                grow={grows}
+                grewRecord={record}
+                startDelay={grows ? 1100 : 0}
+                onFail={() => setFailed(true)}
+              />
+            </Suspense>
+          </Guard>
         )}
       </div>
       <p className="wn-detail">

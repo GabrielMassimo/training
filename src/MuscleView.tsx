@@ -1,5 +1,6 @@
 import { lazy, Suspense, useState } from 'react'
 import { daysSince, formatDaysAgo } from './format'
+import { Guard } from './Guard'
 import { REGIONS, type Region } from './muscles'
 import { MUSCLE_DAYS, type MuscleWork } from './queries'
 
@@ -23,14 +24,16 @@ export function MuscleView({ work }: { work: MuscleWork }) {
       <div className={plain ? 'wn-muscles__both is-plain' : 'wn-muscles__both'}>
         {!plain && (
           <div className="wn-muscles__figure">
-            <Suspense fallback={null}>
-              <BodyStage
-                levels={work.levels}
-                focus={focus}
-                onPick={setFocus}
-                onFail={() => setPlain(true)}
-              />
-            </Suspense>
+            <Guard onFail={() => setPlain(true)}>
+              <Suspense fallback={null}>
+                <BodyStage
+                  levels={work.levels}
+                  focus={focus}
+                  onPick={setFocus}
+                  onFail={() => setPlain(true)}
+                />
+              </Suspense>
+            </Guard>
           </div>
         )}
         <ul className="wn-muscles__list">
