@@ -97,7 +97,7 @@ export const door: Motion = {
   texts: (second) => {
     const side = second ? 'rechten' : 'linken'
     return [
-      `Leg den ${side} Unterarm an den Türrahmen, der Ellbogen ist auf Schulterhöhe.`,
+      `Leg den ${side} Unterarm an den Rahmen, der Ellbogen ist auf Schulterhöhe.`,
       'Mach einen kleinen Schritt nach vorn und dreh dich leicht weg.',
       `Halte die Position und atme ruhig.\nEs zieht ${second ? 'rechts' : 'links'} an der Brust.`,
     ]
