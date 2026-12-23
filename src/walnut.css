@@ -332,6 +332,15 @@
   transition: opacity 0.5s linear;
 }
 
+/* Wechselt bei offener App die Tageszeit, blendet das neue Licht über das alte. Die Dauer steht auch in StudioPhoto.tsx. */
+.wn-photo.is-next:not(.is-here) {
+  opacity: 0;
+}
+
+.wn-photo.is-next.is-here {
+  animation: fade-in 1.6s ease-in-out backwards;
+}
+
 /* Beim ersten Öffnen: Das Bild setzt sich, und das Licht wandert vom Fenster in den Raum. */
 .wn-photo.is-arriving:not(.is-here) .wn-photo-in {
   opacity: 0;
@@ -1337,7 +1346,8 @@ html:has(.wn-dialog[open]) {
   flex-direction: column;
   align-items: center;
   justify-content: flex-start;
-  min-height: 44px;
+  /* So hoch, dass die Zeichen näher an ihrem Tag stehen als an dem darunter */
+  min-height: 50px;
   font-size: 1.06rem;
 }
 
@@ -1502,8 +1512,17 @@ html:has(.wn-dialog[open]) {
   margin: 0 calc(var(--wn-gap) * -1);
 }
 
+.wn-grown h2 {
+  min-height: 1.2em;
+  font-family: var(--wn-serif);
+  font-size: 1.45rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
 .wn-grown .wn-detail {
   min-height: 1.35em;
+  text-wrap: balance;
 }
 
 /* Füllt seinen Rahmen. Der Rahmen gibt die Höhe vor. */
@@ -2126,6 +2145,11 @@ html:has(.wn-dialog[open]) {
  * Pausenuhr (src/RestBar.tsx): klebt am unteren Rand und nimmt am Ende der Seite ihren eigenen Platz ein.
  * So verdeckt sie nie den letzten Knopf.
  */
+/* Wer mit der Tastatur weitergeht, soll die Übung mit dem Fokus nicht hinter der Leiste suchen. */
+html:has(.wn-rest) {
+  scroll-padding-bottom: 130px;
+}
+
 .wn-rest {
   position: sticky;
   bottom: 0;
@@ -2378,6 +2402,13 @@ html:has(.wn-dialog[open]) {
   .wn-wk-move .figure {
     --figure-wide: 132px;
     --figure-high: 132px;
+  }
+}
+
+/* Schmale Displays: Muskeln und Vorschlag sind zwei Dinge. */
+@media (max-width: 380px) {
+  .wn-wk-move {
+    padding-bottom: 8px;
   }
 }
 
@@ -2990,10 +3021,6 @@ body:has(.wn.is-night) {
   background: rgb(var(--wn-shade));
 }
 
-.is-night .wn-sum-mark {
-  color: var(--wn-cream);
-}
-
 /* Die Linie folgt der Zeit Bild für Bild, sie braucht keinen eigenen Übergang. */
 .wn-breath .wn-wk-progress span {
   transition: none;
@@ -3402,6 +3429,17 @@ body:has(.wn.is-night) {
   outline-offset: -3px;
 }
 
+/* Die drei Einheiten einer eigenen Übung passen so in eine Zeile. */
+@media (max-width: 380px) {
+  .wn-choice__options {
+    gap: 0 14px;
+  }
+
+  .wn-radio {
+    gap: 6px;
+  }
+}
+
 /* Sehr schmale Displays: engerer Rand, etwas kleinere Schrift */
 @media (max-width: 354px) {
   .wn-page,
@@ -3423,6 +3461,11 @@ body:has(.wn.is-night) {
 
   .wn-grown__stage {
     margin-inline: -14px;
+  }
+
+  /* Hier brauchen einige Sätze drei Zeilen. Der Platz bleibt immer frei, sonst springt die Uhr. */
+  .wn-st-text {
+    min-height: 4.05em;
   }
 
   .wn-muscles__both {

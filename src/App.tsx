@@ -44,6 +44,10 @@ function hasDetail(view: View): boolean {
   return view.page !== null
 }
 
+/** Wie tief man in einem Bereich ist: 0 = Übersicht. Die eigene Übung liegt noch hinter dem Hinzufügen. */
+const depthOf = (view: View) =>
+  !hasDetail(view) ? 0 : view.tab === 'exercises' && view.detail?.kind === 'new' ? 2 : 1
+
 /**
  * Wie der Workout-Bildschirm gerade steht:
  * in = schiebt sich von unten über den Startbildschirm, open = ist danach offen,
@@ -94,9 +98,8 @@ export function App() {
     } else if (hasDetail(view) && !hasDetail(next) && listTop.current?.tab === next.tab) {
       restoreTo.current = listTop.current.y
     }
-    setMove(
-      next.tab !== view.tab ? 'tab' : hasDetail(next) ? (hasDetail(view) ? move : 'in') : hasDetail(view) ? 'back' : 'tab',
-    )
+    const deeper = depthOf(next) - depthOf(view)
+    setMove(next.tab !== view.tab ? 'tab' : deeper > 0 ? 'in' : deeper < 0 ? 'back' : depthOf(next) > 0 ? move : 'tab')
     setView(next)
   }
 
@@ -173,6 +176,7 @@ export function App() {
 
   const closeStretch = () => {
     releaseTone()
+    setMove('back')
     setStretching(null)
   }
 
@@ -184,6 +188,7 @@ export function App() {
 
   const closeBreath = () => {
     releaseTone()
+    setMove('back')
     setBreath(null)
   }
 

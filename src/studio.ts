@@ -18,8 +18,8 @@ const FOCUS = [0.5, 0.52] as const
 
 /** So viele Bilder je Sekunde reichen für diese langsamen Bewegungen. */
 const FPS = 30
-/** Bildpunkte je CSS-Pixel. Kommt das Gerät nicht mit, werden es weniger. */
-const RATIOS = [3, 2, 1.5, 1]
+/** Bildpunkte je CSS-Pixel. Kommt das Gerät nicht mit, werden es weniger, aber nie so wenige, dass es unscharf wirkt. */
+const RATIOS = [3, 2.2, 1.6]
 /** Mehr Bildpunkte, als das Foto hat, bringen nichts. */
 const FINEST = 1.12
 
@@ -28,18 +28,19 @@ const MOTES = 54
 
 /**
  * Was die Tageszeit ändert.
- *   sun      wie hell die Sonnenflecken gegen das übrige Licht sind (0 = es gibt keine)
- *   ambient  das übrige Licht dazu
+ *   sun      wie viel vom Sonnenlicht des Originalfotos in den Flecken steckt, gemessen am übrigen Licht (0 = keine Flecken)
  *   leaves   wie stark das Laub draußen flirrt, in Bildpunkten
  *   flicker  wie stark es dabei heller und dunkler wird
  *   mist     wie stark der Dunst vor dem Fenster zieht
  *   dust     wie deutlich der Staub ist
  */
-const LIGHT: Record<Daytime, { sun: number; ambient: number; leaves: number; flicker: number; mist: number; dust: number }> = {
-  dawn: { sun: 0.47, ambient: 1.15, leaves: 0.9, flicker: 0.03, mist: 0.1, dust: 0.62 },
-  day: { sun: 1, ambient: 1, leaves: 2.1, flicker: 0.13, mist: 0, dust: 0.8 },
-  night: { sun: 0, ambient: 1, leaves: 0.5, flicker: 0.03, mist: 0, dust: 0.36 },
+const LIGHT: Record<Daytime, { sun: number; leaves: number; flicker: number; mist: number; dust: number }> = {
+  dawn: { sun: 0.45, leaves: 0.9, flicker: 0.03, mist: 0.1, dust: 0.62 },
+  day: { sun: 1, leaves: 2.1, flicker: 0.13, mist: 0, dust: 0.8 },
+  night: { sun: 0, leaves: 0.8, flicker: 0.05, mist: 0, dust: 0.36 },
 }
+/** Um so viele Sekunden folgen die Spitzen der Zweige dem Luftzug später als der Ansatz am Stamm. */
+const LATE = 0.9
 
 const VERTEX = `#version 300 es
 precision highp float;
@@ -136,10 +137,9 @@ uniform vec2 uSpan;
 /** Welche verkleinerte Fassung des Fotos passt. Unter 0: Es wird vergrößert, eine genauere Mischung hält es scharf. */
 uniform float uLevel;
 uniform float uTime;
-/** Der Luftzug: wie weit die Zweige sich gerade neigen, dazu zwei langsamere Schwankungen */
-uniform vec3 uWind;
+/** Der Luftzug: wie weit die Zweige sich gerade neigen, dazu zwei langsamere Schwankungen und die Neigung kurz zuvor */
+uniform vec4 uWind;
 uniform float uSun;
-uniform float uAmbient;
 uniform float uLeaves;
 uniform float uFlicker;
 uniform float uMist;
@@ -179,7 +179,9 @@ vec2 swayAt(vec2 p) {
   vec2 r = p - vec2(12.0, 624.0);
   float far = length(r);
   float free = smoothstep(60.0, 480.0, far);
-  float bend = uWind.x * 0.0125 * free;
+  // Der Luftzug läuft durch den Baum: Die Spitzen folgen später, und jeder Zweig hat seinen eigenen Takt.
+  float late = clamp(1.15 * free - 0.1 + 0.45 * drift(p / 88.0 + vec2(5.0, 19.0)), 0.0, 1.0);
+  float bend = mix(uWind.x, uWind.w, late) * 0.0135 * free;
   vec2 d = vec2(-r.y, r.x) * bend;
   // Jeder Zweig für sich, dann jedes Blatt für sich
   d += free * 2.3 * vec2(drift(p / 105.0 + uTime * vec2(0.21, 0.09)), drift(p / 95.0 + vec2(23.0, 7.0) - uTime * vec2(0.13, 0.2)));
@@ -225,12 +227,12 @@ void main() {
     float before = sunAt(p);
     float roam = roamAt(p);
     if (roam > 0.0) {
-      vec2 to = roam * (vec2(3.2, 2.0) * uWind.yz + 1.3 * vec2(drift(p / 120.0 + uTime * 0.11), drift(p / 90.0 - uTime * vec2(0.09, 0.13))));
+      vec2 to = roam * (vec2(4.4, 2.6) * uWind.yz + 1.6 * vec2(drift(p / 120.0 + uTime * 0.11), drift(p / 90.0 - uTime * vec2(0.09, 0.13))));
       vec2 lane = vec2(dot(p, vec2(0.88, 0.47)) / 120.0, dot(p, vec2(-0.47, 0.88)) / 34.0);
       float shade = 0.6 * drift(lane + uTime * vec2(0.16, 0.07)) + 0.4 * drift(lane * 2.1 - uTime * vec2(0.23, 0.11));
       float now = exp(sunAt(p + to) * 3.2) - 1.0;
       float was = exp(before * 3.2) - 1.0;
-      float gain = (uAmbient + uSun * now * (1.0 + roam * (0.19 * shade + 0.05 * uWind.x))) / (uAmbient + uSun * was);
+      float gain = (1.0 + uSun * now * (1.0 + roam * (0.27 * shade + 0.06 * uWind.x))) / (1.0 + uSun * was);
       c *= pow(gain, 0.4545);
     }
   }
@@ -293,7 +295,7 @@ void main() {
 export interface Studio {
   /** Zeichnet das Bild zu diesem Zeitpunkt in Sekunden. */
   draw: (seconds: number) => void
-  /** Zeichnet ab jetzt gröber. false = gröber geht es nicht */
+  /** Zeichnet ab jetzt gröber. false = Gröber geht es nicht, dann bleibt besser das Foto stehen. */
   coarser: () => boolean
   dispose: () => void
 }
@@ -301,18 +303,12 @@ export interface Studio {
 /** So lange liegt zwischen zwei Bildern, in Millisekunden */
 export const FRAME_MS = 1000 / FPS
 
-const loads = new Map<string, Promise<HTMLImageElement>>()
-/** Lädt ein Bild und entpackt es, ohne die Seite anzuhalten. Jedes nur einmal. */
-export function loadImage(url: string) {
-  let load = loads.get(url)
-  if (!load) {
-    const image = new Image()
-    image.src = url
-    load = image.decode().then(() => image)
-    loads.set(url, load)
-    load.catch(() => loads.delete(url))
-  }
-  return load
+/** Lädt ein Bild und entpackt es, ohne die Seite anzuhalten. */
+export async function loadImage(url: string) {
+  const image = new Image()
+  image.src = url
+  await image.decode()
+  return image
 }
 
 const rgb = (text: string): [number, number, number] => {
@@ -330,15 +326,18 @@ export function cropOf(width: number, height: number) {
 
 const nextFrame = () => new Promise((resolve) => requestAnimationFrame(resolve))
 
-/** Der Luftzug: mehrere Schwingungen, die nie im selben Takt sind, dazu Phasen, in denen er fast ruht */
-const windAt = (t: number) => {
+/** Wie weit der Luftzug die Zweige neigt: Schwingungen, die nie im selben Takt sind, dazu Phasen, in denen er fast ruht */
+const leanAt = (t: number) => {
   const calm = 0.62 + 0.26 * Math.sin(t * 0.173 + 1.1) + 0.12 * Math.sin(t * 0.071)
-  return [
-    calm * (0.55 * Math.sin(t * 0.83) + 0.3 * Math.sin(t * 1.31 + 1.7) + 0.15 * Math.sin(t * 2.17 + 4.1)) + 0.25 * Math.sin(t * 0.21 + 2.4),
+  return calm * (0.55 * Math.sin(t * 0.83) + 0.3 * Math.sin(t * 1.31 + 1.7) + 0.15 * Math.sin(t * 2.17 + 4.1)) + 0.25 * Math.sin(t * 0.21 + 2.4)
+}
+const windAt = (t: number) =>
+  [
+    leanAt(t),
     0.6 * Math.sin(t * 0.29 + 0.4) + 0.4 * Math.sin(t * 0.47 + 2.2),
     0.6 * Math.sin(t * 0.23 + 3.1) + 0.4 * Math.sin(t * 0.53 + 0.9),
+    leanAt(t - LATE),
   ] as const
-}
 
 /** Baut die Zeichnung auf. null = Das Gerät kann es nicht, dann bleibt das Foto stehen. */
 export async function createStudio(
@@ -437,7 +436,6 @@ export async function createStudio(
   const light = LIGHT[daytime]
   gl.useProgram(picture)
   gl.uniform1f(at(picture, 'uSun'), light.sun)
-  gl.uniform1f(at(picture, 'uAmbient'), light.ambient)
   gl.uniform1f(at(picture, 'uLeaves'), light.leaves)
   gl.uniform1f(at(picture, 'uFlicker'), light.flicker)
   gl.uniform1f(at(picture, 'uMist'), light.mist)
@@ -471,7 +469,7 @@ export async function createStudio(
       gl.uniform2f(p.span, span[0], span[1])
       gl.uniform1f(p.level, scale * ratio > 0.85 ? -1 : Math.max(0, -Math.log2(scale * ratio) - 0.55))
       gl.uniform1f(p.time, seconds)
-      gl.uniform3f(p.wind, ...windAt(seconds))
+      gl.uniform4f(p.wind, ...windAt(seconds))
       gl.drawArrays(gl.TRIANGLES, 0, 3)
       gl.enable(gl.BLEND)
       gl.useProgram(dust)

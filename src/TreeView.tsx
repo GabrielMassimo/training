@@ -7,7 +7,7 @@ import { nextStage, stageName } from './tree/stages'
 // Der Baum in 3D lädt erst, wenn er gebraucht wird.
 const TreeStage = lazy(() => import('./TreeStage').then((m) => ({ default: m.TreeStage })))
 
-const trainingsText = (n: number) => (n === 1 ? 'einem Training' : `${n} Trainings`)
+const trainingsText = (n: number) => (n === 1 ? '1 Training' : `${n} Trainings`)
 
 /**
  * Der Baum, der mit jedem Training wächst. Im Verlauf steht er still da, nach einem Training (`grows`)
@@ -37,10 +37,8 @@ export function TreeView({ grows = false, record = false }: { grows?: boolean; r
           </Guard>
         )}
       </div>
-      <p className="wn-detail">
-        {tree && stageName(tree.trainings)}
-        {next && `\u00a0· nächste Stufe in ${trainingsText(next.missing)}`}
-      </p>
+      <h2>{tree && stageName(tree.trainings)}</h2>
+      <p className="wn-detail">{next && `Noch ${trainingsText(next.missing)} bis ${next.upTo}`}</p>
     </section>
   )
 }

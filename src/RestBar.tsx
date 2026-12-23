@@ -128,7 +128,11 @@ export function RestBar({ rest, onShift, onStop }: Props) {
       // Wer erst später zurückkommt, braucht keinen Ton mehr.
       if (!rang && now - rest.endsAt < 1500 && document.visibilityState === 'visible') playTone('rest')
       rang = true
-      if (now - rest.endsAt > OVER_MS) stop.current()
+      // Ganz unten auf der Seite nicht von selbst schließen: Die Seite würde kürzer, und „Erledigt" rutschte dorthin,
+      // wo eben noch „Workout beenden" war.
+      const page = document.documentElement
+      const atEnd = window.scrollY > 0 && window.scrollY + window.innerHeight > page.scrollHeight - 120
+      if (now - rest.endsAt > OVER_MS && !atEnd) stop.current()
     }
     tick()
     const id = window.setInterval(tick, 100)

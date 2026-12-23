@@ -2,13 +2,14 @@
 //   src/images/<foto>-morgen.webp   dasselbe Studio im ersten Licht
 //   src/images/<foto>-nacht.webp    dasselbe Studio am Abend, beleuchtet von der Lichtleiste
 //   src/images/<foto>-maske.webp    wo sich etwas bewegen darf (gelesen von src/studio.ts)
-// Aufruf: node scripts/make-studio.mjs            rechnet alles neu (rund eine halbe Minute)
+// Aufruf: node scripts/make-studio.mjs            rechnet alles neu (knapp zwei Minuten)
 //         node scripts/make-studio.mjs --nach=<Ordner>   legt alles zum Ausprobieren in einen anderen Ordner
 //
 // So geht es: Beide Fotos zeigen denselben Raum mit derselben Kamera. Umrisse von Scheiben, Geräten und
 // Olivenbaum stehen unten als Zahlen. Aus dem Holz und dem Boden wird das Sonnenlicht herausgerechnet: Die
-// Maserung läuft senkrecht, die Sonnenflecken schräg, deshalb lassen sich beide trennen. Danach bekommt der
-// Raum neues Licht. Die zwei Originale bleiben, wie sie sind.
+// Maserung läuft senkrecht, die Sonnenflecken schräg, deshalb lassen sich beide trennen. Geräte und Raum
+// werden dabei in zwei Schichten zerlegt. Jede bekommt für sich neues Licht, erst dann kommen sie wieder
+// zusammen. So bleibt an den Kanten nichts von der alten Sonne stehen. Die zwei Originale bleiben, wie sie sind.
 
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
@@ -35,6 +36,7 @@ const toLight = (v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)
 const toScreen = (v) => (v <= 0.0031308 ? 12.92 * Math.max(0, v) : 1.055 * v ** (1 / 2.4) - 0.055)
 const times = (a, b) => a.map((v, i) => v * b[i])
 const brightness = (r, g, b) => 0.2126 * r + 0.7152 * g + 0.0722 * b
+const brightnessOf = ([r, g, b]) => r.map((v, i) => brightness(v, g[i], b[i]))
 
 /** Mittelwert in einem Kasten, waagerecht und senkrecht */
 function box(src, r, across = true, down = true) {
@@ -138,6 +140,102 @@ function hug(guide, mask, r, eps) {
 }
 
 /**
+ * Stellt frei, was vor der Wand steht. `rough` ist der von Hand gezeichnete Umriss, er stimmt auf zwei, drei
+ * Punkte. Sicher sind damit das Innere und alles weiter draußen, der Saum dazwischen ist offen. Dort gilt:
+ * In jedem kleinen Fenster des Fotos hängt die Deckkraft linear von der Farbe ab (Levin u. a., 2008). Das
+ * gibt ein großes Gleichungssystem, gelöst mit konjugierten Gradienten, nur im Ausschnitt [x0, y0, x1, y1].
+ * `sure` sind Stellen, die auf jeden Fall dazugehören: dünne Bügel, die im Umriss kein Inneres haben.
+ */
+function cutOut(photo, rough, sure, [x0, y0, x1, y1]) {
+  const w = x1 - x0
+  const h = y1 - y0
+  const size = w * h
+  const crop = (a) => Float64Array.from({ length: size }, (_, i) => a[(y0 + Math.floor(i / w)) * N + x0 + (i % w)])
+  /** Summe über 3 × 3 Punkte, am Rand entsprechend weniger */
+  const sum = (a) => {
+    const row = new Float64Array(size)
+    const o = new Float64Array(size)
+    for (let i = 0; i < size; i++) {
+      const x = i % w
+      row[i] = a[i] + (x > 0 ? a[i - 1] : 0) + (x < w - 1 ? a[i + 1] : 0)
+    }
+    for (let i = 0; i < size; i++) o[i] = row[i] + (i >= w ? row[i - w] : 0) + (i < size - w ? row[i + w] : 0)
+    return o
+  }
+  const n = sum(new Float64Array(size).fill(1))
+  const mean = (a) => sum(a).map((v, i) => v / n[i])
+  const image = photo.rgb.map(crop)
+  const middle = image.map(mean)
+  // Kehrwert der Farbstreuung je Fenster: sechs Zahlen, weil die Matrix symmetrisch ist
+  const spread = [[0, 0], [0, 1], [0, 2], [1, 1], [1, 2], [2, 2]].map(([p, q]) => {
+    const m = mean(image[p].map((v, i) => v * image[q][i]))
+    return m.map((v, i) => v - middle[p][i] * middle[q][i] + (p === q ? 2e-5 : 0))
+  })
+  const inverse = spread.map(() => new Float64Array(size))
+  for (let i = 0; i < size; i++) {
+    const [a, b, c, d, e, f] = spread.map((m) => m[i])
+    const parts = [d * f - e * e, c * e - b * f, b * e - c * d, a * f - c * c, b * c - a * e, a * d - b * b]
+    const whole = a * parts[0] + b * parts[1] + c * parts[2]
+    parts.forEach((v, k) => (inverse[k][i] = v / whole))
+  }
+  const core = crop(sure)
+  const outline = crop(rough).map((v, i) => Math.max(v, core[i]))
+  const tight = crop(box(rough, 3))
+  const loose = crop(box(rough, 4))
+  const trust = outline.map((_, i) => (tight[i] > 0.999 || loose[i] < 0.001 || core[i] > 0.6 ? 10 : 0.002))
+  const apply = (p) => {
+    const m = mean(p)
+    const c = image.map((band, k) => mean(band.map((v, i) => v * p[i])).map((v, i) => v - middle[k][i] * m[i]))
+    const [a, b, d] = [0, 1, 2].map((k) => {
+      const [u, v, z] = [[0, 1, 2], [1, 3, 4], [2, 4, 5]][k].map((j) => inverse[j])
+      return c[0].map((q, i) => u[i] * q + v[i] * c[1][i] + z[i] * c[2][i])
+    })
+    const offset = sum(m.map((v, i) => v - a[i] * middle[0][i] - b[i] * middle[1][i] - d[i] * middle[2][i]))
+    const [sa, sb, sd] = [a, b, d].map(sum)
+    return p.map((v, i) => (n[i] + trust[i]) * v - sa[i] * image[0][i] - sb[i] * image[1][i] - sd[i] * image[2][i] - offset[i])
+  }
+  const dot = (a, b) => a.reduce((s, v, i) => s + v * b[i], 0)
+  const x = outline.slice()
+  const start = apply(x)
+  const rest = outline.map((v, i) => trust[i] * v - start[i])
+  let step = rest.slice()
+  let error = dot(rest, rest)
+  for (let round = 0; round < 160 && error > 1e-3; round++) {
+    const q = apply(step)
+    const far = error / dot(step, q)
+    for (let i = 0; i < size; i++) {
+      x[i] += far * step[i]
+      rest[i] -= far * q[i]
+    }
+    const next = dot(rest, rest)
+    step = step.map((v, i) => rest[i] + (next / error) * v)
+    error = next
+  }
+  const o = rough.slice()
+  for (let i = 0; i < size; i++) o[(y0 + Math.floor(i / w)) * N + x0 + (i % w)] = ramp(0.04, 0.96, x[i])
+  return o
+}
+
+/**
+ * Setzt Werte dort fort, wo nichts bekannt ist: aus der Nachbarschaft, erst aus der nächsten, dann weiter weg.
+ * `steps` sind Weiten und Richtungen für den Weichzeichner.
+ */
+function spreadOut(values, known, steps) {
+  const o = values.slice()
+  const done = known.slice()
+  for (const [sigma, across, down] of steps) {
+    const sums = soft(times(values, known), sigma, across, down)
+    const weights = soft(known, sigma, across, down)
+    for (let i = 0; i < SIZE; i++) {
+      if (done[i] > 0 || weights[i] < 0.02) continue
+      o[i] = sums[i] / weights[i]
+      done[i] = 1
+    }
+  }
+  return o
+}
+
+/**
  * Legt eine glatte Fläche an die untere Grenze der Werte: So hell wäre es ohne Sonne.
  * Stellen weit darüber (Sonnenflecken) zählen mit jeder Runde weniger.
  */
@@ -211,6 +309,7 @@ const areas = (lines) => lines.trim().split('\n').map(area).join('')
 const ellipse = (cx, cy, rx, ry) => `<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}"/>`
 const stroke = (points, width, color = '#fff') =>
   `<path d="M${points}" fill="none" stroke="${color}" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round"/>`
+const face = (points, color) => `<path d="M${points}Z" fill="${color}"/>`
 const lists = (text) => text.trim().split(/[|\n]/).map((s) => s.trim().split(/\s+/).map(Number))
 
 async function maskOf(shapes, holes = '') {
@@ -265,13 +364,31 @@ const leaf = ([x0, y0, x1, y1, width]) => {
 }
 const twig = (p) => stroke(p.slice(0, -1).join(' '), p.at(-1))
 
-/** Was vor Wand, Fenster und Boden steht: Polster oder Leder, dazu Metall und Topf */
+/**
+ * Was vor Wand, Fenster und Boden steht: Polster oder Leder, dazu Metall und Topf. Die Umrisse sind auf zwei,
+ * drei Punkte genau, den Rest macht `cutOut` in den Ausschnitten `crops`.
+ */
 const THINGS = {
   oberkoerper: {
     pads: areas(`1132 602 1215 600 1225 607 1231 622 1226 635 1130 776 1120 778 1107 770 1106 752 1090 749 1012 744 1020 732 1052 692 1094 637 1115 610
 845 755 857 746 882 744 970 742 1015 744 1090 749 1106 755 1106 780 1100 784 960 791 850 784 845 777`),
     metal: areas(`850 784 960 791 1097 784 1118 778 1130 777 1227 634 1229 637 1145 765 1158 802 1175 820 1190 872 1250 880 1250 900 1240 905 1215 905 1200 898 1104 885 1104 866 1145 870 1136 845 1122 825 1080 827 1060 814 1000 819 965 823 948 840 938 870 930 910 1001 922 1000 950 970 956 958 955 842 931 842 906 878 903 890 845 903 816 880 812 880 795 850 788`),
-    front: areas(`0 640 0 622 22 617 52 620 72 634 82 650 92 630 100 621 135 626 150 636 158 650 160 630 163 626 200 631 209 642 213 632 216 630 250 634 259 646 262 634 266 632 290 636 299 648 302 636 306 635 325 638 333 650 336 640 340 638 354 641 360 650 362 642 366 640 380 642 388 656 390 676 420 678 440 680 455 680 475 680 500 678 526 677 531 690 531 700 540 700 540 1030 485 1030 485 965 270 1254 0 1254`),
+    front: areas(`0 640 0 622 22 617 52 620 72 634 82 650 92 630 100 621 135 626 150 636 158 650 160 630 163 626 200 631 209 642 213 632 216 630 250 634 259 646 262 634 266 632 290 636 299 648 302 636 306 635 325 638 333 650 336 640 340 638 354 641 360 650 362 642 366 640 380 642 388 656 390 676 420 678 440 680 455 680 475 680 500 678 526 677 531 690 531 700 539 700 539 1025 534 1032 485 1032 485 1019 440 1076 400 1126 360 1178 330 1216 303 1254 0 1254`),
+    // Wie viel Licht jede Fläche des Polsters abends bekommt: hell = nach oben gewandt
+    faces:
+      '<linearGradient id="g" gradientUnits="userSpaceOnUse" x1="0" y1="600" x2="0" y2="750"><stop stop-color="#e6e6e6"/><stop offset="1" stop-color="#7a7a7a"/></linearGradient>' +
+      face('1005 750 1050 690 1092 636 1114 606 1130 598 1218 597 1223 606 1200 640 1160 697 1121 752', 'url(#g)') +
+      face('1223 606 1236 622 1230 638 1130 782 1100 775 1100 756 1121 752 1160 697 1200 640', '#4a4a4a') +
+      face('842 758 852 740 1010 738 1104 748 1108 757 955 762', '#f0f0f0') +
+      face('842 757 953 762 953 796 842 788', '#808080') +
+      face('953 762 1110 757 1110 788 953 796', '#5c5c5c'),
+    leather: [1.02, 1.03, 1.1],
+    // Wo die Geräte den Boden berühren, und die weichen Schatten darunter
+    feet: [[302, 1254], [485, 1031], [538, 1031], [539, 700], [842, 700], [843, 938], [960, 957], [1002, 950], [1100, 893], [1253, 906]],
+    shadow: ellipse(1040, 905, 190, 34) + ellipse(925, 950, 95, 13) + ellipse(1180, 903, 85, 11),
+    // Durch diese Lücke im Regal sieht man den Boden. Abends liegt auch dort keine Sonne.
+    gap: area('445 806 484 788 484 866 447 866'),
+    crops: [[820, 580, 1254, 975], [0, 600, 560, 740], [280, 740, 560, 1254]],
   },
   unterkoerper: {
     pads: areas(`1060 631 1088 633 1101 637 1106 643 1104 651 1099 653 1079 679 1070 668 1032 663 1032 659 1039 649 1054 634
@@ -305,6 +422,22 @@ const THINGS = {
       stroke('932 734 957 736 966 742 986 782 994 793 1001 793 1022 764', 7),
     front: areas(`0 802 24 786 60 785 100 788 114 793 112 900 108 1010 80 1025 0 1034
 0 600 24 600 24 800 0 800`),
+    faces:
+      '<linearGradient id="g" gradientUnits="userSpaceOnUse" x1="0" y1="632" x2="0" y2="768"><stop stop-color="#e6e6e6"/><stop offset="1" stop-color="#808080"/></linearGradient>' +
+      face('1026 661 1050 628 1092 628 1098 637 1070 667 1032 662', 'url(#g)') +
+      face('1098 637 1112 641 1108 654 1080 684 1070 667', '#4a4a4a') +
+      face('945 755 950 742 1024 662 1070 668 988 768 980 774 955 764', 'url(#g)') +
+      face('1070 668 1084 679 1000 782 985 776 988 768', '#464646') +
+      face('852 765 860 750 918 745 976 764 985 773 940 770 890 766', '#f0f0f0') +
+      face('852 764 890 766 940 770 985 773 990 794 920 794 850 786', '#6c6c6c'),
+    leather: [1.2, 1.15, 1.12],
+    feet: [[0, 1034], [80, 1026], [109, 1010], [110, 700], [547, 700], [548, 822], [592, 822], [684, 811], [780, 826], [842, 832], [1020, 834], [1068, 838]],
+    shadow: ellipse(800, 828, 250, 17) + ellipse(570, 823, 34, 6) + ellipse(1040, 838, 40, 7) + ellipse(50, 1032, 70, 16),
+    black: true,
+    sure:
+      stroke('846 776 852 760 857 740 862 729 870 722 902 722 910 728 914 740 917 749', 3) +
+      stroke('933 733 950 735 962 739 970 748 978 762 986 777 993 789', 3),
+    crops: [[535, 530, 1125, 860], [0, 580, 130, 1050]],
   },
 }
 const WALL = area('600 294 1254 294 1254 789.5 600 789.5')
@@ -501,20 +634,28 @@ async function treeOf(photos) {
 // ---------------------------------------------------------------- Das Sonnenlicht herausrechnen
 
 /**
- * Trennt Wand, Boden und Polster in Material und Licht. `base` ist das Foto ohne Sonnenflecken, `sun` sagt
- * je Bildpunkt, wie viel heller die Sonne ihn macht (1 = gar nicht).
+ * Trennt das Foto in Material und Licht. `base` ist der leere Raum ohne Sonnenflecken, `fore` sind die Geräte
+ * für sich, `thing` sagt, wie viel vom Gerät ein Bildpunkt zeigt. `lift` ist, wie viel heller die Sonne ihn
+ * macht, im Logarithmus (0 = gar nicht).
  */
 async function withoutSun(photo) {
   const { light } = photo
   const things = THINGS[photo.name]
-  // Einen knappen Punkt breiter als gezeichnet, damit die hellen Kanten der Geräte dazugehören
-  const wider = (shape) => maskOf(`<g stroke="#fff" stroke-width="1.8" stroke-linejoin="round">${shape}</g>`)
-  const pads = await wider(things.pads)
-  const metal = await wider(things.metal + things.front)
-  const free = pads.map((v, i) => 1 - Math.max(v, metal[i]))
+  const [pads, metal] = await Promise.all([things.pads, things.metal + things.front].map((shape) => maskOf(shape)))
+  if (things.black) {
+    // Das Gerät ist schwarz: Was in seinem Umriss nach Holz in der Sonne aussieht, ist die Wand dahinter.
+    const [r, , b] = photo.rgb
+    const wood = box(r.map((v, i) => (v > 0.42 && (v - b[i]) / v > 0.66 && pads[i] === 0 ? 1 : 0)), 1)
+    for (let i = 0; i < SIZE; i++) metal[i] *= 1 - ramp(0.5, 0.8, wood[i])
+  }
+  const sure = await maskOf(things.sure ?? '')
+  let thing = pads.map((v, i) => Math.max(v, metal[i]))
+  for (const crop of things.crops) thing = cutOut(photo, thing, sure, crop)
+  // Am Saum mischt das Foto beide Seiten. Dort gilt weder die Farbe des Geräts noch die der Wand.
+  const free = box(thing.map((v) => (v > 0.02 ? 1 : 0)), 3).map((v) => (v > 0 ? 0 : 1))
   const cut = async (shape) => {
     const m = await maskOf(shape)
-    return { whole: m, inside: m.map((v, i) => v * ramp(0.6, 1, free[i])) }
+    return { whole: m, inside: m.map((v, i) => v * free[i]) }
   }
   const [wall, edge, niche, floor] = await Promise.all([WALL, EDGE, NICHE, FLOOR].map(cut))
 
@@ -525,6 +666,7 @@ async function withoutSun(photo) {
   const grain = new Float32Array(SIZE) // Maserung ohne Licht
   const boards = new Float32Array(SIZE)
   const base = light.map((c) => c.slice())
+  const fore = light.map((c) => c.slice()) // die Geräte für sich
 
   // Wand: Die Maserung läuft senkrecht, die Sonnenflecken fallen schräg.
   for (const [part, from, to, along, degree] of [[wall, 325, 415, 13, 2], [edge, 300, 360, 5, 1], [niche, 300, 360, 5, 1]]) {
@@ -623,10 +765,8 @@ async function withoutSun(photo) {
   }
 
   // Polster: glattes Leder, das Licht ist alles, was sich langsam ändert.
-  const thing = soft(pads.map((v, i) => Math.max(v, metal[i])), 0.6)
-  const far = box(thing, 2)
   {
-    const core = pads.map((v, i) => (v > 0.5 && far[i] > 0.93 ? 1 : 0))
+    const core = pads.map((v, i) => (v > 0.5 && metal[i] < 0.5 && thing[i] > 0.98 ? 1 : 0))
     const reach = core.map((v, i) => Math.max(v, 0.5 * pads[i]))
     const logs = light.map((c) => c.map((v) => Math.log(v + 0.0015)))
     const glow = softInside(log, core, 4)
@@ -641,34 +781,43 @@ async function withoutSun(photo) {
       for (let i = 0; i < SIZE; i++) {
         if (pads[i] < 0.05) continue
         const t = ramp(0.05, 0.35, glow[i] - shade[i])
-        base[c][i] = Math.exp(logs[c][i] - t * (glow[i] - shade[i]) - tint[i] + tone)
+        fore[c][i] = Math.exp(logs[c][i] - t * (glow[i] - shade[i]) - tint[i] + tone)
       }
     }
     for (let i = 0; i < SIZE; i++) if (pads[i] >= 0.05) lift[i] = Math.max(0, glow[i] - shade[i]) * pads[i]
   }
 
-  // Am Rand der Geräte mischt das Foto beide Seiten, auch die sonnige. Dort wird neu gemischt: das Gerät
-  // von innen, Wand oder Boden von außen, dazwischen eine weiche Kante. Sonst bliebe ein heller Saum.
-  const inside = box(thing, 3).map((v) => (v > 0.995 ? 1 : 0))
-  const insides = base.map((c) => softInside(c, inside, 2.2))
-  const deep = soft(inside, 2.2)
+  // Beide Seiten bis über den Saum hinaus fortsetzen: das Gerät von innen, Wand und Boden von außen. Gemischt
+  // wird erst im neuen Licht. So bleibt kein heller Saum von der Sonne stehen.
+  const solid = thing.map((v, i) => (v > 0.985 && (pads[i] > 0.5 || metal[i] > 0.5) ? 1 : 0))
+  // Was knapp neben dem Umriss des Polsters liegt, ist auch Polster.
+  const padded = spreadOut(pads.map((v, i) => (v > 0.5 && metal[i] < 0.5 ? 1 : 0)), solid, [[0.8], [1.6], [3]]).map((v, i) => (thing[i] > 0 && v > 0.5 ? 1 : 0))
   const darkest = light.map((c) => lowest(c, 2))
-  for (const part of [wall, edge, niche, floor]) {
-    const near = part.inside.map((v, i) => (v > 0.97 && far[i] < 0.03 ? 1 : 0))
-    const lifts = softInside(lift, near, 2.6)
-    const bases = base.map((c) => softInside(c, near, 2.6))
+  for (let c = 0; c < 3; c++) {
+    const wider = spreadOut(fore[c], solid, [[0.8], [1.6], [3]])
     for (let i = 0; i < SIZE; i++) {
-      if (part.whole[i] < 0.5 || far[i] < 0.03 || far[i] > 0.97) continue
-      lift[i] = lifts[i] * (1 - thing[i])
-      for (let c = 0; c < 3; c++) {
-        // Schmale Teile haben kein Inneres. Dort gilt höchstens das Dunkelste in der Nähe, etwas aufgehellt.
-        const most = deep[i] > 0.006 ? insides[c][i] * 1.3 : darkest[c][i] * 1.8 + 0.002
-        const own = Math.min(base[c][i], most)
-        base[c][i] = own * thing[i] + bases[c][i] * (1 - thing[i])
-      }
+      if (solid[i]) continue
+      // Dunkle Fugen und Gummifüße bleiben dunkel. Am schwarzen Gerät liefen sonst auch Glanzlichter über.
+      const most = things.black ? darkest[c][i] * 1.8 + 0.002 : light[c][i]
+      fore[c][i] = padded[i] ? wider[i] : Math.min(wider[i], most)
     }
   }
-  return { base, lift, grain, pads, metal, thing, wall, edge, niche, floor, free }
+  for (const [part, steps] of [
+    // Die Maserung läuft senkrecht, also wird das Holz senkrecht fortgesetzt.
+    [wall, [[5, false, true], [14, false, true], [6], [24], [80]]],
+    [edge, [[5, false, true], [14, false, true], [6], [24], [80]]],
+    [niche, [[5, false, true], [14, false, true], [6], [24], [80]]],
+    [floor, [[3], [8], [24], [80]]],
+  ]) {
+    const known = part.inside.map((v) => (v > 0.97 ? 1 : 0))
+    const wider = [...base, lift].map((values, k) => spreadOut(values, known, k === 3 ? [[3], [8], [24], [80]] : steps))
+    for (let i = 0; i < SIZE; i++) {
+      if (part.whole[i] < 0.5 || known[i]) continue
+      for (let c = 0; c < 3; c++) base[c][i] = wider[c][i]
+      if (thing[i] < 0.5) lift[i] = wider[3][i]
+    }
+  }
+  return { base, fore, lift, pads: padded, metal, thing, wall, edge, niche, floor }
 }
 
 // ---------------------------------------------------------------- Neues Licht
@@ -676,7 +825,7 @@ async function withoutSun(photo) {
 /** So weit unten im Bild sitzt die Lichtleiste, so weit unten beginnt der Boden. */
 const LED_AT = 292
 const FLOOR_AT = 790
-/** Ab hier links ist Fensterfront. Die Scheiben spiegeln den Raum an dieser Linie. */
+/** Links davon ist Fensterfront. */
 const FRONT_END = 505
 
 /** Helles läuft weich aus, statt abzureißen. */
@@ -732,6 +881,14 @@ function connected(mask, edge, least) {
   return o
 }
 
+/** Das Laub draußen als Umriss: 0 = Baum, 1 = Himmel dahinter. Im Foto ist hell, wo die Sonne durchkommt. */
+function treesOf(shine, glass) {
+  const fine = softInside(shine, glass, 1.5)
+  const coarse = softInside(shine, glass, 10)
+  const wide = softInside(shine, glass, 60)
+  return glass.map((g, i) => (g > 0 ? ramp(0.35, 1.7, (0.45 * fine[i] + 0.55 * coarse[i]) / (0.5 * wide[i] + 0.09)) : 0))
+}
+
 /** Was beide Fassungen brauchen: Flächen, Rahmen der Fenster und wie hell es draußen ist */
 async function roomOf(photo, parts, tree, panes) {
   const { light } = photo
@@ -745,163 +902,221 @@ async function roomOf(photo, parts, tree, panes) {
     i % N < FRONT_END && front[i] > 0 ? Math.max(v, ramp(0.05, 0.6, wider[i])) * (1 - thing[i]) * (1 - floor.whole[i]) : 0,
   )
   // Halb durchsichtige Blätter wären vor dem neuen Hintergrund nur Flecken, deshalb etwas fester.
-  const smooth = connected(box(tree, 1), 0.3, 110)
+  const smooth = connected(box(tree, 1), 0.3, 170)
   const leaves = smooth.map((v, i) => (i % N < FRONT_END ? ramp(0.16, 0.84, v) * (1 - thing[i]) : 0))
-  return { ceiling, room, frame, shine, glass, leaves }
+  // Vor den Scheiben mischt sich am Blattrand das Gold von draußen hinein. Dort gilt höchstens die Farbe innen.
+  const core = box(leaves, 1).map((v) => (v > 0.93 ? 1 : 0))
+  const open = box(panes, 2)
+  const foliage = light.map((c) => {
+    const inner = spreadOut(softInside(c, core, 1.2), core, [[1.2], [2.4]])
+    return c.map((v, i) => (leaves[i] > 0 ? v + (Math.min(v, inner[i] * 1.12) - v) * open[i] : v))
+  })
+  return { ceiling, room, frame, shine, glass, leaves, foliage }
 }
 
-/** Der Abend: Draußen ist es blau, drinnen leuchtet die Leiste die Holzwand hinunter. */
-function evening(photo, parts, space) {
-  const { name, light } = photo
-  const { base, pads, thing, wall, edge, niche, floor } = parts
-  const { ceiling, room, frame, shine, glass, leaves } = space
-  const out = empty()
-  const drift = clouds(7, [[210, 420, 0.6], [90, 260, 0.4]])
+/** Der Abend: Draußen ist blaue Stunde, drinnen leuchtet die Leiste die Holzwand hinunter. */
+async function evening(photo, parts, space) {
+  const { name } = photo
+  const { base, fore, pads, thing, wall, edge, niche, floor } = parts
+  const { ceiling, room, frame, shine, glass, leaves, foliage } = space
+  const things = THINGS[name]
+  const uneven = clouds(7, [[210, 420, 0.6], [90, 260, 0.4]])
 
-  // So stark trifft die Leiste die Wand, je nach Abstand darunter. Am linken Ende der Leiste läuft es aus.
+  // Erst der leere Raum. So stark trifft die Leiste die Wand, je nach Abstand darunter. Am linken Ende der
+  // Leiste läuft es aus.
   const wash = (d, x) => {
     const start = ramp(-0.9, 1, (x - 600) / (d * 0.55 + 14))
-    return (40 / (1 + (Math.max(0, d) / 24) ** 1.36)) * (0.12 + 0.88 * start) + 0.27
+    return (13 / (1 + (d / 95) ** 1.75) + 15 * Math.exp(-d / 20)) * (0.12 + 0.88 * start) + 0.24
   }
-  const leather = name === 'oberkoerper' ? [0.94, 1.02, 1.12] : [1.12, 1.07, 1.05]
+  const back = empty()
   for (let i = 0; i < SIZE; i++) {
     const y = Math.floor(i / N)
     const x = i % N
     let k = [0.42, 0.42, 0.42]
     if (ceiling[i] > 0) {
-      const e = 0.3 + 0.62 * Math.exp(-(LED_AT - y) / 80) * ramp(480, 760, x)
+      const e = 0.32 + 0.75 * Math.exp(-(LED_AT - y) / 80) * ramp(480, 760, x)
       const own = [e, e * 0.97, e * 0.92]
       k = k.map((v, c) => v + (own[c] - v) * ceiling[i])
     }
     if (room[i] > 0) {
-      const d = y - LED_AT
-      let e = wash(d, x) * (1 + 0.09 * drift[i])
-      if (edge.whole[i] > 0.5) e = 0.3 + 0.75 * Math.exp(-d / 150)
-      if (niche.whole[i] > 0.5) e = 0.32 + 0.45 * Math.exp(-d / 170)
+      const d = Math.max(0, y - LED_AT)
+      let e = wash(d, x) * (1 + 0.09 * uneven[i])
+      if (edge.whole[i] > 0.5) e = 0.34 + 0.85 * Math.exp(-d / 150)
+      if (niche.whole[i] > 0.5) e = 0.36 + 0.5 * Math.exp(-d / 170)
       // Nahe der Leiste wird das Holz goldener.
-      const gold = ramp(1.5, 16, e)
-      k = [e, e * (1.02 + 0.16 * gold), e * (1.06 + 0.32 * gold)]
+      const gold = ramp(1, 16, e)
+      k = [e * 0.97, e * (1.04 + 0.2 * gold), e * (1.16 + 0.42 * gold)]
     }
     if (floor.whole[i] > 0) {
-      const e = 0.4 + 0.75 * Math.exp(-(y - FLOOR_AT) / 120)
-      k = [e, e, e * 0.99]
-    }
-    if (thing[i] > 0) {
-      const high = 0.2 * ramp(850, 560, y)
-      const own = pads[i] > 0.5 ? leather.map((v) => v + high) : [0.3, 0.3, 0.315]
-      k = k.map((v, c) => v + (own[c] - v) * thing[i])
+      // Beton ist grau. Das Braun im Foto kommt vom Licht der tiefen Sonne.
+      const e = (0.36 + 0.95 * Math.exp(-(y - FLOOR_AT) / 105)) * (0.5 + 0.5 * ramp(250, 720, x))
+      const grey = brightness(base[0][i], base[1][i], base[2][i])
+      for (let c = 0; c < 3; c++) back[c][i] = (base[c][i] * 0.55 + grey * [1.16, 0.98, 0.76][c] * 0.45) * e
+      continue
     }
     // Die Rahmen verlieren den Glanz der Sonne.
     const dull = 0.3 * Math.min(shine[i], 0.06 + 0.12 * Math.max(0, shine[i] - 0.06))
-    for (let c = 0; c < 3; c++) out[c][i] = base[c][i] * k[c] * (1 - frame[i]) + dull * [1.06, 1, 0.97][c] * frame[i]
+    for (let c = 0; c < 3; c++) back[c][i] = base[c][i] * k[c] * (1 - frame[i]) + dull * [1.02, 1, 1.02][c] * frame[i]
   }
 
-  // Die Leiste selbst, ihr Schein und eine schmale Lichtkante auf den Oberseiten der Geräte
+  // Die Leiste selbst und ihr Schein
   const strip = new Float32Array(SIZE)
   ;[0.45, 1, 1, 1, 0.5].forEach((v, k) => strip.fill(v, (LED_AT - 2 + k) * N + 600, (LED_AT - 1 + k) * N))
-  const halos = [[5, 0.36], [24, 0.3], [80, 0.21]].map(([sigma, share]) => soft(strip, sigma).map((v) => v * share))
-  const rim = soft(thing.map((v, i) => clamp(v - (thing[i - 3 * N] ?? 0))), 0.7)
-  for (let i = 0; i < SIZE; i++) {
-    const x = i % N
-    const y = Math.floor(i / N)
-    const halo = (halos[0][i] + halos[1][i] + halos[2][i]) * (1 - 0.75 * thing[i])
-    const lit = x > 560 && y > 540 && y < 800 ? rim[i] * 0.055 * thing[i] : 0
-    for (let c = 0; c < 3; c++) {
-      out[c][i] += halo * [1, 0.62, 0.28][c] + lit * [1, 0.62, 0.3][c]
-      out[c][i] += ([1.2, 0.84, 0.5][c] - out[c][i]) * strip[i]
+  const halos = [[5, 0.36], [24, 0.3], [80, 0.2]].map(([sigma, share]) => soft(strip, sigma).map((v) => v * share))
+  const halo = halos[0].map((v, i) => v + halos[1][i] + halos[2][i])
+  for (let c = 0; c < 3; c++) {
+    for (let i = 0; i < SIZE; i++) {
+      back[c][i] += halo[i] * [1, 0.62, 0.28][c]
+      back[c][i] += ([1.2, 0.84, 0.5][c] - back[c][i]) * strip[i]
     }
   }
 
-  // Draußen: dunkles Laub in tiefem Blaugrau. In den Scheiben spiegelt sich der beleuchtete Raum.
-  const fine = soft(shine, 1.3)
-  const coarse = soft(shine, 12)
-  const mirrored = out.map((c) => {
-    const m = new Float32Array(SIZE)
-    for (let y = 0; y < N; y++) for (let x = 0; x < FRONT_END; x++) m[y * N + x] = c[y * N + 2 * FRONT_END - 2 - x]
-    return soft(m, 1.2)
-  })
+  // Die Geräte: Oberseiten bekommen das Licht der Leiste, Seiten nur, was der Raum zurückwirft.
+  const faces = soft(await maskOf(things.faces), 1.2)
+  const rim = soft(thing.map((v, i) => clamp(v - (thing[i - 3 * N] ?? 0))), 0.8)
+  const gap = soft(await maskOf(things.gap ?? ''), 0.8)
+  const ahead = empty()
+  for (let i = 0; i < SIZE; i++) {
+    if (thing[i] <= 0) continue
+    const x = i % N
+    const y = Math.floor(i / N)
+    const lit = x > 560 && y > 540 && y < 830 ? rim[i] * thing[i] : 0
+    const own = pads[i] > 0.5 ? things.leather.map((v) => v * (0.12 + faces[i])) : [0.32, 0.31, 0.315]
+    const s = brightness(fore[0][i], fore[1][i], fore[2][i])
+    const dim = Math.min(s, 0.07 + 0.06 * s)
+    for (let c = 0; c < 3; c++) ahead[c][i] = (fore[c][i] + (dim * [1.55, 0.88, 0.58][c] - fore[c][i]) * gap[i]) * own[c] + [1, 0.6, 0.28][c] * (0.07 * lit + 0.25 * halo[i])
+  }
+
+  // Draußen: Die Bäume stehen dunkel vor tiefem Blau, nach unten wird es heller.
+  const outside = treesOf(shine, glass)
+  const out = back.map((c, k) => c.map((v, i) => v + (ahead[k][i] - v) * thing[i]))
   for (let i = 0; i < SIZE; i++) {
     if (glass[i] <= 0 && leaves[i] <= 0) continue
     const y = Math.floor(i / N)
-    const sky = (1 - 0.35 * ramp(300, 900, y)) * (1 + 0.35 * ramp(420, 0, y))
-    const v = (0.0065 + 0.085 * Math.min(1, 0.5 * fine[i] + 0.5 * coarse[i]) ** 0.85) * sky
-    const mirror = 0.21 * Math.exp(-(500 - (i % N)) / 260) + 0.05
+    const low = ramp(0, 800, y)
+    const open = outside[i]
+    const deep = 0.86 + 0.24 * uneven[i]
     // Sehr helle Blätter leuchten nur noch gedämpft.
-    const s = shine[i]
+    const s = brightness(foliage[0][i], foliage[1][i], foliage[2][i])
     const calm = s > 0.3 ? (0.3 + 0.35 * (1 - Math.exp(-(s - 0.3) / 0.35))) / s : 1
     for (let c = 0; c < 3; c++) {
-      const outside = v * [0.4, 0.74, 1.18][c] + mirror * mirrored[c][i]
-      out[c][i] += (outside - out[c][i]) * glass[i]
-      const leaf = calm * (0.9 * light[c][i] + 0.1 * s) * [0.27, 0.285, 0.3][c]
+      const sky = [0.028 + 0.042 * low, 0.066 + 0.055 * low, 0.125 + 0.065 * low][c] * deep
+      const tree = [0.0042, 0.0085, 0.0135][c]
+      const view = tree + (sky - tree) * open
+      out[c][i] += (view - out[c][i]) * glass[i]
+      const leaf = calm * (0.82 * foliage[c][i] + 0.18 * s) * [0.3, 0.32, 0.36][c]
       out[c][i] += (leaf - out[c][i]) * leaves[i]
     }
   }
 
-  // Der Boden glänzt: Er spiegelt Wand und Fenster, je weiter vorn, desto weicher und schwächer.
-  const turned = out.map((c) => {
+  // Der Boden glänzt: Er spiegelt Wand und Fenster, je weiter vorn, desto weicher und schwächer. Die Geräte
+  // stehen darin auf ihrem eigenen Spiegelbild.
+  const flip = (plane, lineAt, most) => {
     const m = new Float32Array(SIZE)
     for (let y = FLOOR_AT; y < N; y++) {
       for (let x = 0; x < N; x++) {
-        const line = x < FRONT_END ? FLOOR_AT + (FRONT_END - x) * 0.37 : FLOOR_AT
-        const from = clamp(Math.round(2 * line - y), LED_AT + 5, N - 1)
-        m[y * N + x] = Math.min(0.5, c[from * N + x])
+        const from = Math.round(2 * lineAt(x) - y)
+        if (from >= LED_AT + 5 && from < y) m[y * N + x] = Math.min(most, plane[from * N + x])
       }
     }
     return m
-  })
-  const blurred = (across, down) => turned.map((c) => soft(soft(c, across, true, false), down, false, true))
-  const clear = blurred(3, 8)
-  const vague = blurred(30, 36)
+  }
+  const alongWall = (x) => (x < FRONT_END ? FLOOR_AT + (FRONT_END - x) * 0.37 : FLOOR_AT)
+  const alongFeet = (x) => {
+    const after = things.feet.findIndex(([at]) => at >= x)
+    if (after < 1) return -N
+    const [[x0, y0], [x1, y1]] = [things.feet[after - 1], things.feet[after]]
+    return y0 + ((y1 - y0) * (x - x0)) / (x1 - x0)
+  }
+  const behind = out.map((c, k) => c.map((v, i) => (thing[i] > 0 ? back[k][i] : v)))
+  // Je weiter weg das Gespiegelte, desto weicher. Quer bleibt mehr stehen als längs, wie auf poliertem Stein.
+  const blurs = (plane) => [[2, 6], [7, 26], [24, 60]].map(([across, down]) => soft(soft(plane, across, true, false), down, false, true))
+  const walls = behind.map((c) => blurs(flip(c, alongWall, 0.6)))
+  const solids = ahead.map((c) => blurs(flip(c.map((v, i) => v * thing[i]), alongFeet, 0.6)))
+  const covers = blurs(flip(thing, alongFeet, 1))
+  const shadow = soft(await maskOf(things.shadow), 11)
+  const stone = brightnessOf(base)
+  const smooth = softInside(stone, floor.whole, 9)
   for (let i = FLOOR_AT * N; i < SIZE; i++) {
-    if (floor.whole[i] <= 0) continue
-    const d = Math.floor(i / N) - FLOOR_AT
-    const share = (0.44 * Math.exp(-d / 210) + 0.06) * (1 - thing[i]) * floor.whole[i]
-    const q = ramp(0, 200, d)
-    for (let c = 0; c < 3; c++) out[c][i] += share * (clear[c][i] * (1 - q) + vague[c][i] * q)
+    if (floor.whole[i] <= 0 || thing[i] >= 1) continue
+    const x = i % N
+    const y = Math.floor(i / N)
+    const at = (levels, d) => {
+      const t = clamp(d / 110, 0, 1.999)
+      const k = Math.floor(t)
+      return levels[k][i] * (1 - t + k) + levels[k + 1][i] * (t - k)
+    }
+    const d = y - alongWall(x)
+    const near = Math.max(0, y - alongFeet(x))
+    const cover = near < N ? at(covers, near) : 0
+    const grit = clamp(stone[i] / (smooth[i] + 1e-4), 0.55, 1.6) * (1 + 0.16 * uneven[i])
+    const share = (0.42 * Math.exp(-Math.max(0, d) / 230) + 0.1) * grit
+    const free = floor.whole[i] * (1 - thing[i])
+    for (let c = 0; c < 3; c++) {
+      const seen = at(walls[c], d) * (1 - cover) + (near < N ? at(solids[c], near) : 0)
+      const own = back[c][i] * (1 - 0.62 * shadow[i]) + share * seen
+      out[c][i] += (own - back[c][i]) * free
+    }
   }
   return out
 }
 
-/** Der Morgen: kühles, zartes Licht, rosige Sonnenflecken, feiner Dunst vor dem Fenster. */
+/** Der Morgen: kühles, zartes Licht, erste Sonne auf dem Holz, Dunst vor dem Fenster. */
 function morning(photo, parts, space) {
-  const { name, light } = photo
-  const { base, lift, pads, thing, wall, edge, niche, floor } = parts
-  const { frame, shine, glass, leaves } = space
-  const out = empty()
+  const { name } = photo
+  const { base, fore, lift, pads, thing, wall, edge, niche, floor } = parts
+  const { frame, shine, glass, leaves, foliage } = space
   const mist = clouds(name === 'oberkoerper' ? 11 : 23, [[150, 60, 0.55], [70, 34, 0.3], [36, 18, 0.15]])
-  const fine = soft(shine, 1.6)
-  const coarse = soft(shine, 16)
+  const outside = treesOf(shine, glass)
   const sun = soft(lift, 2.2)
+  const out = empty()
+  const paler = (own, share) => {
+    const grey = brightness(...own)
+    return own.map((v) => v * share + grey * (1 - share))
+  }
   for (let i = 0; i < SIZE; i++) {
     const y = Math.floor(i / N)
     const x = i % N
     const own = three((c) => base[c][i])
-    const grey = brightness(...own)
-    const paler = (share) => own.map((v) => v * share + grey * (1 - share))
     let q
-    if (parts.metal[i] > 0.5 || wall.whole[i] + edge.whole[i] + niche.whole[i] + floor.whole[i] + pads[i] === 0) {
-      const e = x > 560 && y > 286 && y < 296 ? 0.62 : 0.8
-      q = paler(0.68).map((v, c) => v * [0.92, 1, 1.16][c] * e)
+    if (wall.whole[i] + edge.whole[i] + niche.whole[i] + floor.whole[i] === 0) {
+      // Decke und Leiste: Die Leiste brennt noch, schwächer als am Abend.
+      const lamp = x > 560 ? Math.exp(-(((y - LED_AT) / 5) ** 2)) : 0
+      q = paler(own, 0.72 + 0.2 * lamp).map((v, c) => v * ([0.9, 1, 1.14][c] * (1 - lamp) + lamp) * 0.86)
     } else {
-      // Vom Fenster her ist es heller. Die Sonne kommt schon, aber schwächer und rosig.
-      const near = 1.2 + 0.42 * ramp(900, 480, x) * ramp(250, 420, y)
-      const shaft = (Math.exp(sun[i]) - 1) * 0.58
-      q = paler(pads[i] > 0.5 ? 0.8 : 0.74).map((v, c) => v * ([0.8, 1, 1.42][c] * near + shaft * [1, 0.84, 0.8][c]))
+      // Vom Fenster her ist es heller. Die Sonne kommt schon, aber schwächer.
+      const near = 1.46 + 0.6 * ramp(900, 480, x) * ramp(250, 420, y)
+      const shaft = (Math.exp(sun[i]) - 1) * 0.72
+      const warm = ramp(345, 300, y)
+      q = paler(own, floor.whole[i] > 0 ? 0.62 : 0.72).map((v, c) => v * ([0.82, 1.05, 1.3][c] * near + shaft * [1.06, 0.92, 0.7 - 0.12 * warm][c]))
     }
-    const soften = paler(0.45).map((v, c) => Math.min(0.35, v * [0.69, 0.77, 0.9][c] + 0.004))
+    if (thing[i] > 0) {
+      const lit = three((c) => fore[c][i])
+      const shaft = (Math.exp(sun[i]) - 1) * 0.72
+      const mine =
+        pads[i] > 0.5
+          ? paler(lit, 0.8).map((v, c) => v * ([0.88, 0.985, 1.22][c] * 1.3 + shaft * [1.06, 0.9, 0.76][c]))
+          : paler(lit, 0.62).map((v, c) => v * [0.74, 0.8, 0.92][c])
+      q = q.map((v, c) => v + (mine[c] - v) * thing[i])
+    }
+    const soften = paler(own, 0.4).map((v, c) => Math.min(0.35, v * [0.7, 0.76, 0.86][c] + 0.004))
     q = q.map((v, c) => v + (soften[c] - v) * frame[i])
     if (glass[i] > 0) {
-      const low = ramp(0, 820, y)
-      const thick = clamp(0.46 + 0.14 * mist[i] + 0.26 * low)
-      const v = 0.035 + 0.62 * Math.min(1, 0.8 * fine[i] + 0.2 * coarse[i]) ** 1.05
-      // Oben kühles Flieder, unten Pfirsich, dahinter das Laub als weiche Silhouette
-      const haze = [0.55 + 0.2 * low, 0.46 + 0.09 * low, 0.515 - 0.055 * low]
-      const outside = three((c) => v * [0.98, 0.88, 0.74][c] * (1 - thick) + haze[c] * thick)
-      q = q.map((w, c) => w + (outside[c] - w) * glass[i])
+      const low = ramp(20, 690, y)
+      // Unten liegt der Dunst dichter. Oben kühles Blau, zum Horizont hin Pfirsich.
+      const thick = clamp(0.36 + 0.34 * low + 0.14 * mist[i])
+      const sky = [0.31 + 0.62 * low, 0.35 + 0.255 * low, 0.44 + 0.02 * low]
+      const tree = [0.085, 0.11, 0.12]
+      const gap = outside[i] ** 0.8
+      const view = three((c) => sky[c] * (thick + (1 - thick) * gap) + tree[c] * (1 - thick) * (1 - gap))
+      q = q.map((v, c) => v + (view[c] - v) * glass[i])
     }
     if (leaves[i] > 0) {
-      const leaf = three((c) => (light[c][i] * 0.72 + shine[i] * 0.28) * [0.6, 0.68, 0.8][c])
-      q = q.map((w, c) => w + (leaf[c] - w) * leaves[i])
+      // Gegen das helle Fenster stehen die Blätter dunkel, nur ihre Kanten fangen etwas Licht.
+      const s = brightness(foliage[0][i], foliage[1][i], foliage[2][i])
+      const calm = s > 0.16 ? (0.16 + 0.3 * (1 - Math.exp(-(s - 0.16) / 0.3))) / s : 1
+      const leaf = three((c) => calm * (foliage[c][i] * 0.6 + s * 0.4) * [0.56, 0.64, 0.74][c])
+      q = q.map((v, c) => v + (leaf[c] - v) * leaves[i])
     }
     for (let c = 0; c < 3; c++) out[c][i] = q[c]
   }
@@ -910,7 +1125,7 @@ function morning(photo, parts, space) {
     const bright = plane.map((v, i) => v * glass[i])
     const near = soft(bright, 14)
     const wide = soft(bright, 70)
-    return plane.map((v, i) => v + near[i] * 0.1 + wide[i] * 0.16)
+    return plane.map((v, i) => v + near[i] * 0.08 + wide[i] * 0.16)
   })
 }
 
@@ -997,6 +1212,6 @@ for (const [k, photo] of photos.entries()) {
   const parts = await withoutSun(photo)
   const space = await roomOf(photo, parts, trees[k], panes)
   await save(`${photo.name}-morgen.webp`, morning(photo, parts, space), { grain: 0.012, quality: 86, limit: 195_000 })
-  await save(`${photo.name}-nacht.webp`, evening(photo, parts, space), { grain: 0.011, quality: 88, limit: 195_000 })
+  await save(`${photo.name}-nacht.webp`, await evening(photo, parts, space), { grain: 0.011, quality: 88, limit: 195_000 })
   await sheet(`${photo.name}-maske.webp`, parts, space, panes)
 }

@@ -121,6 +121,7 @@ export function Workout({ session, fresh, onFinish, onDiscard }: Props) {
                     active={open}
                     plateau={plateaus?.get(ex.id) ?? 0}
                     onSet={start}
+                    onUndo={stop}
                     onCollapse={() => setPicked(null)}
                     onDone={() => setPicked(undefined)}
                   />
@@ -274,6 +275,7 @@ function ExerciseCard({
   active,
   plateau,
   onSet,
+  onUndo,
   onCollapse,
   onDone,
 }: {
@@ -286,6 +288,8 @@ function ExerciseCard({
   plateau: number
   /** Ein Satz ist fertig, die Pause beginnt. Bekommt die Nummer des Satzes. */
   onSet: (set: number) => void
+  /** Ein Satz ist zurückgenommen, dann braucht es auch seine Pause nicht mehr. */
+  onUndo: () => void
   onCollapse: () => void
   onDone: () => void
 }) {
@@ -446,7 +450,10 @@ function ExerciseCard({
           <button
             type="button"
             className="wn-wk-tally"
-            onClick={() => void countSet(session, exercise, -1)}
+            onClick={() => {
+              onUndo()
+              void countSet(session, exercise, -1)
+            }}
             aria-label={`${formatSets(sets)}. Tippen, um einen zurückzunehmen.`}
           >
             <Tally count={sets} />

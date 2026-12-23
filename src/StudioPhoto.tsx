@@ -1,11 +1,9 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Daytime } from './breathing'
 import type { WorkoutId } from './db'
 import { reducedMotion } from './motion'
 import { createStudio, FRAME_MS, loadImage, type Studio } from './studio'
 import { maskOf, photoOf } from './studio-photos'
-
-export { photoOf, useDaytime } from './studio-photos'
 
 /** So lange wartet die Bewegung nach dem Erscheinen. Erst soll die Seite selbst stehen. */
 const SETTLE_MS = 260
@@ -13,6 +11,11 @@ const SETTLE_MS = 260
 const SLOW_MS = 46
 /** Über so viele Bilder wird gemessen, bevor sich etwas ändert */
 const MEASURED = 40
+/** So viele Bilder am Anfang zählen nicht mit. Da ist das Gerät noch mit dem Rest der Seite beschäftigt. */
+const WARM_UP = 30
+
+/** So lange blendet das Foto über, wenn bei offener App die Tageszeit wechselt. Wie `.is-next` im CSS */
+const FADE_MS = 1600
 
 /** Das Bild wacht nur beim ersten Öffnen der App auf, nicht bei jedem Wechsel zurück zur Startseite. */
 let awake = false
@@ -29,12 +32,24 @@ interface Props {
  * liegt deckungsgleich darüber dasselbe Bild in Bewegung: Zweige, Laub, Sonnenflecken, Staub (src/studio.ts).
  * Kann das Gerät das nicht oder ist „Bewegung reduzieren" an, bleibt es beim Foto.
  */
-export function StudioPhoto(props: Props) {
-  // Ein anderes Foto beginnt von vorn, sonst wäre kurz das alte mit der neuen Maske zu sehen.
-  return <LivingPhoto key={`${props.workout}-${props.daytime}`} {...props} />
+export function StudioPhoto({ workout, daytime, arrive = false }: Props) {
+  // Beginnt bei offener App der Abend, bleibt das bisherige Licht darunter liegen, bis das neue ganz da ist.
+  const [lights, setLights] = useState([daytime])
+  const latest = lights[lights.length - 1]
+  if (latest !== daytime) setLights([latest, daytime])
+  const settle = useCallback(() => setLights((all) => all.slice(-1)), [])
+  // Ein anderes Foto beginnt von vorn (`key`), sonst wäre kurz das alte mit der neuen Maske zu sehen.
+  return lights.map((light, k) => (
+    <LivingPhoto key={`${workout}-${light}`} workout={workout} daytime={light} arrive={arrive} onCovered={k > 0 ? settle : undefined} />
+  ))
 }
 
-function LivingPhoto({ workout, daytime, arrive = false }: Props) {
+interface LivingProps extends Required<Props> {
+  /** Gesetzt, solange dieses Foto ein anderes ablöst. Wird aufgerufen, sobald vom anderen nichts mehr zu sehen ist. */
+  onCovered?: () => void
+}
+
+function LivingPhoto({ workout, daytime, arrive, onCovered }: LivingProps) {
   const canvas = useRef<HTMLCanvasElement>(null)
   const [still] = useState(reducedMotion)
   const [arriving] = useState(() => arrive && !awake && !still)
@@ -48,6 +63,12 @@ function LivingPhoto({ workout, daytime, arrive = false }: Props) {
   useEffect(() => {
     if (here) awake = true
   }, [here])
+
+  useEffect(() => {
+    if (!here || !onCovered) return
+    const timer = window.setTimeout(onCovered, FADE_MS)
+    return () => window.clearTimeout(timer)
+  }, [here, onCovered])
 
   useEffect(() => {
     const element = canvas.current
@@ -70,18 +91,26 @@ function LivingPhoto({ workout, daytime, arrive = false }: Props) {
       last = time
       if (passed > 0 && passed < 250) {
         seconds += passed / 1000
-        spent += passed
-        if (++count === MEASURED) {
-          if (spent / count > SLOW_MS) studio?.coarser()
+        if (++count > 0) spent += passed
+        if (count === MEASURED) {
+          // Reicht auch das gröbste Bild nicht, bleibt das Foto stehen. Besser ruhig als ruckelnd.
+          if (spent / count > SLOW_MS && studio?.coarser() === false) return stop()
           count = spent = 0
         }
       }
       studio?.draw(seconds)
     }
+    const stop = () => {
+      cancelAnimationFrame(frame)
+      studio?.dispose()
+      studio = null
+      setAlive(false)
+    }
     const run = () => {
       cancelAnimationFrame(frame)
       frame = 0
-      last = count = spent = 0
+      last = spent = 0
+      count = -WARM_UP
       if (studio && seen && !document.hidden) frame = requestAnimationFrame(tick)
     }
 
@@ -113,9 +142,7 @@ function LivingPhoto({ workout, daytime, arrive = false }: Props) {
     // Nimmt das iPhone der App die Grafik weg (etwa im Hintergrund), wird alles neu aufgebaut.
     const lost = (event: Event) => {
       event.preventDefault()
-      studio = null
-      run()
-      setAlive(false)
+      stop()
     }
     element.addEventListener('webglcontextlost', lost)
     element.addEventListener('webglcontextrestored', tryOpen)
@@ -135,6 +162,7 @@ function LivingPhoto({ workout, daytime, arrive = false }: Props) {
 
   const classes = ['wn-photo']
   if (arriving) classes.push('is-arriving')
+  if (onCovered) classes.push('is-next')
   if (here) classes.push('is-here')
   if (alive) classes.push('is-alive')
   return (
