@@ -7,7 +7,11 @@
  * Stand der Übung, nie von Bild zu Bild. Einzige Ausnahme: Bei „Bewegung reduzieren" wird beim Wechsel
  * das letzte Bild kurz übergeblendet. Maß im Bild: Mitte des Fensters = 0,0, Rand = 1, y zeigt nach
  * oben. Papier, Himmel, Berg und Pinselring werden nur einmal gemalt, wenn sich die Größe ändert.
+ *
+ * Das Bild kennt drei Tageszeiten: Morgens geht die Sonne im Lauf der Übung auf, und die Dämmerung wird zum
+ * Tag. Tagsüber steht sie am Himmel, nachts steht dort der Vollmond.
  */
+import type { Daytime } from './breathing'
 
 export interface WaveState {
   /** Vergangene Zeit in Sekunden, für das leise Leben im Bild */
@@ -20,6 +24,8 @@ export interface WaveState {
   open: number
   /** Dauer des Abschnitts in Sekunden */
   length: number
+  /** Wie viel von der ganzen Übung vorbei ist, 0 bis 1. So hoch steht morgens die Sonne. */
+  done: number
   /**
    * Für „Bewegung reduzieren": Die Welle steht, hoch beim Einatmen und flach beim Ausatmen, und der
    * Ring zeigt bei jedem Abschnitt, wie lange noch.
@@ -37,7 +43,7 @@ type Point = [number, number]
 type Line = Float64Array
 type Pen = CanvasRenderingContext2D | Path2D
 
-/** Die Farben stehen in src/walnut.css, am Abend gelten dort andere. */
+/** Die Farben stehen in src/walnut.css, nachts gelten dort andere. `dawn…` ist der Himmel vor Sonnenaufgang. */
 const COLORS = {
   fiber: '--wn-print-fiber',
   grain: '--wn-print-grain',
@@ -45,6 +51,12 @@ const COLORS = {
   skyTop: '--wn-print-sky-top',
   skyLow: '--wn-print-sky-low',
   sun: '--wn-print-sun',
+  dawnSky: '--wn-print-dawn-sky',
+  dawnTop: '--wn-print-dawn-top',
+  dawnRed: '--wn-print-dawn-red',
+  dawnLow: '--wn-print-dawn-low',
+  dawnSun: '--wn-print-dawn-sun',
+  dawnHill: '--wn-print-dawn-hill',
   hill: '--wn-print-hill',
   snow: '--wn-print-snow',
   mist: '--wn-print-mist',
@@ -72,6 +84,11 @@ const random = (seed: number) => () => {
   t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
   return ((t ^ (t >>> 14)) >>> 0) / 4294967296
 }
+
+/** Hier steht die Sonne am Tag. Morgens kommt sie erst dort an. */
+const SUN_X = 0.33, SUN_Y = 0.03
+/** Platz und Größe des Vollmonds: in der hohlen Seite der Welle, knapp über dem Berg */
+const MOON_X = 0.38, MOON_Y = 0.0, MOON = 0.25
 
 /** Höhe des Wellenkamms nach dem Ausatmen und nach dem Einatmen */
 const LOW = -0.6
@@ -434,8 +451,8 @@ const SPLASH = (() => {
   return Array.from({ length: 30 }, () => ({ x: 0.4 + 0.45 * r(), go: 0.02 + 0.16 * r(), up: 0.12 + 0.42 * r() * r(), at: 0.36 + 0.14 * r(), long: 0.28 + 0.16 * r(), size: 0.005 + 0.012 * r() ** 2, a: r() * TAU }))
 })()
 
-/** `night` = für abends: dunkles Papier und Mond */
-export function createWave(canvas: HTMLCanvasElement, night: boolean): Wave | null {
+export function createWave(canvas: HTMLCanvasElement, daytime: Daytime): Wave | null {
+  const night = daytime === 'night', dawn = daytime === 'dawn'
   const found = canvas.getContext('2d')
   if (!found) return null
   const c: CanvasRenderingContext2D = found
@@ -456,7 +473,7 @@ export function createWave(canvas: HTMLCanvasElement, night: boolean): Wave | nu
   /** 1 = voll aufgelöst. Kommt ein Gerät nicht mit, zeichnet coarser() ab dem nächsten Bild gröber. */
   let rough = 1
   let W = 0, H = 0, K = 0, R = 0, cx = 0, cy = 0
-  let print: Record<'back' | 'grain' | 'ring' | 'track', HTMLCanvasElement> | null = null
+  let print: (Record<'back' | 'grain' | 'ring' | 'track', HTMLCanvasElement> & { rise: Record<'day' | 'hill' | 'redHill', HTMLCanvasElement> | null }) | null = null
   /** Ende des letzten Haltens, damit der Ring danach verblassen kann */
   let held = -9
   /** Nur bei „Bewegung reduzieren": das letzte Bild vor dem Wechsel des Abschnitts */
@@ -476,7 +493,7 @@ export function createWave(canvas: HTMLCanvasElement, night: boolean): Wave | nu
     const ring = makeRing()
     // Die blasse Spur ist derselbe Strich in der Farbe des Papiers, nur dunkler.
     const [track, g] = sheet(ring.width, ring.height)
-    print = { back: makeBack(), grain: makeGrain(), ring, track }
+    print = { back: makeBack(), grain: makeGrain(), ring, track, rise: dawn ? { day: makeSky(C.sky, C.skyTop, C.dawnLow), hill: makeHill(C.hill), redHill: makeHill(C.dawnHill) } : null }
     g.drawImage(ring, 0, 0)
     g.globalCompositeOperation = 'source-in'
     g.fillStyle = C.track; g.fillRect(0, 0, track.width, track.height)
@@ -491,35 +508,141 @@ export function createWave(canvas: HTMLCanvasElement, night: boolean): Wave | nu
     return [s, g]
   }
 
-  /** Himmel, Gestirn und Berg: einmal gedruckt */
-  function makeBack() {
+  /** Ein Blatt in der Größe der Leinwand, auf dem nur im Fenster gemalt wird */
+  function pane(): [HTMLCanvasElement, CanvasRenderingContext2D] {
     const [s, g] = sheet(canvas.width, canvas.height)
     unit(g)
     g.beginPath(); g.arc(0, 0, 1, 0, TAU); g.clip()
-    g.fillStyle = C.sky; g.fillRect(-1.1, -1.1, 2.2, 2.2)
-    const fade = (y0: number, y1: number, color: string, a: number) => {
-      const q = g.createLinearGradient(0, y0, 0, y1)
-      for (let i = 0; i <= 6; i++) q.addColorStop(i / 6, alpha(color, a * (1 - i / 6) ** 1.6))
-      g.fillStyle = q; g.fillRect(-1.1, Math.min(y0, y1), 2.2, Math.abs(y1 - y0))
-    }
-    fade(1.0, 0.25, C.skyTop, 0.95)
-    fade(-0.62, -0.1, C.skyLow, 0.9)
-    // Sonne oder Mond
-    const disc = g.createLinearGradient(0, 0.2, 0, -0.14)
-    disc.addColorStop(0, C.sun); disc.addColorStop(0.55, C.sun); disc.addColorStop(1, alpha(C.sun, 0.62))
-    g.fillStyle = disc; g.beginPath(); g.arc(0.33, 0.03, 0.165, 0, TAU); g.fill()
-    drawHill(g)
-    // Dunst: lange, rund auslaufende Bänke, wie sie im Holzschnitt die Ferne trennen
-    g.lineCap = 'round'
-    for (const [x0, x1, y, w, a] of [[0.26, 1.02, -0.53, 0.03, 0.9], [-1.2, -0.4, 0.31, 0.034, 0.45], [-0.72, -0.08, 0.262, 0.026, 0.45]]) {
-      g.fillStyle = alpha(C.mist, a)
-      g.beginPath(); stroke(g, Array.from({ length: 11 }, (_, i): Point => [mix(x0, x1, i / 10), y + 0.004 * Math.sin(i)]), (t) => (w / 2) * Math.pow(Math.sin(Math.PI * clamp(t, 0.02, 0.98)), 0.55)); g.fill()
-    }
+    return [s, g]
+  }
+
+  /** Der Hintergrund, einmal gedruckt. Morgens ist es nur der Himmel, weil sich die Sonne davor bewegt. */
+  function makeBack() {
+    if (dawn) return makeDawn()
+    const s = makeSky(C.sky, C.skyTop, C.skyLow), g = s.getContext('2d')
+    if (!g) return s
+    if (night) { drawStars(g); drawMoon(g) } else drawSun(g, SUN_X, SUN_Y, C.sun)
+    g.setTransform(1, 0, 0, 1, 0, 0)
+    g.drawImage(makeHill(C.hill), 0, 0)
     return s
   }
 
+  function makeSky(sky: string, top: string, low: string) {
+    const [s, g] = pane()
+    g.fillStyle = sky; g.fillRect(-1.1, -1.1, 2.2, 2.2)
+    fade(g, 1.0, 0.1, top, 0.95)
+    fade(g, -0.62, -0.1, low, 0.9)
+    if (night) {
+      drawMist(g, -1.2, -0.4, 0.31, 0.034, 0.45)
+      drawMist(g, -0.72, -0.08, 0.262, 0.026, 0.45)
+    } else if (dawn) drawStreaks(g, () => C.foam, C.dawnLow)
+    else drawClouds(g)
+    return s
+  }
+
+  /** Der Himmel, wenn die Sonne kommt: Pflaume, Rot, Orange, Gold, davor Wolkenstreifen, die von unten leuchten */
+  function makeDawn() {
+    const [s, g] = pane()
+    g.fillStyle = C.dawnSky; g.fillRect(-1.1, -1.1, 2.2, 2.2)
+    fade(g, 0.42, -0.3, C.dawnRed, 0.92)
+    fade(g, 0.42, 1.1, C.dawnRed, 0.92)
+    fade(g, 1.05, 0.2, C.dawnTop, 1)
+    fade(g, -0.62, 0.02, C.dawnLow, 1)
+    drawStreaks(g, (y) => blend(C.dawnRed, C.dawnTop, ease(0, 0.6, y) * 0.75), C.dawnLow)
+    return s
+  }
+
+  /** Wolkenstreifen am Morgen, von unten beleuchtet. In beiden Himmeln liegen sie gleich, so färben sie sich nur um. */
+  function drawStreaks(g: CanvasRenderingContext2D, color: (y: number) => string, lit: string) {
+    for (const [x0, x1, y, wide] of [[-1.1, -0.18, 0.47, 0.05], [-0.7, 0.2, 0.41, 0.034], [0.1, 0.98, 0.62, 0.044], [0.44, 1.05, 0.565, 0.03], [-1.1, -0.42, 0.12, 0.036], [-0.86, -0.12, 0.07, 0.024], [0.52, 1.1, 0.2, 0.03]]) {
+      drawMist(g, x0, x1, y, wide, 0.9, color(y))
+      drawMist(g, x0 + 0.05, x1 - 0.07, y - wide * 0.42, wide * 0.42, 0.95, lit)
+    }
+  }
+
+  /** Ein Verlauf wie von Hand gewischt (Bokashi): bei y0 kräftig, bis y1 ausgelaufen */
+  function fade(g: CanvasRenderingContext2D, y0: number, y1: number, color: string, a: number) {
+    const q = g.createLinearGradient(0, y0, 0, y1)
+    for (let i = 0; i <= 6; i++) q.addColorStop(i / 6, alpha(color, a * (1 - i / 6) ** 1.6))
+    g.fillStyle = q; g.fillRect(-1.1, Math.min(y0, y1), 2.2, Math.abs(y1 - y0))
+  }
+
+  /** Wolken am Tag: flache Bänke mit runden Enden, wie sie im Holzschnitt über den Himmel ziehen */
+  function drawClouds(g: CanvasRenderingContext2D) {
+    g.lineCap = 'round'
+    for (const [x, y, size] of [[-0.42, 0.4, 1], [0.5, 0.63, 0.75]]) {
+      const bars = [[-0.6, -0.12, -0.042], [-0.4, 0.22, 0], [-0.16, 0.46, 0.042], [-0.02, 0.24, 0.084]]
+      for (const [grow, color] of [[0.008, C.light], [0, blend(C.foam, C.sky, 0.45)]] as const) {
+        g.strokeStyle = color
+        g.lineWidth = 0.044 * size
+        g.beginPath()
+        for (const [x0, x1, dy] of bars) { g.moveTo(x + x0 * size, y + dy * size - grow); g.lineTo(x + x1 * size, y + dy * size - grow) }
+        g.stroke()
+      }
+    }
+  }
+
+  function drawSun(g: CanvasRenderingContext2D, x: number, y: number, color: string) {
+    const disc = g.createLinearGradient(0, y + 0.17, 0, y - 0.17)
+    disc.addColorStop(0, color); disc.addColorStop(0.55, color); disc.addColorStop(1, alpha(color, 0.62))
+    g.fillStyle = disc; g.beginPath(); g.arc(x, y, 0.165, 0, TAU); g.fill()
+  }
+
+  /** Ein weicher Schein um Sonne oder Mond */
+  function drawGlow(g: CanvasRenderingContext2D, x: number, y: number, from: number, to: number, color: string, a: number) {
+    const q = g.createRadialGradient(x, y, from, x, y, to)
+    for (let i = 0; i <= 6; i++) q.addColorStop(i / 6, alpha(color, a * (1 - i / 6) ** 2))
+    g.fillStyle = q; g.fillRect(-1.1, -1.1, 2.2, 2.2)
+  }
+
+  /** Der Vollmond: groß, hell und mit seinen dunklen Flecken */
+  function drawMoon(g: CanvasRenderingContext2D) {
+    drawGlow(g, MOON_X, MOON_Y, MOON * 0.9, 1.05, C.sun, 0.42)
+    g.save()
+    g.beginPath(); g.arc(MOON_X, MOON_Y, MOON, 0, TAU); g.fillStyle = C.sun; g.fill(); g.clip()
+    // Die Flecken hängen zusammen und sind an den Rändern weich, wie beim echten Mond.
+    for (const [more, a] of [[1.22, 0.1], [1, 0.13], [0.74, 0.1]]) {
+      g.fillStyle = alpha(C.skyLow, a)
+      g.beginPath()
+      for (const [x, y, w, h, turn] of [[-0.36, 0.34, 0.36, 0.27, 0.5], [0.02, 0.4, 0.24, 0.17, -0.1], [0.3, 0.26, 0.23, 0.17, -0.7], [0.5, 0.02, 0.13, 0.2, 0.2], [-0.62, -0.02, 0.24, 0.36, 0.15], [-0.34, -0.3, 0.27, 0.2, -0.3], [-0.12, 0.12, 0.2, 0.13, 0.3]]) {
+        const cx = MOON_X + x * MOON, cy = MOON_Y + y * MOON
+        g.moveTo(cx + w * more * MOON * Math.cos(turn), cy + w * more * MOON * Math.sin(turn))
+        g.ellipse(cx, cy, w * more * MOON, h * more * MOON, turn, 0, TAU)
+      }
+      g.fill()
+    }
+    g.restore()
+  }
+
+  function drawStars(g: CanvasRenderingContext2D) {
+    const r = random(77)
+    for (let i = 0; i < 70; i++) {
+      const x = 2 * r() - 1, y = -0.25 + 1.2 * r(), size = 0.0035 + 0.008 * r() ** 4
+      g.fillStyle = alpha(C.sun, 0.35 + 0.6 * r())
+      // Nahe am Mond überstrahlt er sie.
+      if (Math.hypot(x - MOON_X, y - MOON_Y) < MOON * 1.7) continue
+      g.beginPath(); g.arc(x, y, size, 0, TAU); g.fill()
+    }
+  }
+
+  /** Berg und Dunst, sie liegen vor Sonne und Mond */
+  function makeHill(color: string) {
+    const [s, g] = pane()
+    drawHill(g, color)
+    drawMist(g, 0.26, 1.02, -0.53, 0.03, 0.9)
+    return s
+  }
+
+  /** Dunst: eine lange, rund auslaufende Bank, wie sie im Holzschnitt die Ferne trennt */
+  function drawMist(g: CanvasRenderingContext2D, x0: number, x1: number, y: number, wide: number, a: number, color = C.mist) {
+    g.fillStyle = alpha(color, a)
+    g.beginPath()
+    stroke(g, Array.from({ length: 11 }, (_, i): Point => [mix(x0, x1, i / 10), y + 0.004 * Math.sin(i)]), (t) => (wide / 2) * Math.pow(Math.sin(Math.PI * clamp(t, 0.02, 0.98)), 0.55))
+    g.fill()
+  }
+
   /** Der ferne Berg: hohle Flanken, Schnee, der in Fingern ausläuft */
-  function drawHill(g: CanvasRenderingContext2D) {
+  function drawHill(g: CanvasRenderingContext2D, color: string) {
     const px = 0.62, top = -0.235, foot = -0.68
     const flank = (d: number) => top + (foot - top) * (1 - Math.exp(-Math.max(0, Math.abs(d) - 0.035) * 3.1)) * 1.12
     const edge: Point[] = []
@@ -527,7 +650,7 @@ export function createWave(canvas: HTMLCanvasElement, night: boolean): Wave | nu
       const x = -0.12 + (i / 44) * 1.35
       edge.push([x, flank(x - px) + 0.006 * (noise(x * 22, 7) - 0.5)])
     }
-    g.fillStyle = C.hill
+    g.fillStyle = color
     g.beginPath(); g.moveTo(-0.12, -0.9); edge.forEach(([x, y]) => g.lineTo(x, y)); g.lineTo(1.23, -0.9); g.closePath(); g.fill()
     // Schnee
     const l = edge.filter(([x]) => x > px - 0.2 && x < px + 0.17), low: Point[] = []
@@ -572,6 +695,48 @@ export function createWave(canvas: HTMLCanvasElement, night: boolean): Wave | nu
       g.fillRect(x, y, a * (1 + r() * 2.5), a)
     }
     return s
+  }
+
+  /** Der Sonnenaufgang: Die Sonne steigt hinter dem Meer hervor, und die Dämmerung wird zum Tag. */
+  function drawRise(done: number) {
+    if (!print?.rise) return
+    c.globalAlpha = 0.85 * ease(0.45, 1, done)
+    c.drawImage(print.rise.day, 0, 0)
+    c.globalAlpha = 1
+    c.save()
+    unit(c)
+    c.beginPath(); c.arc(0, 0, 1, 0, TAU); c.clip()
+    const [x, y, color] = sunAt(done)
+    drawGlow(c, x, y, 0.1, 0.8, C.dawnLow, 0.75 * (1 - ease(0.5, 1, done)))
+    drawSun(c, x, y, color)
+    c.restore()
+    // Der Berg glüht im ersten Licht und wird mit dem Tag blau.
+    c.drawImage(print.rise.redHill, 0, 0)
+    c.globalAlpha = ease(0.35, 0.95, done)
+    c.drawImage(print.rise.hill, 0, 0)
+    c.globalAlpha = 1
+  }
+  const sunAt = (done: number): [number, number, string] => [
+    mix(0.16, SUN_X, done),
+    mix(-0.6, SUN_Y, 1 - (1 - done) ** 1.5),
+    blend(C.dawnSun, C.sun, ease(0.2, 1, done)),
+  ]
+
+  /** Das Licht von Sonne oder Mond auf dem Wasser, zu sehen, solange die Welle flach ist */
+  function drawPath({ seconds, done }: WaveState, open: number) {
+    const a = (1 - ease(0.02, 0.3, open)) * (night ? 0.75 : dawn ? 0.8 * (1 - ease(0.55, 1, done)) : 0)
+    if (a < 0.01) return
+    const [x, , color] = dawn ? sunAt(done) : [MOON_X, 0, C.sun]
+    c.globalAlpha = a
+    c.fillStyle = color
+    c.beginPath()
+    for (let i = 0; i < 11; i++) {
+      const y = -0.66 - 0.031 * i, len = (0.1 + 0.017 * i) * (0.75 + 0.25 * Math.sin(seconds * 1.1 + i * 2.3))
+      const mid = x + 0.03 * Math.sin(seconds * 0.7 + i * 1.9)
+      stroke(c, Array.from({ length: 7 }, (_, k): Point => [mid + (k / 6 - 0.5) * 2 * len, y + 0.004 * Math.sin(k + i + seconds * 0.8)]), (t) => (0.007 + 0.0006 * i) * Math.sin(Math.PI * clamp(t, 0.02, 0.98)))
+    }
+    c.fill()
+    c.globalAlpha = 1
   }
 
   const p: Point = [0, 0], q: Point = [0, 0], p2: Point = [0, 0], q2: Point = [0, 0]
@@ -654,6 +819,7 @@ export function createWave(canvas: HTMLCanvasElement, night: boolean): Wave | nu
     c.setTransform(1, 0, 0, 1, 0, 0)
     c.clearRect(0, 0, canvas.width, canvas.height)
     c.drawImage(back, 0, 0)
+    drawRise(state.done)
     c.save()
     unit(c)
     c.beginPath(); c.arc(0, 0, 1, 0, TAU); c.clip()
@@ -661,6 +827,7 @@ export function createWave(canvas: HTMLCanvasElement, night: boolean): Wave | nu
     drawSpray(state, open)
     drawFoam(state, open, falling)
     drawSea(state, open, falling)
+    drawPath(state, open)
     c.restore()
     c.setTransform(1, 0, 0, 1, 0, 0)
     c.drawImage(grain, K * (cx - R), K * (cy - R))
@@ -708,7 +875,7 @@ export function createWave(canvas: HTMLCanvasElement, night: boolean): Wave | nu
       c.fill()
       if (on > 0.01) {
         const half = Math.sqrt(0.985 ** 2 - y * y)
-        c.globalAlpha = 0.7 * on
+        c.globalAlpha = (mine || night ? 0.7 : 1) * on
         c.fillStyle = mine || night ? C.foam : C.line
         c.beginPath()
         stroke(c, Array.from({ length: 13 }, (_, i): Point => [-half + (i / 12) * 2 * half, y]), (t) => 0.0036 * (0.6 + 0.6 * noise(t * 9, 6)))
@@ -1010,6 +1177,10 @@ export function createWave(canvas: HTMLCanvasElement, night: boolean): Wave | nu
     },
   }
 }
+
+/** Mischt zwei Farben (#rrggbb) */
+const blend = (a: string, b: string, t: number) =>
+  '#' + [1, 3, 5].map((i) => Math.round(mix(parseInt(a.slice(i, i + 2), 16), parseInt(b.slice(i, i + 2), 16), t)).toString(16).padStart(2, '0')).join('')
 
 /** Eine Farbe (#rrggbb) mit Deckkraft */
 function alpha(color: string, a: number) {

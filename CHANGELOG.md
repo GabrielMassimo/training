@@ -4,6 +4,14 @@ Alle spürbaren Änderungen an der App, die neuesten oben.
 
 ## 2026-12-23
 
+### Atmen: Sonnenaufgang am Morgen, Vollmond am Abend
+
+- Das Bild richtet sich jetzt nach der Uhrzeit und nicht mehr nach der Übung.
+- Von 5 bis 10 Uhr geht während der Übung die Sonne auf: Sie steigt neben dem Berg aus dem Meer. Der Himmel glüht erst rot, orange und golden, auch der Berg leuchtet rot, dann wird es langsam Tag.
+- Von 10 bis 18 Uhr ist Tag, mit blauem Himmel und gezeichneten Wolken.
+- Ab 18 Uhr ist Nacht: dunkler Bildschirm, Sterne und ein großer Vollmond, dessen Licht auf dem Wasser liegt. Das gilt jetzt für alle vier Übungen.
+- „Gute Nacht" steht am Ende nur noch, wenn es Abend ist und die Übung zum Einschlafen gedacht ist. Deren leiserer Klang bleibt zu jeder Uhrzeit.
+
 ### Atmen: ruhiges Halten, und die Welle bleibt lebendig
 
 - Das Piepen beim Halten ist weg. Mit voller Lunge bleibt der Klang jetzt warm und leise stehen, mit leerer wird es nach einem tiefen Ton still bis auf das Meer. Nichts tickt mehr im Sekundentakt.

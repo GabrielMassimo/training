@@ -22,7 +22,7 @@ export const breathSoundOn = () => switchOn(SEA_SWITCH) || switchOn(TONES_SWITCH
  * Der Klang zu einer Atemübung (src/breathSound.ts). `follow` läuft bei jedem Bild mit und spielt nur
  * dann etwas Neues, wenn ein Abschnitt beginnt, die Übung weitergeht oder der Ton eingeschaltet wurde.
  */
-export function useBreathSound(night: boolean, sea: boolean, tones: boolean) {
+export function useBreathSound(bedtime: boolean, sea: boolean, tones: boolean) {
   const sound = useRef<BreathSound | null>(null)
   const playing = useRef(false)
   /** Der Abschnitt, der gerade zu hören ist */
@@ -58,7 +58,7 @@ export function useBreathSound(night: boolean, sea: boolean, tones: boolean) {
     if (playing.current && heard.current === key) return
     try {
       if (!sound.current) {
-        sound.current = createBreathSound(audio, night)
+        sound.current = createBreathSound(audio, bedtime)
         sound.current.set(wanted.current.sea, wanted.current.tones)
       }
       playing.current = true

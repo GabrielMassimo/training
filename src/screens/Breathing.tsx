@@ -13,11 +13,13 @@ import {
   BREATHS,
   breathMinutes,
   breathSeconds,
+  daytimeAt,
   momentOf,
   partAfter,
   PHASES,
   type Breath,
   type BreathMoment,
+  type Daytime,
 } from '../breathing'
 import { formatDecimal } from '../format'
 import { DrawnCheck, reducedMotion } from '../motion'
@@ -148,23 +150,28 @@ function Switch({
 /** Eine Atemübung mit Abschluss. Sie wird nicht gespeichert. */
 export function BreathRound({ breath, onClose }: { breath: Breath; onClose: () => void }) {
   const [done, setDone] = useState(false)
+  // Gilt für die ganze Übung: Sie wird nicht mittendrin dunkel.
+  const [daytime, setDaytime] = useState(() => daytimeAt(Date.now()))
   const [tones, toggleTones] = useSwitch(TONES_SWITCH)
   const [sea, toggleSea] = useSwitch(SEA_SWITCH)
-  const sound = useBreathSound(breath.night === true, sea, tones)
+  const sound = useBreathSound(breath.bedtime === true, sea, tones)
 
   const again = () => {
     unlockTone()
+    setDaytime(daytimeAt(Date.now()))
     setDone(false)
   }
 
-  const night = breath.night ? ' is-night' : ''
+  const dark = daytime === 'night'
+  const night = dark ? ' is-night' : ''
 
   if (!done) {
     return (
       <main className={`wn wn-stretch wn-breath${night}`}>
-        {breath.night && <DarkStatus />}
+        {dark && <DarkStatus />}
         <Round
           breath={breath}
+          daytime={daytime}
           tones={tones}
           sound={sound}
           onDone={() => {
@@ -184,13 +191,13 @@ export function BreathRound({ breath, onClose }: { breath: Breath; onClose: () =
 
   return (
     <main className={`wn wn-summary wn-br-done${night}`}>
-      {breath.night && <DarkStatus />}
+      {dark && <DarkStatus />}
       <header className="wn-sum-head">
         <div className="wn-sum-mark" aria-hidden="true">
           <DrawnCheck size={30} />
         </div>
         <p className="wn-detail">{breath.name}</p>
-        <h1>{breath.night ? 'Gute Nacht' : 'Geschafft'}</h1>
+        <h1>{breath.bedtime && dark ? 'Gute Nacht' : 'Geschafft'}</h1>
         <p className="wn-detail">
           {breath.rounds} Runden · {shortClock(breathSeconds(breath))} Minuten
         </p>
@@ -238,12 +245,14 @@ function tipOf(breath: Breath, tones: boolean, round: number, phase: number): st
  */
 function Round({
   breath,
+  daytime,
   tones,
   sound,
   onDone,
   children,
 }: {
   breath: Breath
+  daytime: Daytime
   tones: boolean
   sound: ReturnType<typeof useBreathSound>
   onDone: () => void
@@ -277,13 +286,18 @@ function Round({
 
   /** Zeichnet die Welle. null = noch vor dem ersten Atemzug */
   const paint = (moment: BreathMoment | null) => {
+    const seconds = spentMs() / 1000
+    const still = reducedMotion()
+    // Bei „Bewegung reduzieren" rückt die Sonne nur mit jedem Abschnitt weiter.
+    const gone = seconds - BREATH_PREP_SECONDS - (still && moment ? moment.into : 0)
     wave.current?.draw({
-      seconds: spentMs() / 1000,
+      seconds,
+      done: Math.min(1, Math.max(0, gone / total)),
       phase: moment?.phase ?? -1,
       share: moment?.share ?? 0,
       open: moment?.open ?? 0,
       length: moment ? breath.beat[moment.phase] : BREATH_PREP_SECONDS,
-      still: reducedMotion(),
+      still,
     })
   }
 
@@ -353,7 +367,7 @@ function Round({
   // Das ruhige Meer steht schon da, bevor das erste Bild zu sehen ist.
   useLayoutEffect(() => {
     if (!canvas.current) return
-    wave.current = createWave(canvas.current, breath.night === true)
+    wave.current = createWave(canvas.current, daytime)
     repaint()
     // Beim Drehen des iPhones ändert sich die Größe, auch während einer Pause.
     const size = new ResizeObserver(repaint)

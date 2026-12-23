@@ -22,8 +22,23 @@ export interface Breath {
   beat: [number, number, number, number]
   rounds: number
   tip: string
-  /** true = für abends: Der Bildschirm ist dabei dunkel, damit er im Bett nicht blendet. */
-  night?: boolean
+  /** true = zum Einschlafen: Der Klang ist leiser und dunkler. Ob das Bild dunkel ist, bestimmt die Uhr. */
+  bedtime?: boolean
+}
+
+/** Tageszeit im Bild: Sonnenaufgang, heller Tag oder Nacht mit Vollmond */
+export type Daytime = 'dawn' | 'day' | 'night'
+
+/** Ab diesen Stunden beginnen Sonnenaufgang, Tag und Nacht. Sie gelten das ganze Jahr. */
+const DAWN_HOUR = 5
+const DAY_HOUR = 10
+const NIGHT_HOUR = 18
+
+/** Welche Tageszeit das Bild zu diesem Zeitpunkt zeigt */
+export function daytimeAt(ms: number): Daytime {
+  const hour = new Date(ms).getHours()
+  if (hour < DAWN_HOUR || hour >= NIGHT_HOUR) return 'night'
+  return hour < DAY_HOUR ? 'dawn' : 'day'
 }
 
 export const BREATHS: Breath[] = [
@@ -50,7 +65,7 @@ export const BREATHS: Breath[] = [
     beat: [4, 4, 6, 2],
     rounds: 8,
     tip: 'Lass beim Ausatmen Schultern und Kiefer los.',
-    night: true,
+    bedtime: true,
   },
   {
     id: 'atem-478',
@@ -59,7 +74,7 @@ export const BREATHS: Breath[] = [
     beat: [4, 7, 8, 0],
     rounds: 4,
     tip: 'Durch die Nase ein, durch den Mund hörbar aus.',
-    night: true,
+    bedtime: true,
   },
 ]
 

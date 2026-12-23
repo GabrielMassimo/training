@@ -222,8 +222,8 @@ function jarOf(audio: BaseAudioContext): AudioBuffer {
   return buffer
 }
 
-/** `night` = für abends: leiser und dunkler, und von Atemzug zu Atemzug noch etwas leiser */
-export function createBreathSound(audio: BaseAudioContext, night: boolean): BreathSound {
+/** `bedtime` = zum Einschlafen, zu jeder Uhrzeit: leiser und dunkler, und von Atemzug zu Atemzug noch etwas leiser */
+export function createBreathSound(audio: BaseAudioContext, bedtime: boolean): BreathSound {
   const gainInto = (target: AudioNode, start: number) => {
     const node = audio.createGain()
     node.connect(target)
@@ -240,7 +240,7 @@ export function createBreathSound(audio: BaseAudioContext, night: boolean): Brea
   const master = gainInto(audio.destination, 0)
   const seaBus = gainInto(master.node, 0)
   const toneBus = gainInto(master.node, 0)
-  /** Wird abends mit jedem Atemzug etwas leiser */
+  /** Wird bei den Übungen zum Einschlafen mit jedem Atemzug etwas leiser */
   const tired = gainInto(toneBus.node, 1)
 
   // Der Akkord: Jeder Ton besteht aus zwei fast gleichen Schwingungen, das gibt ein ruhiges Schimmern. Der
@@ -304,8 +304,8 @@ export function createBreathSound(audio: BaseAudioContext, night: boolean): Brea
    * machen, sonst wird daraus wieder ein Signal. Die Oktave darüber trägt ihn auf dem kleinen Lautsprecher.
    */
   const soft = (at: number, pitch: number, level: number, fade: number) => {
-    const loud = 0.075 * level * (night ? 0.5 : 1)
-    const attack = night ? 0.07 : 0.05
+    const loud = 0.075 * level * (bedtime ? 0.5 : 1)
+    const attack = bedtime ? 0.07 : 0.05
     for (const [ratio, share, length] of [[1, 1, 1], [2, pitch < 300 ? 0.4 : 0.14, 0.6], [3, 0.05, 0.35]]) {
       strike(at, pitch * ratio, loud * share, attack, fade * length, true)
     }
@@ -313,8 +313,8 @@ export function createBreathSound(audio: BaseAudioContext, night: boolean): Brea
 
   /** Eine Klangschale: Teiltöne wie gemessen, je zwei dicht beieinander, damit sie langsam schwebt */
   const bowl = (at: number, pitch: number, level: number) => {
-    const loud = 0.06 * level * (night ? 0.5 : 1)
-    const attack = night ? 0.03 : 0.014
+    const loud = 0.06 * level * (bedtime ? 0.5 : 1)
+    const attack = bedtime ? 0.03 : 0.014
     for (const [ratio, share, fade, beat] of [[1, 1, 1.16, 0.8], [2.662, 0.6, 0.87, 1.2], [4.838, 0.16, 0.43, 0], [7.516, 0.03, 0.2, 0]]) {
       strike(at, pitch * ratio, loud * share, attack, fade, ratio < 3)
       if (beat) strike(at, pitch * ratio + beat, loud * share * 0.35, attack, fade, false)
@@ -381,7 +381,7 @@ export function createBreathSound(audio: BaseAudioContext, night: boolean): Brea
     const level = CHORD[i][1]
     return [[at, comes ? 0 : level], [at + seconds, comes ? level : 0]]
   }
-  const bright = (hertz: number) => (night ? Math.min(1500, hertz * 0.75) : hertz)
+  const bright = (hertz: number) => (bedtime ? Math.min(1500, hertz * 0.75) : hertz)
 
   const play = (step: Step) => {
     const { part, length, into, round, next } = step
@@ -393,13 +393,13 @@ export function createBreathSound(audio: BaseAudioContext, night: boolean): Brea
     const late = (second: number) => second < into - 0.15
 
     master.dial([[0, 1]])
-    tired.dial([[0, night ? db(-0.4 * round) : 1]], 0, 1)
+    tired.dial([[0, bedtime ? db(-0.4 * round) : 1]], 0, 1)
     leaveWave?.(part === 'full' || part === 'empty' ? 1.5 : 0.7)
     leaveWave = null
 
     const steps = (length - 1) / 4
     const chord = (level: Curve, tone: Curve, soft: number) => {
-      const loud = 0.07 * (night ? 0.5 : 1)
+      const loud = 0.07 * (bedtime ? 0.5 : 1)
       chordLevel.dial(level.map(([second, value]) => [second, value * loud]), into, soft)
       chordTone.dial(tone.map(([second, hertz]) => [second, bright(hertz)]), into, soft)
     }
@@ -417,7 +417,7 @@ export function createBreathSound(audio: BaseAudioContext, night: boolean): Brea
       voices.forEach((dial, i) => dial(change(i, Math.max(0, i - 1) * steps, i < 2 ? 0.4 : fade, true), into, 0.12))
       // Kommt gleich der nächste Atemzug, gibt der Akkord kurz nach, damit man die zwei Töne davor hört.
       const last: Curve = next === 'out' ? [[length - 2, 0.8], [length - 1.1, 0.3], [length, 0.3]] : [[length, 0.95]]
-      chord([[0, night ? 0.12 : 0.06], [night ? 0.3 : 0.4, night ? 0.45 : 0.25], ...last], [[0, 700], [length, 2200]], 0.12)
+      chord([[0, bedtime ? 0.12 : 0.06], [bedtime ? 0.3 : 0.4, bedtime ? 0.45 : 0.25], ...last], [[0, 700], [length, 2200]], 0.12)
       water([[0, db(-22)], [length, db(-24)]], into)
       if (samples) {
         const pick = round % samples.swells.length
@@ -426,7 +426,7 @@ export function createBreathSound(audio: BaseAudioContext, night: boolean): Brea
           samples.swells[pick],
           top - length,
           step,
-          [[0, -27], [length * 0.25, -20], [length * 0.5, -13], [length * 0.75, night ? -10 : -7], [length, night ? -7 : -3]],
+          [[0, -27], [length * 0.25, -20], [length * 0.5, -13], [length * 0.75, bedtime ? -10 : -7], [length, bedtime ? -7 : -3]],
           [[0, 450], [length * 0.6, 1300], [length, 3600]],
         )
       }
@@ -438,7 +438,7 @@ export function createBreathSound(audio: BaseAudioContext, night: boolean): Brea
         else dial([[0, CHORD[i][1]], [1.1, REST.includes(i) ? CHORD[i][1] : 0]], into, 0.5)
       })
       // Der Akkord sinkt zurück und bleibt liegen: Die Lunge ist voll. Zum Schluss lässt er los.
-      const rest = night ? 0.56 : 0.48
+      const rest = bedtime ? 0.56 : 0.48
       const lets = Math.max(1.3, length - 1.2)
       chord([[0, 0.9], [0.3, 0.55], [1.2, rest], [lets, rest], [length, rest * 0.4]], [[0, 2000], [1.2, 850]], 0.12)
       if (!late(0)) soft(at(Math.max(into, 0.01)), SOFT_FULL, 1, 0.9)
@@ -460,17 +460,17 @@ export function createBreathSound(audio: BaseAudioContext, night: boolean): Brea
       if (samples) {
         // Nur Wellen, die bis zum Ende des Ausatmens reichen
         const long = samples.waves.filter((buffer) => buffer.duration > length + 2 * EDGE + 0.4)
-        // Abends bricht die Welle weicher.
-        const rise = night ? 0.9 : 0.45
+        // Zum Einschlafen bricht die Welle weicher.
+        const rise = bedtime ? 0.9 : 0.45
         const buffer = (long.length ? long : samples.waves)[round % (long.length || samples.waves.length)]
         wave(
           buffer,
           EDGE,
           step,
-          night
+          bedtime
             ? [[0, -18], [rise, -6], [length * 0.25, -7], [length * 0.45, -11], [length * 0.75, -17], [length, -24]]
             : [[0, -14], [rise, 0], [length * 0.25, -1.5], [length * 0.45, -8], [length * 0.75, -15], [length, -24]],
-          [[0, night ? 2500 : 5000], [rise, night ? 6000 : 9000], [length * 0.5, night ? 4500 : 6000], [length, 2600]],
+          [[0, bedtime ? 2500 : 5000], [rise, bedtime ? 6000 : 9000], [length * 0.5, bedtime ? 4500 : 6000], [length, 2600]],
         )
       }
     }
@@ -508,7 +508,7 @@ export function createBreathSound(audio: BaseAudioContext, night: boolean): Brea
       // Beim ersten Mal schnell, sonst fehlt der Schale zum Start der Anschlag.
       const soft = opened ? 0.6 : 0.08
       opened = true
-      seaBus.dial([[0, sea ? SEA * (night ? 0.7 : 1) : 0]], 0, soft)
+      seaBus.dial([[0, sea ? SEA * (bedtime ? 0.7 : 1) : 0]], 0, soft)
       toneBus.dial([[0, tones ? TONES : 0]], 0, soft)
     },
     end() {
