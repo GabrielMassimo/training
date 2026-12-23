@@ -228,3 +228,53 @@ Aufbau, damit der Text der App darüber passt:
 
 Format: quadratisch, mindestens 1254 × 1254 Pixel, fotorealistisch, ohne Rahmen und ohne Text.
 ```
+
+## Neues Bild für die Startseite (Dezember 2026)
+
+Das heutige Foto wirkt zu sehr nach Fitnessstudio. Gesucht ist ein Mittelding: ein stiller Raum mit Blick in die Natur und nur einem einzigen Gerät. Schick beide Prompts in derselben Unterhaltung, damit die Bilder zusammenpassen. Lade die Ergebnisse ohne Text und ohne Rahmen hier hoch.
+
+### Oberkörper
+
+```text
+Erstelle ein fotorealistisches, quadratisches Bild (mindestens 1254 × 1254 Pixel) für die
+Startseite meiner ruhigen, hochwertigen Trainings-App.
+
+Motiv: ein stiller, fast leerer Raum in einem Haus am Hang. Warmes Nussbaumholz an Boden und
+Wand, eine breite Fensterfront. Draußen sanfte, bewaldete Hügelketten, die hintereinander im
+Morgendunst verschwinden, in vier bis fünf Ebenen. Im Raum steht nur eine schlichte, niedrige
+Bank mit hellem Lederbezug, daneben am Boden ein einziges Paar kleiner Hanteln. Sonst nichts.
+
+Stimmung: früher Morgen, ruhig, aufgeräumt, wie ein Bild aus einem Architekturmagazin. Man möchte
+dort in Ruhe trainieren. Kein Fitnessstudio, kein Leistungssport, keine Werbung.
+
+Licht und Farben: weiches, diffuses Licht von links durchs Fenster, sanfte Schatten. Gedämpfte
+Farben: Nussbraun, Sand, Elfenbein, etwas Salbeigrün in den Hügeln. Kein kräftiges Orange, keine
+harten Lichtstreifen, wenig Glanz.
+
+Aufbau, wichtig für die Schrift in der App:
+- Kamera auf Augenhöhe, gerade, ruhiger Blick, viel freie Fläche.
+- Die Hügel liegen in der oberen Bildhälfte, die Bank steht rechts, knapp unter der Mitte.
+- Das untere linke Viertel ist ruhiger, dunkler Holzboden ohne Gegenstände. Dort steht später
+  ein großer heller Titel.
+- Der obere Rand ist ruhig und etwas dunkler. Dort stehen Datum und Uhrzeit.
+- Das unterste Siebtel darf nichts Wichtiges zeigen, es geht in die App über.
+
+Nicht im Bild: Menschen, Text, Logos, Uhren, Spiegel, Hantelregale, Maschinen, Bildschirme,
+Neonlicht, asiatische Dekoration, schneebedeckte Einzelberge.
+```
+
+### Unterkörper
+
+```text
+Erstelle das passende zweite Bild: derselbe Raum, dasselbe Holz, dasselbe Fenster, dieselben
+Hügel, dasselbe Format und dieselben Farben. Es soll aussehen wie am selben Morgen aufgenommen,
+nur eine Stunde später: Der Dunst ist lichter, das Licht etwas wärmer.
+
+Die Kamera schaut aus einem anderen Winkel in den Raum. Statt der Bank liegt rechts, knapp unter
+der Mitte, eine schlichte helle Matte, daneben steht eine einzige Kugelhantel aus dunklem Metall.
+Sonst ist der Raum leer.
+
+Alle anderen Vorgaben gelten weiter: unten links ruhiger dunkler Holzboden für den Titel, oben
+ruhig und etwas dunkler, im untersten Siebtel nichts Wichtiges. Keine Menschen, kein Text, keine
+Logos, keine Maschinen, keine Regale.
+```
