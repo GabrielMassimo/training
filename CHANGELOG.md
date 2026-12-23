@@ -2,6 +2,66 @@
 
 Alle spürbaren Änderungen an der App, die neuesten oben.
 
+## 2026-12-24
+
+Große Überarbeitung über Nacht. Der Stand davor ist unter `stand-2026-12-23` festgehalten.
+
+### Dein Baum
+
+- Oben im Verlauf steht jetzt ein kleiner Bonsai in einer Schale, in 3D und mit dem Finger drehbar. Er wächst mit jedem Training: Am Anfang ist er ein Keim, nach und nach wird daraus ein alter Baum.
+- Jedes Training mit einem neuen Bestwert lässt ihn blühen.
+- Nach dem Training siehst du in der Zusammenfassung zu, wie der neue Trieb wächst.
+- Darunter steht, wie weit er ist und wie viele Trainings bis zur nächsten Stufe fehlen.
+- Er geht mit den Jahreszeiten: im Winter liegt etwas Schnee auf ihm, im Frühling ist das Laub hell, im Herbst werden einzelne Blätter kupfern.
+
+### Startseite: Das Foto lebt
+
+- Das Studiofoto bleibt, aber es bewegt sich leise: Die Zweige am Fenster schwanken, Sonnenflecken wandern über Wand und Boden, im Licht schweben ein paar Staubkörner.
+- Morgens hängt draußen Dunst, abends ist es dunkel und die Lichtleiste beleuchtet die Holzwand. Tagsüber ist es das Bild, das du kennst. Wechselt die Tageszeit, während die App offen ist, geht das Licht sanft über.
+
+### Training: Sätze zählen und Pause stoppen
+
+- Auf der offenen Übung zählt „Satz fertig" deine Sätze mit, jeder als Pinselstrich. Das ist freiwillig, eintragen kannst du wie bisher.
+- Vergisst du nach gezählten Sätzen das Abhaken, geht nichts verloren: Beim Beenden wird die Übung mitgespeichert.
+- Danach läuft unten die Pause: Ein Pinselkreis schließt sich, am Ende kommt ein weicher Doppelton. Mit −15 und +15 stellst du die Länge ein, die App merkt sie sich.
+- Hast du dich vertippt, nimmt ein Tipp auf die Striche den letzten Satz zurück und seine Pause gleich mit.
+- Unter dem Namen steht, welche Muskeln die Übung trainiert.
+- Hast du dreimal in Folge dasselbe Gewicht bewegt, schlägt die App den nächsten Schritt vor. Ein Tipp übernimmt ihn, sonst ändert sich nichts.
+- Im Verlauf steht unter der Übung, wie viele Sätze es waren.
+
+### Statistik: trainierte Muskeln
+
+- Oben steht jetzt eine gezeichnete 3D-Figur. Grün getuscht ist, was du in den letzten sieben Tagen trainiert hast. Daneben steht für jeden Bereich, wann er zuletzt dran war. Ein Tipp auf einen Bereich dreht die Figur dorthin, mit dem Finger kannst du sie auch selbst drehen.
+- Auf der Seite einer einzelnen Übung macht eine Figur die Bewegung vor.
+- Über den Übungen steht, um wie viel Prozent deine Gewichte im Schnitt gestiegen sind.
+- Die Linien in den Diagrammen sind weicher gezeichnet, mit einem Hauch Salbeigrün darunter.
+
+### Dehnen: drei Runden und vier neue Übungen
+
+- Statt einer Runde gibt es drei zur Auswahl: die bisherige Abendrunde, „Rücken und Brust" und „Beine und Hüfte". Was zu deinem Training von heute passt, steht oben.
+- Neu sind der herabschauende Hund, die Kobra, der Schmetterling und die Drehung im Liegen, alle mit der 3D-Figur.
+- In der Auswahl zeigt eine kleine Skizze jede Übung.
+- Bei „Gesäß im Liegen" klappt das Bein der Figur auf dem Weg in die Dehnung nicht mehr um, und der Kopf liegt auf der Matte.
+- Im Kalender steht ein kurzer Strich an Tagen, an denen du gedehnt hast.
+
+### Übungen: 16 neue, und neu gezeichnete Figuren
+
+- Neu im Repertoire sind unter anderem Kurzhanteldrücken, Langhantelrudern, Schulterpresse, Scottcurls, Russischer Twist, Bulgarische Kniebeugen und Rumänisches Kreuzheben. Jede hat drei Tipps.
+- Unterarmstütz und Seitstütz werden nach Zeit festgehalten. Auch eigene Übungen können jetzt eine Zeit in Sekunden festhalten.
+- Die Strichfiguren sind gezeichneten Körpern gewichen, mit feiner Schraffur wie bei einem alten Stich und im Training größer als bisher. An ihnen leuchtet, was die Übung trainiert.
+
+### Daten sichern und wieder einlesen
+
+- Eine Sicherungsdatei lässt sich jetzt auch einlesen, zum Beispiel auf einem neuen iPhone. Dabei geht nichts verloren: Was neuer ist, bleibt, und nichts steht doppelt da.
+- Liegt die letzte Sicherung mehr als 30 Tage zurück, steht das klein am Ende der Startseite.
+
+### Kleinigkeiten
+
+- „Geschafft" beginnt mit einem Pinselkreis, der sich um den Haken zieht.
+- Einzelansichten schieben sich beim Öffnen von rechts herein und beim Schließen wieder zurück.
+- Atmen am Morgen: In Chrome und Edge konnte der Himmel hinter der Welle verschwinden. Das ist behoben.
+- Beim Verstellen eines Gewichts und beim Abhaken gibt es einen leisen Tick unter dem Finger, falls das iPhone das kann.
+
 ## 2026-12-23
 
 ### Startseite: sanfte Hügel statt Linien
