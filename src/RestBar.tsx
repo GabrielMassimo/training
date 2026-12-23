@@ -13,7 +13,8 @@ import { useAwake } from './useAwake'
 
 export interface Rest {
   sessionId: string
-  /** Nach dem wievielten Satz die Pause begonnen hat */
+  exerciseId: string
+  /** Nach dem wievielten Satz dieser Übung die Pause begonnen hat */
   set: number
   startedAt: number
   endsAt: number
@@ -67,16 +68,19 @@ function running(sessionId: string): Rest | null {
 /** Die Pausenuhr eines Trainings. `start` direkt in einem Tipp aufrufen, sonst bleibt das iPhone still. */
 export function useRest(sessionId: string) {
   const [rest, setRest] = useState(() => running(sessionId))
+  /** Die Pause davor, falls sich der letzte Satz als Versehen herausstellt */
+  const before = useRef<Rest | null>(null)
 
   const keep = (next: Rest | null) => {
     write(RUNNING, next ? JSON.stringify(next) : null)
     setRest(next)
   }
 
-  const start = (set: number) => {
+  const start = (exerciseId: string, set: number) => {
     unlockTone()
     const now = Date.now()
-    keep({ sessionId, set, startedAt: now, endsAt: now + lastLength() * 1000 })
+    before.current = rest
+    keep({ sessionId, exerciseId, set, startedAt: now, endsAt: now + lastLength() * 1000 })
   }
 
   /** Verlängert oder verkürzt die Pause. Die neue Länge gilt auch für die nächste. */
@@ -94,7 +98,16 @@ export function useRest(sessionId: string) {
     releaseTone()
   }
 
-  return { rest, start, shift, stop }
+  /** Dieser Satz ist zurückgenommen: Es gilt wieder die Pause davor, falls sie noch läuft. */
+  const undo = (exerciseId: string, set: number) => {
+    if (rest?.exerciseId !== exerciseId || rest.set !== set) return
+    const last = before.current
+    before.current = null
+    if (last && last.endsAt > Date.now()) keep(last)
+    else stop()
+  }
+
+  return { rest, start, shift, stop, undo }
 }
 
 /** Sekunden als 1:05 */
@@ -128,11 +141,7 @@ export function RestBar({ rest, onShift, onStop }: Props) {
       // Wer erst später zurückkommt, braucht keinen Ton mehr.
       if (!rang && now - rest.endsAt < 1500 && document.visibilityState === 'visible') playTone('rest')
       rang = true
-      // Ganz unten auf der Seite nicht von selbst schließen: Die Seite würde kürzer, und „Erledigt" rutschte dorthin,
-      // wo eben noch „Workout beenden" war.
-      const page = document.documentElement
-      const atEnd = window.scrollY > 0 && window.scrollY + window.innerHeight > page.scrollHeight - 120
-      if (now - rest.endsAt > OVER_MS && !atEnd) stop.current()
+      if (now - rest.endsAt > OVER_MS) stop.current()
     }
     tick()
     const id = window.setInterval(tick, 100)

@@ -39,7 +39,10 @@ export function Workout({ session, fresh, onFinish, onDiscard }: Props) {
   )
   // Wo das Gewicht seit mehreren Trainings gleich ist. Ändert sich während des Trainings nicht.
   const plateaus = useLiveQuery(() => loadPlateaus(session.workout), [session.workout])
-  const { rest, start, shift, stop } = useRest(session.id)
+  const { rest, start, shift, stop, undo } = useRest(session.id)
+  // Ab der ersten Pause bleibt der Platz ihrer Leiste frei, siehe .wn-rest-gap.
+  const paused = useRef(false)
+  if (rest) paused.current = true
   // undefined = die App klappt automatisch die nächste offene Übung auf
   const [picked, setPicked] = useState<string | null | undefined>(undefined)
   const [ending, setEnding] = useState(false)
@@ -120,8 +123,8 @@ export function Workout({ session, fresh, onFinish, onDiscard }: Props) {
                     entry={entryOf.get(ex.id)}
                     active={open}
                     plateau={plateaus?.get(ex.id) ?? 0}
-                    onSet={start}
-                    onUndo={stop}
+                    onSet={(set) => start(ex.id, set)}
+                    onUndo={(set) => undo(ex.id, set)}
                     onCollapse={() => setPicked(null)}
                     onDone={() => setPicked(undefined)}
                   />
@@ -141,7 +144,11 @@ export function Workout({ session, fresh, onFinish, onDiscard }: Props) {
         </footer>
       </Glide>
 
-      {rest && <RestBar rest={rest} onShift={shift} onStop={stop} />}
+      {rest ? (
+        <RestBar rest={rest} onShift={shift} onStop={stop} />
+      ) : (
+        paused.current && <div className="wn-rest-gap" aria-hidden="true" />
+      )}
 
       {/* Die Abfrage liegt über dem Training. Übung, Gewicht und Scrollstand bleiben darunter stehen. */}
       {ending && (
@@ -288,8 +295,8 @@ function ExerciseCard({
   plateau: number
   /** Ein Satz ist fertig, die Pause beginnt. Bekommt die Nummer des Satzes. */
   onSet: (set: number) => void
-  /** Ein Satz ist zurückgenommen, dann braucht es auch seine Pause nicht mehr. */
-  onUndo: () => void
+  /** Der Satz mit dieser Nummer ist zurückgenommen, dann braucht es auch seine Pause nicht mehr. */
+  onUndo: (set: number) => void
   onCollapse: () => void
   onDone: () => void
 }) {
@@ -451,7 +458,7 @@ function ExerciseCard({
             type="button"
             className="wn-wk-tally"
             onClick={() => {
-              onUndo()
+              onUndo(sets)
               void countSet(session, exercise, -1)
             }}
             aria-label={`${formatSets(sets)}. Tippen, um einen zurückzunehmen.`}

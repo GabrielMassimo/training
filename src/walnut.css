@@ -2147,7 +2147,14 @@ html:has(.wn-dialog[open]) {
  */
 /* Wer mit der Tastatur weitergeht, soll die Übung mit dem Fokus nicht hinter der Leiste suchen. */
 html:has(.wn-rest) {
-  scroll-padding-bottom: 130px;
+  scroll-padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 96px);
+}
+
+/* Hält den Platz der Leiste frei, wenn sie verschwindet. Sonst rutschte „Erledigt" am Seitenende dorthin, wo eben noch
+   „Workout beenden" war. */
+.wn-rest-gap {
+  flex: none;
+  height: 81px;
 }
 
 .wn-rest {
