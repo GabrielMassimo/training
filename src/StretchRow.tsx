@@ -1,5 +1,5 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { daysSince, formatLastTime } from './format'
+import { daysSince, formatLastTime, startOfDay } from './format'
 import { Hills } from './Hills'
 import { DrawnCheck } from './motion'
 import { loadLastStretch, loadToday } from './queries'
@@ -16,7 +16,8 @@ interface Props {
 export function StretchRow({ onOpen }: Props) {
   // undefined = wird noch geladen, null = noch nie gedehnt
   const last = useLiveQuery(loadLastStretch, [])
-  const trained = useLiveQuery(loadToday, [])
+  // Bleibt die App über Nacht offen, wird am neuen Tag neu gefragt.
+  const trained = useLiveQuery(loadToday, [startOfDay(Date.now())])
   if (last === undefined || trained === undefined) return null
 
   const now = Date.now()

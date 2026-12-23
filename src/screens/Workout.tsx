@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Minus, Plus } from 'lucide-react'
 import { db, WORKOUT_NAMES, type Entry, type Exercise, type Session, type Unit } from '../db'
-import { adjustWeight, countSet, cycleStep, MAX_SETS, setDone, setWeight } from '../actions'
+import { adjustWeight, countSet, cycleStep, isTrained, MAX_SETS, setDone, setWeight } from '../actions'
 import { loadExercises, loadPlateaus } from '../queries'
 import { Dialog } from '../Dialog'
 import { Tally } from '../Enso'
@@ -51,6 +51,9 @@ export function Workout({ session, fresh, onFinish, onDiscard }: Props) {
 
   const entryOf = new Map(entries.map((e) => [e.exerciseId, e]))
   const doneCount = entries.filter((e) => e.done).length
+  // Gezählte Sätze gelten auch dann, wenn das Abhaken vergessen wurde.
+  const countedCount = entries.filter((e) => !e.done && isTrained(e)).length
+  const saves = doneCount + countedCount > 0
   const nextOpen = exercises.find((ex) => !entryOf.get(ex.id)?.done)
   const openId = picked === undefined ? (nextOpen?.id ?? null) : picked
 
@@ -143,16 +146,23 @@ export function Workout({ session, fresh, onFinish, onDiscard }: Props) {
       {ending && (
         <Dialog
           sheet
-          title={doneCount > 0 ? 'Workout beenden?' : 'Noch nichts erledigt'}
+          title={saves ? 'Workout beenden?' : 'Noch nichts erledigt'}
           onClose={() => setEnding(false)}
         >
           <p>
-            {doneCount > 0
+            {saves
               ? `${doneCount} von ${exercises.length} Übungen erledigt`
               : 'Ohne erledigte Übung wird nichts gespeichert.'}
           </p>
+          {countedCount > 0 && (
+            <p>
+              {countedCount === 1
+                ? 'Eine Übung mit gezählten Sätzen wird mitgespeichert.'
+                : `${countedCount} Übungen mit gezählten Sätzen werden mitgespeichert.`}
+            </p>
+          )}
           <div className="wn-dialog__actions">
-            {doneCount > 0 && (
+            {saves && (
               <button type="button" className="wn-primary" onClick={finish}>
                 Beenden und speichern
               </button>
@@ -285,6 +295,9 @@ function ExerciseCard({
   const sets = entry?.sets ?? 0
   const valueRef = useRoll<HTMLSpanElement>(weight)
 
+  /** Eben eingetippt. Bis der Wert aus der Datenbank zurückkommt, zeigt der Bildschirm noch den alten. */
+  const typed = useRef(false)
+
   // Eine zugeklappte Karte merkt sich keine offene Eingabe.
   useEffect(() => {
     if (!active) setEditing(false)
@@ -305,7 +318,10 @@ function ExerciseCard({
 
   const commit = (text: string) => {
     const value = parseAmount(text, exercise.unit)
-    if (value !== null) void setWeight(session, exercise, value)
+    if (value !== null) {
+      typed.current = true
+      void setWeight(session, exercise, value)
+    }
     setEditing(false)
   }
 
@@ -321,7 +337,7 @@ function ExerciseCard({
   }
 
   const finishSet = () => {
-    if (weight === null) {
+    if (weight === null && !typed.current) {
       setEditing(true)
       return
     }

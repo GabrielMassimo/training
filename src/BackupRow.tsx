@@ -61,7 +61,7 @@ export function BackupRow({ trained }: { trained: boolean }) {
     setBusy(true)
     try {
       const added = await applyBackup(found)
-      setNote(added > 0 ? `Eingelesen, ${trainings(added)} neu dabei` : 'Eingelesen, alles war schon da')
+      setNote(added > 0 ? `Eingelesen, ${trainings(added)} neu dabei` : 'Eingelesen, keine neuen Trainings')
       setOpen(false)
     } catch (problem) {
       console.error(problem)

@@ -3,7 +3,7 @@
 // Der Weg `s`: 0 = auf dem Rücken, Füße aufgestellt, 1 = der linke Knöchel liegt auf dem rechten
 // Oberschenkel, 2 = die Hände halten den Oberschenkel, 3 = beide Beine zur Brust gezogen.
 
-import { add, clamp01, ease, lerpV, qMul, qRot, slerp, sub, turn, unit, type Vec } from './math.ts'
+import { add, clamp01, dot, ease, lerpV, mul, qMul, qRot, slerp, sub, turn, unit, type Vec } from './math.ts'
 import { forSide, hand, holding, line, MAT, ON, track, X, Y, type Motion, type Side } from './motion.ts'
 import { JOINT, setBody, SHIN, THIGH, type Body, type Pose } from './rig.ts'
 
@@ -38,8 +38,9 @@ function body(s: number, breath: number): Body {
       spine: turn(X, line([[0, 0], [2, 1], [3, 5]], s)),
       chest: turn(X, line([[0, 0], [2, 0], [3, 1]], s) - 0.8 * breath),
       hem: turn(X, -line([[0, 0], [1, 12], [2, 34], [3, 40]], s)),
-      neck: turn(X, 3),
-      head: turn(X, 5),
+      // Der Hinterkopf liegt auf der Matte.
+      neck: turn(X, -10),
+      head: turn(X, 11),
       clavL: turn(Y, -9 * ease(1, 2, s)),
       clavR: turn(Y, 9 * ease(1, 2, s)),
     },
@@ -62,7 +63,10 @@ function body(s: number, breath: number): Body {
   const mid = add(lerpV(start, rest, 0.55), [0.16, 0.14, 0.06])
   pose.legs.L.ankle = track([[0, start], [0.5, mid], [1, rest]], go)
   const outward = add(qRot(t.q, [0.25, -0.35, 0.0]), [1, 0.15, 0])
-  pose.legs.L.pole = lerpV([0.1, 1, 0.2], unit(outward), ease(0.1, 0.8, s))
+  // Die Richtung des Knies steht immer quer zum Bein. Fiele sie mit dem Oberschenkel zusammen, drehte sich das Bein um.
+  const along = unit(sub(pose.legs.L.ankle, hip('L')))
+  const knee = lerpV([0.1, 1, 0.2], unit(outward), ease(0.1, 0.8, s))
+  pose.legs.L.pole = sub(knee, mul(along, dot(knee, along)))
   bare = setBody(pose)
   pose.legs.L.foot = slerp(flat, qMul(bare.shinL.q, turn(X, 14)), ease(0.02, 0.3, s))
 

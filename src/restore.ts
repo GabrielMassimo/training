@@ -138,6 +138,26 @@ function newer<T extends Stored>(here: T[], there: T[]): T[] {
   return there.filter((row) => row.updatedAt > (own.get(row.id) ?? -Infinity))
 }
 
+const seeds = new Map(seedExercises(0).map((ex) => [ex.id, ex]))
+
+/**
+ * Steht die Übung noch genau so da, wie die App sie angelegt hat? Das Gewicht zählt dabei nicht, es kommt am
+ * Ende aus dem jüngsten Training.
+ */
+function isUntouched(ex: Exercise): boolean {
+  const seed = seeds.get(ex.id)
+  return (
+    seed !== undefined &&
+    !ex.removedAt &&
+    ex.name === seed.name &&
+    ex.workout === seed.workout &&
+    ex.position === seed.position &&
+    ex.step === seed.step &&
+    ex.setting === seed.setting &&
+    ex.tips.join('\n') === seed.tips.join('\n')
+  )
+}
+
 /**
  * Übernimmt eine geprüfte Sicherung. Alles oder nichts: Geht unterwegs etwas schief, bleibt das Gerät,
  * wie es war. Gibt zurück, wie viele Trainings dazugekommen sind.
@@ -160,7 +180,9 @@ export async function applyBackup(backup: Backup): Promise<number> {
       await db.exercises.bulkDelete(seedExercises(0).map((ex) => ex.id))
       await db.exercises.bulkPut(backup.exercises)
     } else {
-      await db.exercises.bulkPut(newer(exercises, backup.exercises))
+      // Startübungen, an denen hier niemand etwas geändert hat, sind nur scheinbar jünger als die Sicherung.
+      const changed = exercises.filter((ex) => !isUntouched(ex))
+      await db.exercises.bulkPut(newer(changed, backup.exercises))
     }
     await db.sessions.bulkPut(newer(sessions, backup.sessions))
     await db.entries.bulkPut(newer(entries, backup.entries))

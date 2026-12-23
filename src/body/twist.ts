@@ -30,9 +30,10 @@ function body(s: number, breath: number): Body {
     sub(CHEST, qRot(spine, sub(JOINT.chest, JOINT.spine))),
     qRot(pelvis, sub(JOINT.spine, JOINT.pelvis)),
   )
-  const look = line([[1, 0], [1.4, 14], [2, 52]], s)
-  const neck = lying(-look * 0.4, 3)
-  const head = lying(-look, 8)
+  const look = line([[1, 0], [1.4, 8], [2, 28]], s)
+  // Der Hinterkopf liegt auf der Matte, auch wenn er zur Seite rollt.
+  const neck = lying(-look * 0.4, line([[0, -10], [28, -11]], look))
+  const head = lying(-look, line([[0, 1], [28, 0]], look))
 
   // Die Beine: erst stehen die Füße am Boden, dann kommen die Knie über die Hüfte und sinken gemeinsam zur Seite.
   const lift = ease(0.3, 1, s)
@@ -72,7 +73,7 @@ function body(s: number, breath: number): Body {
     pose.legs[which].foot = slerp(turn(X, 0), qMul(bare[`shin${which}`].q, turn(X, 18)), ease(0.3, 0.75, s))
 
   // Die Arme gleiten am Boden zur Seite, die Handflächen zeigen nach unten.
-  const out = line([[0, 22], [0.75, 76], [2, 76]], s)
+  const out = line([[0, 22], [0.75, 86], [2, 86]], s)
   const a = (out * Math.PI) / 180
   const reach = (UPPER_ARM + FOREARM) * 0.993
   bare = setBody(pose)
@@ -111,7 +112,7 @@ export const twist: Motion = {
     { from: ['spine', [-0.1, 1.1, -0.1]], to: ['pelvis', [-0.12, 0.97, -0.11]], radius: 0.1, on: ON.shirt },
     { from: ['pelvis', [-0.12, 0.95, -0.11]], to: ['thighR', [-0.14, 0.89, -0.07]], radius: 0.1, on: ON.shorts + ON.shirt },
   ],
-  view: { around: -27, above: 44, target: [0, 0.14, -0.06], wide: 1.87, high: 1.35 },
-  mat: { ...MAT, z: -0.12 },
+  view: { around: -46, above: 36, target: [-0.06, 0.03, -0.17], wide: 2.04, high: 1.16 },
+  mat: { ...MAT, z: -0.2 },
   shade: { middle: [0, 0.2, -0.2], half: 1.25 },
 }

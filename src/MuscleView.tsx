@@ -1,5 +1,5 @@
 import { lazy, Suspense, useState } from 'react'
-import { formatDaysAgo } from './format'
+import { daysSince, formatDaysAgo } from './format'
 import { REGIONS, type Region } from './muscles'
 import { MUSCLE_DAYS, type MuscleWork } from './queries'
 
@@ -34,9 +34,9 @@ export function MuscleView({ work }: { work: MuscleWork }) {
           </div>
         )}
         <ul className="wn-muscles__list">
-          {REGIONS.map(({ id, name, muscles }) => {
+          {REGIONS.map(({ id, name }) => {
             const last = work.last.get(id)
-            const level = Math.max(...muscles.map((muscle) => work.levels[muscle]))
+            const recent = last !== undefined && daysSince(last, now) < MUSCLE_DAYS
             return (
               <li key={id}>
                 <button
@@ -45,7 +45,7 @@ export function MuscleView({ work }: { work: MuscleWork }) {
                   onClick={() => setFocus(focus === id ? null : id)}
                 >
                   <span className="wn-name">{name}</span>
-                  <span className={level > 0 ? 'wn-detail is-recent' : 'wn-detail'}>
+                  <span className={recent ? 'wn-detail is-recent' : 'wn-detail'}>
                     {last === undefined ? 'noch nie' : formatDaysAgo(last, now)}
                   </span>
                 </button>

@@ -100,13 +100,20 @@ export async function cycleStep(exercise: Exercise): Promise<void> {
   await db.exercises.update(exercise.id, { step: next, updatedAt: Date.now() })
 }
 
-/** Beendet das Workout: erledigte Gewichte werden zum neuen "letzten Gewicht". */
+/** Zählt die Übung als trainiert? Abgehakt oder mit mindestens einem gezählten Satz. */
+export const isTrained = (entry: Entry) => entry.done || (entry.sets ?? 0) > 0
+
+/**
+ * Beendet das Workout: Die Gewichte der trainierten Übungen werden zum neuen "letzten Gewicht". Wer Sätze
+ * gezählt und nur das Abhaken vergessen hat, verliert nichts.
+ */
 export async function finishWorkout(session: Session): Promise<void> {
   const now = Date.now()
   await db.transaction('rw', db.sessions, db.entries, db.exercises, db.vacations, async () => {
     const entries = await db.entries.where('sessionId').equals(session.id).toArray()
     for (const entry of entries) {
-      if (entry.done) {
+      if (isTrained(entry)) {
+        if (!entry.done) await db.entries.update(entry.id, { done: true, updatedAt: now })
         await db.exercises.update(entry.exerciseId, { weight: entry.weight, updatedAt: now })
       } else {
         await db.entries.delete(entry.id)
