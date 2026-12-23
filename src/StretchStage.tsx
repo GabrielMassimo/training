@@ -13,8 +13,12 @@ const MAX_SPIN = 0.3
 /** So weit pendelt der Blick von selbst hin und her, bis jemand dreht */
 const SWAY = 9
 const SWAY_MS = 17000
-/** Dauert ein Bild im Schnitt länger als so viele Millisekunden, wird gröber gezeichnet: erst ab dem einen, dann ab dem anderen Wert */
-const SLOW_MS = [24, 40]
+/**
+ * Dauert ein Bild im Schnitt länger als so viele Millisekunden, wird gröber gezeichnet: erst ab dem einen, dann ab
+ * dem anderen Wert. Im Stromsparmodus kommen von selbst nur 30 Bilder je Sekunde (33 ms), das heißt nicht, dass das
+ * Gerät zu langsam ist.
+ */
+const SLOW_MS = [38, 50]
 /** Über so viele Bilder wird gemessen, bevor sich etwas ändert */
 const MEASURED = 45
 /** Wechsel zur nächsten Übung: So schnell verschwindet die eine Figur und erscheint die andere. */
@@ -233,12 +237,18 @@ export function StretchStage({ steps, index, running, clock, again, onPart, onFa
       })
     }
 
+    // Nur der jüngste Aufbau gilt. Nimmt das iPhone der App mittendrin die Grafik weg, beginnt ein neuer.
+    let round = 0
     const open = async () => {
+      const mine = ++round
+      const wanted = () => !gone && mine === round
       void want(now.current.index)
       mesh ??= await loadMesh(meshUrl)
-      if (gone) return
-      scene = createScene(element, mesh)
-      if (!scene) throw new Error('Kein WebGL 2')
+      if (!wanted()) return
+      const made = await createScene(element, mesh, wanted)
+      if (!wanted()) return made?.dispose()
+      if (!made) throw new Error('Kein WebGL 2')
+      scene = made
       setReady(true)
       cancelAnimationFrame(frame)
       shown = -1
@@ -254,6 +264,7 @@ export function StretchStage({ steps, index, running, clock, again, onPart, onFa
     const lost = (event: Event) => {
       event.preventDefault()
       cancelAnimationFrame(frame)
+      round++
       scene = null
       element.style.opacity = '0'
       setReady(false)

@@ -4,6 +4,8 @@
 // das Gewicht auf ein Bein, Becken und Schultern neigen sich gegeneinander, der Kopf dreht sich etwas.
 
 import { ease, type Vec } from './math.ts'
+import type { Muscle } from '../muscles.ts'
+import { MUSCLE_ORDER } from './muscles3d.ts'
 import { openPacked } from './scene.ts'
 
 interface Head {
@@ -23,7 +25,7 @@ export interface Figure {
   place: Float32Array
   /** Senkrechte (3), frei (1) */
   normal: Int8Array
-  /** Licht, Rinne (128 = glatt), Muskel, Nachbarmuskel, Abstand zum Rand in Viertelmillimetern, Teil (1 Haut, 2 Haare, 3 Hose), Körperseite, frei */
+  /** Licht, Rinne (128 = glatt), Muskel, Nachbarmuskel, Abstand zum Rand in Viertelmillimetern, Teil (1 Haut, 2 Haare, 3 Hose), Kraft der Farbe, frei */
   marks: Uint8Array
   /** Gezeichnete Linien: je Punkt zwei Ecken aus Ort (3), Richtung der Linie (3), Senkrechte (3), Seite, Breite, Druck */
   strokes: Float32Array
@@ -118,6 +120,37 @@ const unfold = (a: number, b: number): Vec => {
   return [u / l, v / l, z / l]
 }
 
+/**
+ * Wo die Farbe eines Muskels ausläuft: Ein Muskel ist in der Mitte am dicksten und wird zu den Sehnen hin
+ * schmal. Endete die Farbe dort hart, sähe sie aus wie ein Kleidungsstück. Je Muskel eine oder mehrere
+ * Strecken [von, bis] auf der Körperhöhe in Metern: Bei `von` ist keine Farbe mehr, bei `bis` alle.
+ */
+const FADES: Partial<Record<Muscle, [number, number][]>> = {
+  biceps: [[1.09, 1.2]],
+  triceps: [[1.09, 1.22]],
+  forearms: [[0.905, 1.06], [1.21, 1.13]],
+  traps: [[1.575, 1.5]],
+  lats: [[1.06, 1.17]],
+  glutes: [[1.02, 0.965]],
+  abductors: [[1.0, 0.93]],
+  quads: [[0.505, 0.62]],
+  hamstrings: [[0.465, 0.62]],
+  calves: [[0.15, 0.33], [0.505, 0.42]],
+}
+/** Wie kräftig die Farbe an diesem Punkt höchstens ist, 0 bis 1 */
+function strength(muscle: number, part: number, [x, y]: Vec, ahead: number) {
+  const name = MUSCLE_ORDER[muscle - 1]
+  // Über Brustbein und Bauchnaht bleibt sie dünn, sonst flössen linke und rechte Seite zu einer Fläche zusammen.
+  let s = name === 'chest' || name === 'abs' ? 0.5 + 0.5 * soft(0.001, 0.016, x) : 1
+  for (const [none, full] of FADES[name] ?? []) s *= none < full ? soft(none, full, y) : 1 - soft(full, none, y)
+  // Vorn auf der Hose läuft sie nach oben aus, sonst bliebe zwischen den Oberschenkeln ein scharfer Fleck frei.
+  return part === 3 ? s * (1 - soft(0.79, 0.93, y) * soft(0.1, 0.6, ahead)) : s
+}
+
+/** Gerechnet wird in kleinen Stücken. Dazwischen kommt der Bildschirm zu Wort, sonst ruckelte der Wechsel zur Seite. */
+const SLICE_MS = 8
+const pause = () => new Promise((done) => setTimeout(done))
+
 export async function loadFigure(url: string): Promise<Figure> {
   const { raw, head, take } = await openPacked<Head>(url)
   const n = head.points
@@ -133,7 +166,12 @@ export async function loadFigure(url: string): Promise<Figure> {
   const spot = [0, 0, 0]
   let [nu, nv, light, hollow, rim] = [0, 0, 0, 0, 0]
   const at = (v: number, a: number) => (v / 65535) * head.span + head.lo[a]
+  let since = performance.now()
   for (let i = 0; i < n; i++) {
+    if (i % 1024 === 0 && performance.now() - since > SLICE_MS) {
+      await pause()
+      since = performance.now()
+    }
     for (let a = 0; a < 3; a++) spot[a] = (spot[a] + rows[a * 2 * n + i] + (rows[(a * 2 + 1) * n + i] << 8)) & 65535
     nu = (nu + rows[6 * n + i]) & 255
     nv = (nv + rows[7 * n + i]) & 255
@@ -144,6 +182,9 @@ export async function loadFigure(url: string): Promise<Figure> {
     const v = unfold(nu, nv)
     // Punkte auf der Körperachse gehören beiden Hälften.
     if (Math.abs(p[0]) < 0.0001) p[0] = 0
+    const muscle = rows[10 * n + i] & 31
+    const part = rows[10 * n + i] >> 5
+    const force = Math.round(strength(muscle, part, p, v[2]) * 255)
     for (const side of [0, 1]) {
       const o = i + side * n
       now[0] = side ? -p[0] : p[0]
@@ -160,12 +201,14 @@ export async function loadFigure(url: string): Promise<Figure> {
       }
       marks[o * 8] = light
       marks[o * 8 + 1] = hollow
-      marks[o * 8 + 2] = rows[10 * n + i] & 31
+      marks[o * 8 + 2] = muscle
       marks[o * 8 + 3] = rows[11 * n + i]
       marks[o * 8 + 4] = rim
-      marks[o * 8 + 5] = rows[10 * n + i] >> 5
+      marks[o * 8 + 5] = part
+      marks[o * 8 + 6] = force
     }
   }
+  await pause()
   const index = new Uint32Array(corners * 2)
   const last = [0, 0, 0]
   for (let i = 0; i < corners; i += 3) {

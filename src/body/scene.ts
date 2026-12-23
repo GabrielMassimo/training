@@ -8,6 +8,7 @@
 import { JOINT, BONES, type Body, type Bone } from './rig.ts'
 import { add, clamp01, cross, dot, lookAt, matMul, mul, ortho, perspective, qInv, qMul, qRot, sub, toWorld, unit, type Frame, type Mat4, type Quat, type Vec } from './math.ts'
 import type { Motion } from './motion.ts'
+import { build, settle } from '../gl.ts'
 
 interface Head {
   points: number
@@ -634,32 +635,6 @@ void main() {
   color = vec4(result, 1.0);
 }`
 
-function build(gl: WebGL2RenderingContext, vertex: string, fragment: string) {
-  const program = gl.createProgram()
-  for (const [kind, text] of [
-    [gl.VERTEX_SHADER, vertex],
-    [gl.FRAGMENT_SHADER, fragment],
-  ] as const) {
-    const shader = gl.createShader(kind)
-    if (!shader) throw new Error('Kein WebGL')
-    gl.shaderSource(shader, text)
-    gl.compileShader(shader)
-    if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS) && !gl.isContextLost())
-      throw new Error(gl.getShaderInfoLog(shader) ?? 'Shader')
-    gl.attachShader(program, shader)
-    gl.deleteShader(shader)
-  }
-  gl.linkProgram(program)
-  if (!gl.getProgramParameter(program, gl.LINK_STATUS) && !gl.isContextLost())
-    throw new Error(gl.getProgramInfoLog(program) ?? 'Programm')
-  const known = new Map<string, WebGLUniformLocation | null>()
-  const at = (name: string) => {
-    if (!known.has(name)) known.set(name, gl.getUniformLocation(program, name))
-    return known.get(name) ?? null
-  }
-  return { program, at }
-}
-
 const rgb = (text: string): Vec => {
   const m = /^#([0-9a-f]{6})$/i.exec(text.trim())
   const n = m ? parseInt(m[1], 16) : 0x888888
@@ -672,8 +647,11 @@ const COLORS = {
   uGlowColor: '--wn-glow',
 }
 
-/** Bereitet alles zum Zeichnen vor. Liefert null, wenn das Gerät kein WebGL 2 kann. */
-export function createScene(canvas: HTMLCanvasElement, model: Mesh): Scene | null {
+/**
+ * Bereitet alles zum Zeichnen vor. Liefert null, wenn das Gerät kein WebGL 2 kann oder die Zeichnung inzwischen
+ * nicht mehr gebraucht wird (`wanted`).
+ */
+export async function createScene(canvas: HTMLCanvasElement, model: Mesh, wanted = () => true): Promise<Scene | null> {
   const gl = canvas.getContext('webgl2', { antialias: false, alpha: false, powerPreference: 'high-performance' })
   if (!gl) return null
   const { head } = model
@@ -683,6 +661,7 @@ export function createScene(canvas: HTMLCanvasElement, model: Mesh): Scene | nul
   const props = build(gl, BOX_VERTEX, BOX_FRAGMENT)
   const edges = build(gl, SCREEN_VERTEX, EDGE_FRAGMENT)
   const paper = build(gl, SCREEN_VERTEX, PAPER_FRAGMENT)
+  if (!(await settle(gl, [body, cast, floor, props, edges, paper], wanted))) return null
 
   const buffers: WebGLBuffer[] = []
   const textures: WebGLTexture[] = []
@@ -1014,4 +993,4 @@ export function createScene(canvas: HTMLCanvasElement, model: Mesh): Scene | nul
 }
 
 // Diese Helfer nutzt auch die stehende Figur in der Statistik (src/body/figure-scene.ts, stand.ts).
-export { build, NOISE, open as openPacked, rgb, SCREEN_VERTEX }
+export { open as openPacked, rgb, SCREEN_VERTEX }

@@ -8,7 +8,7 @@ import { dice } from './plan.ts'
 /** Die Erde: Höhe am Rand, Wölbung in der Mitte, halbe Breite */
 export const SOIL = { y: 0.142, dome: 0.085, wide: 0.47, deep: 0.3 }
 /** Dicke des Bretts und seine halbe Breite und Tiefe */
-export const BOARD = { high: 0.05, slab: 0.021, wide: 0.63, deep: 0.36 }
+export const BOARD = { high: 0.05, slab: 0.021, wide: 0.6, deep: 0.33 }
 
 export const POT_KIND = 0
 export const BOARD_KIND = 1
@@ -79,7 +79,7 @@ export function vessel(): Vessel {
   for (const [x, z] of [[-1, 1], [1, 1], [-1, -1], [1, -1]])
     ringed(FOOT, { wide: 0.075, deep: 0.04, square: 3, x: x * 0.29, z: z * 0.185, sides: 20, kind: POT_KIND })
 
-  for (const x of [-1, 1]) ringed(RAIL, { wide: 0.028, deep: 0.35, square: 16, x: x * 0.45, sides: 24, kind: BOARD_KIND })
+  for (const x of [-1, 1]) ringed(RAIL, { wide: 0.028, deep: 0.31, square: 16, x: x * 0.45, sides: 24, kind: BOARD_KIND })
   const edge = ringed(SLAB, { ...BOARD, square: 34, sides: 72, kind: BOARD_KIND })
   const middle = points.length / 7
   points.push(0, 0, 0, 0, 1, 0, BOARD_KIND)

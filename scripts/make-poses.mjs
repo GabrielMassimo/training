@@ -32,7 +32,7 @@ try {
       const canvas = document.createElement('canvas')
       canvas.style.cssText = 'position:fixed;left:0;top:0;width:${W * FINE}px;height:${H * FINE}px;z-index:99'
       document.querySelector('.wn').append(canvas)
-      const scene = createScene(canvas, await loadMesh('/src/body/koerper.bin'))
+      const scene = await createScene(canvas, await loadMesh('/src/body/koerper.bin'))
       const motion = MOTIONS['${name}']
       scene.use(motion, await loadPoses('/src/body/haltung-${name}.bin'))
       const { around, above, target, wide, high } = motion.view

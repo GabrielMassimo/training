@@ -6,7 +6,8 @@
 // Drei Durchgänge: Der erste notiert je Bildpunkt, was dort ist (Senkrechte, Teil, Schraffur, Farbe),
 // der zweite sucht daraus die Umrisse, der dritte malt das Blatt.
 
-import { build, NOISE, rgb, SCREEN_VERTEX } from './scene.ts'
+import { build, settle } from '../gl.ts'
+import { rgb, SCREEN_VERTEX } from './scene.ts'
 import { add, cross, lookAt, matMul, mul, perspective, sub, unit, type Mat4, type Vec } from './math.ts'
 import type { Muscle } from '../muscles.ts'
 import { MUSCLE_ORDER } from './muscles3d.ts'
@@ -46,21 +47,51 @@ const FAR = 9
 const HIGH = 2.0
 /** Der Blick kommt leicht von oben, in Grad. */
 const ABOVE = 5
-/** Die Schraffur haftet an acht festen Blickrichtungen rund um die Figur, siehe BODY_FRAGMENT. */
+/** Die Schraffur haftet an festen Richtungen rund um die Figur, alle so viele Grad eine, siehe BODY_FRAGMENT. */
 const STEP = 45
-/** Alle so viele Grad steht ein kleiner Strich auf dem Kreis am Boden. */
-const TICKS = 24
 /** Halbmesser des Kreises, auf dem die Figur steht, in Metern */
 const RING = 0.42
 /** So groß ist die Stelle, die ein Finger trifft, in CSS-Pixeln */
 const TOUCH = 9
 
 /**
+ * Zufall und weicher Zufall. Anders als beim Dehnen aus ganzen Zahlen gerechnet: Mit Kommazahlen kommt
+ * je nach Gerät an benachbarten Stellen nicht genau dasselbe heraus, und auf ruhigen Flächen erscheinen
+ * Kästchen.
+ */
+const NOISE = /* glsl */ `
+float dice(vec2 p) {
+  highp uvec2 q = uvec2(ivec2(p)) * uvec2(1597334673u, 3812015801u);
+  highp uint n = (q.x ^ q.y) * 1597334673u;
+  return float(n >> 8u) / 16777216.0;
+}
+float soft(vec2 p) {
+  vec2 i = floor(p), f = p - i;
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(dice(i), dice(i + vec2(1, 0)), f.x), mix(dice(i + vec2(0, 1)), dice(i + vec2(1, 1)), f.x), f.y);
+}
+float dice3(vec3 p) {
+  highp uvec3 q = uvec3(ivec3(p)) * uvec3(1597334673u, 3812015801u, 2798796415u);
+  highp uint n = (q.x ^ q.y ^ q.z) * 1597334673u;
+  return float(n >> 8u) / 16777216.0;
+}
+float soft3(vec3 p) {
+  vec3 i = floor(p), f = p - i;
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(
+    mix(mix(dice3(i), dice3(i + vec3(1, 0, 0)), f.x), mix(dice3(i + vec3(0, 1, 0)), dice3(i + vec3(1, 1, 0)), f.x), f.y),
+    mix(mix(dice3(i + vec3(0, 0, 1)), dice3(i + vec3(1, 0, 1)), f.x), mix(dice3(i + vec3(0, 1, 1)), dice3(i + vec3(1, 1, 1)), f.x), f.y),
+    f.z);
+}
+`
+
+/**
  * Schraffur: bis zu drei Lagen Striche übereinander, je dunkler, desto mehr und desto breiter.
  * Feiner als beim Dehnen, weil hier der ganze Körper aufrecht ins Bild passen muss.
+ * `share` = wie viele der Striche da sind, 0 bis 1. Beim Überblenden kommt und geht Strich für Strich.
  */
 const HATCH = /* glsl */ `
-float hatch(vec2 p, float tone, vec3 angles, float gap) {
+float hatch(vec2 p, float tone, vec3 angles, float gap, float share) {
   float sum = 0.0;
   for (int k = 0; k < 3; k++) {
     float a = angles[k];
@@ -71,8 +102,9 @@ float hatch(vec2 p, float tone, vec3 angles, float gap) {
     float off = abs(fract(q.y / gap) - 0.5) * 2.0;
     float need = tone - float(k) * 0.32 + (along - 0.5) * 0.3 * smoothstep(0.02, 0.2, tone);
     float w = clamp(need, 0.0, k == 0 ? 0.66 : k == 1 ? 0.46 : 0.34);
+    float stay = smoothstep(0.0, 0.35, share * 1.35 - dice(vec2(row, float(k) + 5.0)));
     float press = (0.46 + 0.36 * clamp(tone, 0.0, 1.0)) * (0.78 + 0.44 * along);
-    float line = smoothstep(w + 0.18, w - 0.18, off) * smoothstep(0.03, 0.16, need) * press;
+    float line = smoothstep(w + 0.18, w - 0.18, off) * smoothstep(0.03, 0.16, need) * press * stay;
     // Wo sich Striche kreuzen, wird es dunkler.
     sum = 1.0 - (1.0 - sum) * (1.0 - line * (k == 0 ? 1.0 : 0.6));
   }
@@ -87,7 +119,7 @@ layout(location = 0) in vec3 aPlace;
 layout(location = 1) in vec3 aNormal;
 /** Licht, Rinne, Muskel, Nachbarmuskel */
 layout(location = 2) in vec4 aMarkA;
-/** Abstand zum Rand des Muskels, Teil, Körperseite */
+/** Abstand zum Rand des Muskels, Teil, Kraft der Farbe */
 layout(location = 3) in vec4 aMarkB;
 uniform mat4 uView;
 uniform float uWash[${MUSCLE_ORDER.length + 1}];
@@ -104,15 +136,15 @@ void main() {
   int own = int(aMarkA.z * 255.0 + 0.5);
   int next = int(aMarkA.w * 255.0 + 0.5);
   // Abstand zum Rand in Millimetern. Der Rand ist nie ganz gerade, wie bei Farbe auf Papier.
-  float rim = aMarkB.x * 255.0 * 0.25 + (soft3(aPlace * 26.0) - 0.5) * 5.0;
+  float rim = aMarkB.x * 255.0 * 0.25 + (soft3(aPlace * 18.0) - 0.5) * 4.0 + (soft3(aPlace * 47.0 + 21.0) - 0.5) * 3.0;
   // Die Farbe zieht aus der Mitte des Muskels nach außen.
   float dry = (1.0 - uSpread[own]) * 24.0;
   float wash = uWash[own] * smoothstep(dry - 6.5, dry + 6.5 + dry * 0.5, rim);
   // Am Rand gehen zwei Muskeln weich ineinander über. Dazwischen bleibt ein Hauch heller.
   wash += uWash[next] * uSpread[next] * smoothstep(6.5, -6.5, rim);
-  wash *= 1.0 - 0.24 * smoothstep(5.5, 0.0, rim);
-  // Vorn auf der Hose läuft die Farbe nach oben aus, sonst bliebe zwischen den Oberschenkeln ein scharfer Fleck frei.
-  if (vPart == 3) wash *= 1.0 - smoothstep(0.79, 0.93, aPlace.y) * smoothstep(0.1, 0.6, aNormal.z);
+  wash *= 1.0 - 0.4 * smoothstep(6.0, 0.0, rim);
+  // Zu den Sehnen hin läuft die Farbe aus, siehe strength in src/body/stand.ts.
+  wash *= aMarkB.z;
   // Hände sind klein: Dort drückt der Stift kaum auf, sonst liefen die Finger zusammen.
   float hand = smoothstep(0.94, 0.88, aPlace.y) * smoothstep(0.23, 0.27, abs(aPlace.x)) * step(0.6, aPlace.y);
   vMark = vec4(aMarkA.xy, wash, hand);
@@ -136,14 +168,9 @@ layout(location = 1) out vec4 layer1;
 ${NOISE}
 ${HATCH}
 uniform vec3 uRight, uUp, uSun, uFace;
-/**
- * Die Schraffur liegt fest auf dem Körper, sonst liefe er beim Drehen durch ein stehendes Muster. Dafür
- * wird sie aus festen Richtungen rund um die Figur auf sie gelegt, und zwar immer aus den zweien, die
- * dem Blick am nächsten sind. Dazwischen blendet die eine in die andere über.
- */
-uniform vec3 uSideA, uSideB;
-uniform float uBlend;
-/** CSS-Pixel je Meter */
+/** Blickrichtung um die Figur herum, gezählt in Schritten von ${STEP} Grad */
+uniform float uTurn;
+/** CSS-Pixel je Meter, solange die ganze Figur zu sehen ist */
 uniform float uScale;
 void main() {
   vec3 n = normalize(vNor);
@@ -155,7 +182,9 @@ void main() {
   tone += smoothstep(0.55, 0.12, open) * (shorts ? 0.16 : 0.22);
   // Rinnen zwischen den Muskeln werden dunkler, Wölbungen bleiben hell.
   float face = hair ? 0.0 : smoothstep(0.13, 0.1, length(vPos - uFace));
-  float relief = (hair ? 0.0 : shorts ? 0.4 : 0.75) * (1.0 - face * 0.75);
+  // Vorn am Hals liegen die Rinnen so dicht, dass sie zu Flecken zusammenliefen.
+  float neck = smoothstep(1.45, 1.49, vPos.y) * smoothstep(1.61, 1.57, vPos.y) * smoothstep(-0.04, 0.02, vPos.z);
+  float relief = (hair ? 0.0 : shorts ? 0.4 : 0.75) * (1.0 - 0.75 * max(face, neck));
   tone += max(-hollow - 0.05, 0.0) * relief - max(hollow, 0.0) * relief * 0.3;
   // Das Gesicht bleibt frei, damit die Figur niemand Bestimmtes ist. Von der Stirn läuft Schraffur aus.
   vec3 f = vPos - uFace;
@@ -166,12 +195,29 @@ void main() {
   float gap = hair ? 1.9 : 2.15;
   // Die Striche biegen sich etwas um die Form.
   float bend = hair ? 7.0 : shorts ? 0.4 : 1.2;
+  // Die Schraffur liegt fest auf dem Körper, sonst liefe er beim Drehen durch ein stehendes Muster. Dafür
+  // wird sie aus ${360 / STEP} festen Richtungen rund um die Figur auf sie gelegt. Welche gilt, richtet sich nach
+  // dem Blick und danach, wohin die Oberfläche zeigt: So legen sich die Striche um die Rundungen, und beim
+  // Drehen wandert der Wechsel von einer Richtung zur nächsten über den Körper, statt überall zugleich zu springen.
+  float lean = asin(clamp(dot(n, uRight), -1.0, 1.0)) / ${((STEP * Math.PI) / 180).toFixed(7)};
+  float turn = uTurn + lean * 0.4 + (soft3(vPos * 6.0) - 0.5) * 0.4;
+  float share = smoothstep(0.3, 0.7, fract(turn));
+  vec3 q = (vPos + n * bend / uScale) * uScale;
   float lead = 0.0;
-  if (uBlend < 0.65) lead = hatch(vec2(dot(vPos + n * bend / uScale, uSideA), vPos.y + n.y * bend / uScale) * uScale, tone, angles, gap) * smoothstep(0.65, 0.5, uBlend);
-  if (uBlend > 0.35) lead = max(lead, hatch(vec2(dot(vPos + n * bend / uScale, uSideB), vPos.y + n.y * bend / uScale) * uScale + 31.0, tone, angles, gap) * smoothstep(0.35, 0.5, uBlend));
+  for (int i = 0; i < 2; i++) {
+    float part = i == 0 ? 1.0 - share : share;
+    if (part <= 0.0) continue;
+    float way = mod(floor(turn) + float(i), ${360 / STEP}.0);
+    float s = way * ${((STEP * Math.PI) / 180).toFixed(7)};
+    lead = max(lead, hatch(vec2(q.x * cos(s) - q.z * sin(s), q.y) + way * 31.0, tone, angles, gap, part));
+  }
 
   layer0 = vec4(vec2(dot(n, uRight), dot(n, uUp)) * 0.5 + 0.5, soft3(vPos * 15.0 + 3.0) * (1.0 - 0.8 * vMark.w), 0.0);
-  layer1 = vec4(float(vPart) / 16.0, lead, vMark.z, tone * 0.5);
+  // Im Licht ist die Farbe dünner, im Schatten satter. So bleibt der Muskel rund. Dazu ist sie wolkig, wie
+  // von einem nassen Pinsel. Auch das haftet am Körper und wandert mit ihm.
+  float cloud = soft3(vPos * 17.0 + 3.0) * 0.6 + soft3(vPos * 43.0 + 8.0) * 0.4;
+  float wash = vMark.z * (0.7 + 0.42 * shade) * (0.78 + 0.44 * cloud);
+  layer1 = vec4(float(vPart) / 16.0, lead, clamp(wash, 0.0, 1.0), tone * 0.5);
 }`
 
 // Die gezeichneten Linien: schmale Bänder, die sich immer zum Betrachter drehen
@@ -249,18 +295,20 @@ void main() {
   vec2 q = vPos - away * 0.11 - vec2(0.02, 0.02);
   float wide = length(vec2(dot(q, away) / 0.33, dot(q, vec2(away.y, -away.x)) / 0.2));
   tone = max(tone, smoothstep(1.0, 0.25, wide) * 0.36);
-  float lead = tone > 0.01 ? hatch(gl_FragCoord.xy / uPx - uMiddle, tone, vec3(0.1, 0.28, 0.5), 2.1) : 0.0;
-  // Der Kreis: überall gleich dünn, auch wo er flach im Bild liegt
-  float r = length(vPos);
-  float wobble = (soft(vPos * 9.0 + 4.0) - 0.5) * 0.006;
-  float px = max(fwidth(r), 1e-5) * uPx;
-  float ring = smoothstep(0.85, 0.35, abs(r + wobble - uRing) / px) * (0.42 + 0.3 * soft(vPos * 14.0));
-  // Kleine Striche auf dem Kreis. Sie drehen sich mit und zeigen, dass man die Figur drehen kann.
-  float a = atan(vPos.x, vPos.y) / 6.2831853 * ${TICKS}.0;
-  float side = abs(fract(a + 0.5) - 0.5) / max(fwidth(a), 1e-5) / uPx;
-  float major = mod(floor(a + 0.5) + ${TICKS}.0, ${TICKS / 4}.0) < 0.5 ? 1.0 : 0.0;
-  float dash = step(uRing, r) * step(r, uRing + 0.018 + major * 0.022);
-  if (fwidth(a) < 0.5) ring = max(ring, smoothstep(0.85, 0.35, side) * dash * 0.5);
+  float lead = tone > 0.01 ? hatch(gl_FragCoord.xy / uPx - uMiddle, tone, vec3(0.1, 0.28, 0.5), 2.1, 1.0) : 0.0;
+  // Der Kreis ist freihändig in einem Zug gezogen: Anfang und Ende laufen ein Stück nebeneinander her. An
+  // dieser Stelle sieht man, dass er sich mitdreht. Er ist überall gleich dünn, auch wo er flach im Bild liegt.
+  float r = length(vPos) + (soft(vPos * 7.0 + 4.0) - 0.5) * 0.01;
+  float px = max(fwidth(length(vPos)), 1e-5) * uPx;
+  float a = fract(atan(vPos.x, vPos.y) / 6.2831853 - 0.09);
+  float ring = 0.0;
+  for (int i = 0; i < 2; i++) {
+    float t = a + float(i);
+    float press = smoothstep(0.0, 0.07, t) * smoothstep(1.13, 1.02, t);
+    float d = abs(r - uRing - 0.026 * (t - 0.5)) / px;
+    ring = max(ring, smoothstep(0.42 + 0.5 * press, 0.42 * press - 0.1, d) * press);
+  }
+  ring *= 0.44 + 0.3 * soft(vPos * 14.0);
   layer0 = vec4(0.5, 0.5, 0.5, ring);
   layer1 = vec4(0.0, lead, 0.0, tone * 0.5);
 }`
@@ -352,8 +400,9 @@ void main() {
   if (near(beside)) {
     int r = int(ceil(0.6 * uPx));
     for (int y = -r; y <= r; y++) for (int x = -r; x <= r; x++) {
-      float e = texelFetch(uEdge, clamp(ivec2(beside) + ivec2(x, y), ivec2(0), uMost), 0).r;
-      if (e > 0.0) line = max(line, cover(length(vec2(x, y)) / uPx, 0.36) * 0.5);
+      vec4 e = texelFetch(uEdge, clamp(ivec2(beside) + ivec2(x, y), ivec2(0), uMost), 0);
+      // An den Händen, wo der Stift kaum aufdrückt, bleibt er fast weg.
+      if (e.r > 0.0) line = max(line, cover(length(vec2(x, y)) / uPx, 0.36) * min(0.5, 0.1 + e.b));
     }
   }
 
@@ -365,7 +414,7 @@ void main() {
   float wash = 0.0;
   if (layer1.r > 0.0) {
     // Wasserfarbe: Der Rand verläuft unruhig, dort sammelt sich etwas mehr Farbe, und das Korn schaut durch.
-    vec2 drift = (vec2(soft(p * 0.32 + 11.0), soft(p * 0.32 + 47.0)) - 0.5) * 2.4 * uPx;
+    vec2 drift = (vec2(soft(p * 0.4 + 11.0), soft(p * 0.4 + 47.0)) - 0.5) * 1.2 * uPx;
     vec2 at = gl_FragCoord.xy + drift;
     float here = washAt(at), wide = 0.0;
     for (int i = 0; i < 8; i++) {
@@ -377,11 +426,8 @@ void main() {
     here /= 5.0;
     wide /= 8.0;
     float pool = clamp((here - wide) * 1.5, 0.0, 0.3);
-    float cloud = soft(p * 0.09 + 3.0) * 0.6 + soft(p * 0.24 + 8.0) * 0.4;
-    wash = here * (0.74 + 0.34 * cloud) + pool * here;
-    // Im Licht ist die Farbe dünner, im Schatten satter. So bleibt der Muskel rund.
-    wash *= (0.8 + min(layer1.a * 1.1, 0.42)) * mix(0.8, 1.08, smoothstep(0.25, 0.65, grain));
-    wash = clamp(wash, 0.0, 1.0);
+    wash = here * (0.95 + pool);
+    wash = clamp(wash * mix(0.82, 1.08, smoothstep(0.25, 0.65, grain)), 0.0, 1.0);
     result = wash < 0.5 ? mix(uGround, uWashLight, wash * 2.0) : mix(uWashLight, uWashDeep, wash * 2.0 - 1.0);
   }
   vec3 ink = mix(uPencil, uWashDeep * 0.4, min(wash * 1.1, 0.6));
@@ -400,8 +446,15 @@ const COLORS = {
   uWashDeep: '--wn-wash-deep',
 }
 
-/** Bereitet alles zum Zeichnen vor. Liefert null, wenn das Gerät kein WebGL 2 kann. */
-export function createFigureScene(canvas: HTMLCanvasElement, figure: Figure): FigureScene | null {
+/**
+ * Bereitet alles zum Zeichnen vor. Liefert null, wenn das Gerät kein WebGL 2 kann oder die Zeichnung inzwischen
+ * nicht mehr gebraucht wird (`wanted`).
+ */
+export async function createFigureScene(
+  canvas: HTMLCanvasElement,
+  figure: Figure,
+  wanted = () => true,
+): Promise<FigureScene | null> {
   const gl = canvas.getContext('webgl2', { antialias: false, alpha: false })
   if (!gl) return null
   const body = build(gl, BODY_VERTEX, BODY_FRAGMENT)
@@ -409,6 +462,7 @@ export function createFigureScene(canvas: HTMLCanvasElement, figure: Figure): Fi
   const floor = build(gl, FLOOR_VERTEX, FLOOR_FRAGMENT)
   const edges = build(gl, SCREEN_VERTEX, EDGE_FRAGMENT)
   const paper = build(gl, SCREEN_VERTEX, PAPER_FRAGMENT)
+  if (!(await settle(gl, [body, pen, floor, edges, paper], wanted))) return null
 
   const buffers: WebGLBuffer[] = []
   const buffer = (target: number, data: ArrayBufferView) => {
@@ -551,17 +605,10 @@ export function createFigureScene(canvas: HTMLCanvasElement, figure: Figure): Fi
       gl.uniform3fv(body.at('uRight'), right)
       gl.uniform3fv(body.at('uUp'), up)
       gl.uniform3fv(body.at('uSun'), sun)
-      gl.uniform3fv(body.at('uFace'), [0.008, 1.645, 0.075])
-      gl.uniform1f(body.at('uScale'), scale)
-      const turn = view.around / STEP
-      const from = Math.floor(turn)
-      const side = (k: number): Vec => {
-        const s = (k * STEP * Math.PI) / 180
-        return [Math.cos(s), 0, -Math.sin(s)]
-      }
-      gl.uniform3fv(body.at('uSideA'), side(from))
-      gl.uniform3fv(body.at('uSideB'), side(from + 1))
-      gl.uniform1f(body.at('uBlend'), turn - from)
+      gl.uniform3fv(body.at('uFace'), [0.008, 1.64, 0.071])
+      gl.uniform1f(body.at('uScale'), h / ratio / HIGH)
+      // Auch nach vielen Umdrehungen bleibt die Zahl klein und damit genau.
+      gl.uniform1f(body.at('uTurn'), (((view.around % 360) + 360) % 360) / STEP)
       gl.bindVertexArray(bodyArray)
       gl.drawElements(gl.TRIANGLES, figure.index.length, gl.UNSIGNED_INT, 0)
 

@@ -26,8 +26,12 @@ const SOAK_MS = 1000
 const SOAK_GAP_MS = 22
 /** Von selbst dreht sie sich so langsam, dass halb so viele Bilder reichen. Das spart Akku. */
 const CALM_MS = 30
-/** Dauert ein Bild im Schnitt länger als so viele Millisekunden, wird gröber gezeichnet: erst ab dem einen, dann ab dem anderen Wert */
-const SLOW_MS = [24, 40]
+/**
+ * Dauert ein Bild im Schnitt länger als so viele Millisekunden, wird gröber gezeichnet: erst ab dem einen, dann ab
+ * dem anderen Wert. Im Stromsparmodus kommen von selbst nur 30 Bilder je Sekunde (33 ms), das heißt nicht, dass das
+ * Gerät zu langsam ist.
+ */
+const SLOW_MS = [38, 50]
 /** Über so viele Bilder wird gemessen, bevor sich etwas ändert */
 const MEASURED = 45
 /** Ab so viel Arbeit nennt die Beschreibung einen Bereich trainiert. */
@@ -234,8 +238,10 @@ export function BodyStage({ levels, focus, onPick, onFail, className }: Props) {
         spread[i] = fresh ? t : 1
         wash[i] = (fresh ? n.after[i] * Math.min(1, t * 1.6) : n.wash[i]) * (chosen ? 1 : lerp(1, ASIDE, n.aside))
         if (chosen && flare > 0) {
-          if (wash[i] < 0.01) spread[i] = Math.min(1, flare * 1.3)
-          wash[i] = Math.min(1, wash[i] + flare * 0.42)
+          // Was nicht trainiert ist, schimmert nur auf. Sonst sähe es kurz so aus, als wäre es dran gewesen.
+          const bare = wash[i] < 0.01
+          if (bare) spread[i] = Math.min(1, flare * 1.3)
+          wash[i] = Math.min(1, wash[i] + flare * (bare ? 0.24 : 0.42))
         }
       })
       scene?.draw({ ...n.view, wash, spread })
@@ -275,11 +281,17 @@ export function BodyStage({ levels, focus, onPick, onFail, className }: Props) {
       run()
     }
 
+    // Nur der jüngste Aufbau gilt. Nimmt das iPhone der App mittendrin die Grafik weg, beginnt ein neuer.
+    let round = 0
     const open = async () => {
+      const mine = ++round
+      const wanted = () => !gone && mine === round
       figure ??= await loadFigure(figureUrl)
-      if (gone) return
-      scene = createFigureScene(element, figure)
-      if (!scene) throw new Error('Kein WebGL 2')
+      if (!wanted()) return
+      const made = await createFigureScene(element, figure, wanted)
+      if (!wanted()) return made?.dispose()
+      if (!made) throw new Error('Kein WebGL 2')
+      scene = made
       last = count = spent = grade = 0
       const n = now.current
       if (!still) {
@@ -303,6 +315,7 @@ export function BodyStage({ levels, focus, onPick, onFail, className }: Props) {
       cancelAnimationFrame(frame)
       window.clearTimeout(timer)
       frame = 0
+      round++
       scene = null
       delete element.dataset.ready
     }

@@ -29,7 +29,7 @@ export interface Form {
   padSpot: Float32Array
   /** Je Blüte: Mitte (3) und Halbmesser */
   bloomSpot: Float32Array
-  /** Je Blüte: Blickrichtung (3) und Reihenfolge beim Aufgehen */
+  /** Je Blüte: Blickrichtung (3) und Zufall, davon hängt ihre Drehung ab */
   bloomTurn: Int8Array
 }
 
@@ -45,6 +45,9 @@ export interface Tree {
   /** Dasselbe für die neueste Blüte */
   bloom: Vec | null
   bloomSide: Vec
+  /** Wie hoch er reicht, jetzt und vor dem Wachsen. Danach richtet sich die Kamera. */
+  top: number
+  topBefore: number
 }
 
 const TURN = Math.PI / 180
@@ -58,11 +61,11 @@ const ripe = (n: number) => (n <= 365 ? n : 365 + (n - 365) * 0.22)
 const age = (n: number) => Math.log1p(1.3 * ripe(n)) / Math.log1p(1.3 * 365)
 
 /** Höhe des Stamms */
-export const heightOf = (n: number) => 0.115 + 1.24 * age(n)
+export const heightOf = (n: number) => 0.115 + 1.24 * age(n) - 0.17 * smooth(50, 365, n)
 /** Wie groß die Schale ist. Eine junge Pflanze steht in einer kleineren. */
 export const potOf = (n: number) => 0.38 + 0.62 * Math.min(1, age(n)) ** 0.82
 /** Wie viel Höhe das Bild zeigt */
-export const viewOf = (n: number) => 0.58 + 1.48 * age(n)
+export const viewOf = (n: number) => 0.58 + 1.44 * age(n) - 0.2 * smooth(50, 365, n)
 
 /** Schwung des Stamms: Höhe, nach rechts, nach vorn, im Verhältnis zur Höhe */
 const SWING: Vec[] = [
@@ -179,7 +182,7 @@ const ORDER = Array.from({ length: LEAVES }, (_, j) => (j * 7 + 3) % LEAVES)
  * Rechnet die Form für einen Stand aus. `shoots` und `blooms` legen fest, wie viele Teile es gibt, `settled`
  * die wievielte Blüte die erste neue ist.
  */
-function shape(n: number, records: number, shoots: number, blooms: number, settled = blooms): Form & Pick<Tree, 'newest' | 'newestSide' | 'bloom' | 'bloomSide'> {
+function shape(n: number, records: number, shoots: number, blooms: number, settled = blooms): Form & Pick<Tree, 'newest' | 'newestSide' | 'bloom' | 'bloomSide' | 'top'> {
   const grown = (birth: number) => clamp01(n - birth + 1)
   const pot = potOf(n)
   const high = heightOf(n)
@@ -194,9 +197,15 @@ function shape(n: number, records: number, shoots: number, blooms: number, settl
 
   const wood = new Wood()
 
+  // Die Blattwolken: 0 = einzelne Blätter an Zweigen, 1 = dichte Büschel, die sich zu Wolken fügen
+  const cloud = smooth(4, 15, n)
+  const tuftSize = (0.052 + 0.122 / (n + 1) ** 0.3) * smooth(0, 6, n)
+  const spread = 0.048 + 0.16 / (n + 1) ** 0.6
+  const wideOf = (limb: number) => spread * Math.sqrt(Math.max(0, own[limb] - 1)) * 1.02
+
   // Der Stamm
   const bow = lerp(0.6, 1.1, smooth(0, 34, n))
-  const bent = smooth(0, 9, n)
+  const bent = smooth(-7, 9, n)
   const trunk: Vec[] = Array.from({ length: TRUNK_STEPS + 1 }, (_, i) => {
     const s = i / TRUNK_STEPS
     // Ein Keim wächst in einem einzigen weichen Bogen, der Schwung kommt mit den Jahren.
@@ -248,7 +257,8 @@ function shape(n: number, records: number, shoots: number, blooms: number, settl
     const start = pointOn(parent.points, l.at)
     const mature = 1 - Math.exp(-Math.max(0, n - l.birth) / (18 + l.birth * 0.5))
     const early = lerp(0.86, 0.34, smooth(3, 14, l.birth))
-    const long = g * high * l.reach * lerp(early, 1, mature)
+    // Ein alter Baum wächst mehr in die Breite als in die Höhe.
+    const long = g * high * l.reach * lerp(early, 1, mature) * lerp(1, 1.16, smooth(50, 365, n))
     const steep = lerp(l.birth < 12 ? 50 : 38, l.rise, smooth(4, 44, n))
     const points: Vec[] = [start]
     let p = start
@@ -261,6 +271,9 @@ function shape(n: number, records: number, shoots: number, blooms: number, settl
       p = [p[0] + way[0] * f, p[1] + Math.sin(rise * TURN) * (long / LIMB_STEPS), p[2] + way[2] * f]
       points.push(p)
     }
+    // Die Wolke sitzt in der Mitte über seinem Ende. Er hört unter ihr auf, statt als kahler Stock herauszuschauen.
+    const back = mul(unit([p[0] - points[7][0], 0, p[2] - points[7][2]]), -wideOf(i) * 0.42 * cloud)
+    points.forEach((q, k) => (points[k] = add(q, mul(back, (k / LIMB_STEPS) ** 2))))
     const most = (l.from === 0 ? trunkThick(l.at) : lerp(parent.thick, parent.tip, l.at)) * 0.66
     const size = Math.min(most, 0.0037 * Math.max(0.4, carried[i]) ** 0.6) * lerp(0.3, 1, g) * (g > 0 ? 1 : 0)
     const tip = Math.min(size * 0.6, 0.0042)
@@ -269,11 +282,11 @@ function shape(n: number, records: number, shoots: number, blooms: number, settl
   })
 
   // Die Triebe mit ihren Blättern
-  const tuftSize = (0.052 + 0.122 / (n + 1) ** 0.3) * smooth(0, 6, n)
-  const spread = 0.048 + 0.16 / (n + 1) ** 0.6
-  const cloud = smooth(4, 15, n)
   // Die Plätze der Blätter ändern sich erst spät, sonst schwebten einige neben ihrem Zweig.
   const loose = cloud ** 1.5
+  // Zuerst sitzen die Blätter dicht um das Ende ihres Zweigs, später liegen sie außen auf dem Büschel.
+  const dense = smooth(10, 42, n)
+  const around = lerp(0.16, 0.72, dense)
   // Beim sehr alten Baum hat jeder Trieb wieder weniger, dafür gibt es viel mehr Triebe.
   const many = n < 5 ? 3 : Math.min(LEAVES, 3 + 12.5 * Math.log(n / 5), LEAVES * Math.sqrt(480 / n))
   const leafSize = 0.175 * (n + 0.35) ** -0.215 * lerp(1, 0.8, smooth(5, 16, n) - smooth(30, 200, n) * 0.6)
@@ -283,20 +296,21 @@ function shape(n: number, records: number, shoots: number, blooms: number, settl
   const padSpot = new Float32Array(shoots * 4)
   let newest: Vec = trunk[TRUNK_STEPS]
   let newestSide: Vec = [0, 0, 0]
+  let top = 0
 
   // Mitte, Breite und Richtung der Blattwolke an jedem Ast
   const clouds = LIMBS.map((l, i) => {
     const { points } = ways[i]
     const end = points[points.length - 1]
     const way = i === 0 ? flat(l.turn) : unit([end[0] - points[7][0], 0, end[2] - points[7][2]])
-    const wide = spread * Math.sqrt(Math.max(0, own[i] - 1)) * 1.02
-    const middle = add(end, mul(way, -wide * 0.42 * cloud))
+    const middle = i === 0 ? add(end, mul(way, -wideOf(0) * 0.42 * cloud)) : ([...end] as Vec)
     middle[1] += cloud * tuftSize * (i === 0 ? 0.1 : 0.28)
-    return { middle, way, side: cross(UP, way) as Vec, wide, tangent: unit(sub(end, points[points.length - 3])) }
+    return { middle, way, side: cross(UP, way) as Vec, wide: wideOf(i), tangent: unit(sub(end, points[points.length - 3])) }
   })
 
   // Im alten Baum sind die Zweige so klein, dass weniger Stücke genügen.
   const twigSteps = shoots > 130 ? 3 : 5
+  const tufts: { limb: number; tip: Vec; middle: Vec; bulge: Vec }[] = []
   for (let k = 1; k <= shoots; k++) {
     const { limb, slot } = SHOOTS[k - 1]
     const g = k === 1 ? 1 : grown(k)
@@ -322,7 +336,7 @@ function shape(n: number, records: number, shoots: number, blooms: number, settl
     let tip = way.points[way.points.length - 1]
     if (slot > 0) {
       from = pointOn(way.points, limb === 0 ? lerp(0.99, 0.86, dice(k, 2)) : lerp(1, 0.55, dice(k, 2) * (0.35 + 0.65 * cloud)))
-      const under: Vec = [middle[0], middle[1] - tuftSize * 0.42 * loose, middle[2]]
+      const under: Vec = [middle[0], middle[1] - tuftSize * lerp(0.2, 0.42, dense) * loose, middle[2]]
       tip = [lerp(from[0], under[0], g), lerp(from[1], under[1], g), lerp(from[2], under[2], g)]
       const sag = tuftSize * 0.09 * g
       const points = Array.from({ length: twigSteps + 1 }, (_, i): Vec => {
@@ -342,14 +356,16 @@ function shape(n: number, records: number, shoots: number, blooms: number, settl
       newestSide = mul([(newest[0] - c.middle[0]) / (c.wide + 0.02) + c.way[0] * branch, 0, (newest[2] - c.middle[2]) / (c.wide + 0.02) + c.way[2] * branch], cloud)
     }
 
+    const height = clamp01(0.5 + (y / (dome + 0.02)) * 0.5)
+    // Das Polster füllt die Mitte des Büschels, sonst sähe man zwischen den Stielen hindurch.
+    padSpot.set([middle[0], middle[1] - tuftSize * 0.1 * dense * dense, middle[2], tuftSize * lerp(0.25, 0.47, dense) * smooth(11, 17, n) * g], (k - 1) * 4)
     // Wie die Wolke an dieser Stelle gewölbt ist: Davon hängt ab, ob ein Blatt Licht bekommt.
     const bulge = unit([
       (c.way[0] * x + c.side[0] * z) / (c.wide + tuftSize),
       0.75,
       (c.way[2] * x + c.side[2] * z) / (c.wide + tuftSize),
     ])
-    const height = clamp01(0.5 + (y / (dome + 0.02)) * 0.5)
-    padSpot.set([middle[0], middle[1] - tuftSize * 0.1, middle[2], tuftSize * 0.47 * smooth(8, 26, n) * g], (k - 1) * 4)
+    tufts.push({ limb, tip, middle, bulge })
 
     const young = k === shoots ? 1 : k === shoots - 1 ? 0.45 : k === shoots - 2 ? 0.2 : 0
     const twist = dice(k, 3) * 6.283
@@ -419,9 +435,9 @@ function shape(n: number, records: number, shoots: number, blooms: number, settl
         ax = lerp(ax / a, tx / b, cloud)
         ay = lerp(ay / a, ty / b, cloud)
         az = lerp(az / a, tz / b, cloud)
-        bx = lerp(bx, middle[0] + dx * tuftSize * 0.72, loose)
-        by = lerp(by, middle[1] + dy * tuftSize * 0.56, loose)
-        bz = lerp(bz, middle[2] + dz * tuftSize * 0.72, loose)
+        bx = lerp(bx, middle[0] + dx * tuftSize * around, loose)
+        by = lerp(by, middle[1] + (dy * 0.78 * around - 0.32 * (0.72 - around)) * tuftSize, loose)
+        bz = lerp(bz, middle[2] + dz * tuftSize * around, loose)
         fx = lerp(fx, dx + (roll - 0.5) * 0.5, cloud)
         fy = lerp(fy, dy + 0.25 + (roll2 - 0.5) * 0.4, cloud)
         fz = lerp(fz, dz + (roll - 0.5) * 0.3, cloud)
@@ -430,6 +446,7 @@ function shape(n: number, records: number, shoots: number, blooms: number, settl
       leafSpot[at + 1] = by
       leafSpot[at + 2] = bz
       leafSpot[at + 3] = size * there * g
+      if (there * g > 0) top = Math.max(top, by + size * Math.max(0, ay / (Math.hypot(ax, ay, az) || 1)))
 
       const a = 127 / (Math.hypot(ax, ay, az) || 1)
       ax *= a
@@ -465,7 +482,7 @@ function shape(n: number, records: number, shoots: number, blooms: number, settl
     }
   }
 
-  // Die Blüten sitzen außen auf den Wolken, bei jungen Pflanzen auf kurzen Stielen am Zweig.
+  // Jede Blüte sitzt an einem Trieb: bei jungen Pflanzen auf einem kurzen Stiel, später außen auf seinem Büschel.
   const bloomSpot = new Float32Array(blooms * 4)
   const bloomTurn = new Int8Array(blooms * 4)
   let bloom: Vec | null = null
@@ -473,42 +490,29 @@ function shape(n: number, records: number, shoots: number, blooms: number, settl
   const bloomSize = 0.021 + 0.037 / (n + 1) ** 0.42
   for (let b = 0; b < blooms; b++) {
     const spot = BLOSSOMS[b]
-    // Kommen am Anfang sehr viele Bestwerte auf einmal, gibt es den vorgesehenen Ast vielleicht noch nicht.
-    let limb = spot.limb
-    while (!alive[limb]) limb = limb >> 1
-    const c = clouds[limb]
+    // Kommen am Anfang sehr viele Bestwerte auf einmal, gibt es den vorgesehenen Trieb vielleicht noch nicht.
+    const { limb, tip, middle, bulge } = tufts[(spot.shoot - 1) % shoots]
     const out = flat(spot.turn)
-    const lengthwise = (out[0] * c.way[0] + out[2] * c.way[2]) * spot.out * (c.wide * 1.02 + tuftSize * 0.6 * cloud)
-    const sideways = (out[0] * c.side[0] + out[2] * c.side[2]) * spot.out * (c.wide * 0.8 + tuftSize * 0.6 * cloud)
-    const near = leafSize * 0.22 * cloud
-    // Die erste Blüte steht frei über der Spitze, die nächsten daneben an ihren Zweigen.
-    const stalk = lerp(b === 0 ? 0.105 : 0.075 + 0.035 * dice(b, 74), 0, cloud)
+    const outward = unit([bulge[0] * 0.5 + out[0] * 0.6, lerp(0.15, 0.7, spot.lift), bulge[2] * 0.5 + out[2] * 0.6])
+    const stalk = b === 0 ? 0.066 : 0.07 + 0.03 * dice(b, 74)
     const stem = unit(b === 0 ? [0.16, 1, 0.12] : [out[0] * 0.75, 0.95, out[2] * 0.3 + 0.32])
-    const face = unit([out[0] * (0.3 + spot.out * 0.5), 0.42, out[2] * (0.4 + spot.out * 0.6) + (out[2] > -0.2 ? 0.7 : 0)])
-    const bulge = c.wide * (limb === 0 ? 0.62 : 0.42)
-    const rest = 1 - spot.out * spot.out
-    const dome = bulge * (rest - 0.35) + tuftSize * 0.62 * Math.sqrt(rest)
-    const base: Vec = cloud > 0.99 ? c.middle : (() => {
-      const w = pointOn(ways[limb].points, b === 0 ? 1 : lerp(1, limb === 0 ? 0.8 : 0.62, dice(b, 75)))
-      return [lerp(w[0], c.middle[0], cloud), lerp(w[1], c.middle[1], cloud), lerp(w[2], c.middle[2], cloud)]
-    })()
-    const at: Vec = [
-      base[0] + c.way[0] * lengthwise + c.side[0] * sideways + stem[0] * stalk + face[0] * near,
-      base[1] + dome * cloud + stem[1] * stalk + face[1] * near,
-      base[2] + c.way[2] * lengthwise + c.side[2] * sideways + stem[2] * stalk + face[2] * near,
-    ]
+    const at = [0, 1, 2].map((i) =>
+      lerp(tip[i] + stem[i] * stalk, middle[i] + outward[i] * (i === 1 ? 0.8 : 1) * (tuftSize * around + leafSize * 0.42), cloud),
+    ) as Vec
+    const face = unit([out[0] * 0.55, 0.42, out[2] * 0.7 + (out[2] > -0.2 ? 0.7 : 0)])
     const g = clamp01(records - b)
-    if (shoots < 26) {
-      const size = 0.0021 * (g > 0 ? 1 : 0) * smooth(0, 0.3, 1 - cloud)
+    if (shoots < 34) {
+      const size = 0.0021 * (g > 0 ? 1 : 0)
       // Vor dem Wachsen ist der Stiel noch ein Punkt am Zweig.
-      const mid: Vec = [lerp(base[0], at[0], 0.5), lerp(base[1], at[1], 0.5) + stalk * 0.1, lerp(base[2], at[2], 0.5)]
-      const tip = sub(at, mul(face, bloomSize * 0.15))
-      wood.tube(g > 0 ? [base, mid, tip] : [base, base, base], 4, () => size, 9, b >= settled ? 127 : 0)
+      const mid: Vec = [lerp(tip[0], at[0], 0.5), lerp(tip[1], at[1], 0.5) + stalk * 0.1, lerp(tip[2], at[2], 0.5)]
+      const end = sub(at, mul(face, bloomSize * 0.15))
+      wood.tube(g > 0 ? [tip, mid, end] : [tip, tip, tip], 4, () => size, 9, b >= settled ? 127 : 0)
     }
     bloomSpot.set([...at, bloomSize * (0.86 + 0.28 * dice(b, 76)) * g], b * 4)
     bloomTurn.set([face[0] * 127, face[1] * 127, face[2] * 127, dice(b, 77) * 127], b * 4)
+    if (g > 0) top = Math.max(top, at[1] + bloomSize)
     bloom = at
-    bloomSide = mul(add(mul(out, spot.out), mul(c.way, limb === 0 ? 0 : 0.4)), cloud)
+    bloomSide = mul(add(mul(out, 0.5), mul(clouds[limb].way, limb === 0 ? 0 : 0.4)), cloud)
   }
 
   return {
@@ -526,6 +530,7 @@ function shape(n: number, records: number, shoots: number, blooms: number, settl
     newestSide,
     bloom,
     bloomSide,
+    top,
   }
 }
 
@@ -554,12 +559,14 @@ function trimmed(form: Form, before: Tree['before']) {
 export function growTree(trainings: number, records: number, from?: { trainings: number; records: number }): Tree {
   const n = Math.max(0, Math.min(MOST_SHOOTS, Math.floor(trainings)))
   const r = n === 0 ? 0 : Math.max(0, Math.min(MOST_BLOSSOMS, Math.floor(records)))
-  const { newest, newestSide, bloom, bloomSide, ...form } = shape(n, r, Math.max(1, n), r, from ? Math.min(r, from.records) : r)
+  const { newest, newestSide, bloom, bloomSide, top, ...form } = shape(n, r, Math.max(1, n), r, from ? Math.min(r, from.records) : r)
   let before: Tree['before'] = null
+  let topBefore = top
   if (from) {
     const was = shape(Math.max(0, Math.min(n, from.trainings)), Math.max(0, Math.min(r, from.records)), Math.max(1, n), r)
+    topBefore = was.top
     before = { woodSpot: was.woodSpot, leafSpot: was.leafSpot, padSpot: was.padSpot, bloomSpot: was.bloomSpot }
   }
   trimmed(form, before)
-  return { trainings: n, records: r, form, before, newest, newestSide, bloom, bloomSide }
+  return { trainings: n, records: r, form, before, newest, newestSide, bloom, bloomSide, top, topBefore }
 }

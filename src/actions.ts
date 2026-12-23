@@ -113,7 +113,7 @@ export async function finishWorkout(session: Session): Promise<void> {
     const entries = await db.entries.where('sessionId').equals(session.id).toArray()
     for (const entry of entries) {
       if (isTrained(entry)) {
-        if (!entry.done) await db.entries.update(entry.id, { done: true, updatedAt: now })
+        if (!entry.done) await db.entries.update(entry.id, { done: true, doneAt: now, updatedAt: now })
         await db.exercises.update(entry.exerciseId, { weight: entry.weight, updatedAt: now })
       } else {
         await db.entries.delete(entry.id)

@@ -96,30 +96,33 @@ export const SHOOTS: Shoot[] = (() => {
 })()
 
 export interface BlossomSpot {
-  limb: number
-  /** Platz auf der Blattwolke: Richtung in Grad (90 = vorn) und Abstand von der Mitte, 0 bis 1 */
+  /** An welchem Trieb sie sitzt */
+  shoot: number
+  /** Nach welcher Seite sie zeigt, in Grad (90 = nach vorn) */
   turn: number
-  out: number
+  /** Wie weit oben auf dem Büschel sie sitzt, 0 = an der Seite, 1 = oben */
+  lift: number
 }
 
-/** Je Blüte der beste von 36 Vorschlägen, einmal ausgerechnet: gut zu sehen und nicht zu nah an den anderen */
+/** Je Blüte der beste von 36 Vorschlägen, einmal ausgerechnet: gut zu sehen, zu zweit oder zu dritt beisammen */
 const CHOSEN =
-  '0tvac7j1x8zi9fl7momj5ekjsrf8e2waq97gzdeplrijhyr2thuvhtdagpxmftz2jxd12oj4dj0zms40' +
-  '14sjerc45vfhd8aa3206766c35a7a8ab317bba45c831b1d7411289d83d178c84371933a823476cb0' +
-  'd6575c58b79983149740a27d12c4d67031a7843397b24b5b089a77a42393cc86941a1cd1785aa835'
+  '0801zd2vfdph13y1qj6j2dbu9ob4b635vlka8fkmx7j2ib7uchj7oy34ouau9iaiuf2zd6dhufhhp68nj8ih52fb7u8fi5o7f8i9' +
+  'cp1ed08u803gxlq69paue8nfih1ufho552xjgj883meihu98o2o7fv8tl1l8bhudsguc2f541kl90dboqlf2c133nt6nmwmdy25b' +
+  '6p1m2y6spwcojgf543o48vmqaos5cakw9i97vv22bph2uy908ferncuxkha7fvjd5shuj7f9jbqnc209w09oaephyltlbug6g23i' +
+  'wau4eiasdaes9553zd8j1ox9o9du925p8rp68mw7db69oia7dbaokfeu5uhu6ogolhabu22th6oh6ots6ul3gai00ou2bn9o2bpo'
 
 /**
- * Wo die Blüten sitzen. Die ersten kommen an die ersten Äste, damit eine Blüte ihren Platz nie wechselt.
- * Die meisten zeigen nach vorn, sonst sähe man manchen Bestwert nicht.
+ * Ein Vorschlag für den Platz einer Blüte. Sie sitzt an einem Trieb, den es schon gibt, wenn sie dazukommt,
+ * deshalb wechselt sie ihren Platz nicht. Die ersten Triebe bekommen je eine, danach treffen die hohen
+ * Nummern einen Trieb, der schon eine Blüte trägt. Nach vielen Trainings sind es mehr Triebe als Blüten,
+ * dann dürfen sie auch weiter außen sitzen.
  */
-export const BLOSSOMS: BlossomSpot[] = Array.from({ length: MOST_BLOSSOMS }, (_, i) => blossomAt(i, parseInt(CHOSEN[i] ?? '0', 36)))
-
-/** Ein Vorschlag für den Platz einer Blüte. Zu jeder gibt es viele, `CHOSEN` nennt den, der von vorn zu sehen ist. */
-export function blossomAt(i: number, choice: number): BlossomSpot {
-  const limbs = Math.min(LIMBS.length, 1 + Math.floor((i + 5) / 6))
-  return {
-    limb: Math.floor(((i * 0.618034 + 0.15 + choice * 0.381966) % 1) * limbs),
-    turn: 90 + (dice(i, 72 + choice * 8) - 0.5) * 190,
-    out: 0.2 + 0.75 * Math.sqrt(dice(i, 73 + choice * 8)),
-  }
+export function blossomAt(i: number, choice: number, earlier: BlossomSpot[]): BlossomSpot {
+  const near = earlier[i - 1 - (choice % 6)]
+  const most = Math.min(MOST_SHOOTS, i + 1 + 0.9 * Math.max(0, i - 30))
+  const shoot = i < 5 ? i + 1 : choice >= 18 && near ? near.shoot : 1 + Math.floor(dice(i, 72 + choice * 8) * most)
+  return { shoot, turn: 90 + (dice(i, 73 + choice * 8) - 0.5) * 170, lift: dice(i, 74 + choice * 8) }
 }
+
+export const BLOSSOMS: BlossomSpot[] = []
+for (let i = 0; i < MOST_BLOSSOMS; i++) BLOSSOMS.push(blossomAt(i, parseInt(CHOSEN[i] ?? '0', 36), BLOSSOMS))

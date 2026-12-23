@@ -220,6 +220,29 @@ function claim(part, own, p) {
 }
 const claims = mesh.points.map((p, i) => (mesh.part[i] === hair ? { list: new Map([[0, 0]]), id: 0 } : claim(mesh.part[i], mesh.own[i], p)))
 
+// Kleine Inseln ohne Muskel mitten in anderen, etwa zwischen Brust und Rippen, sähen in der Farbe aus wie
+// Löcher. Sie gehen an die Muskeln ringsum.
+{
+  const seen = new Uint8Array(N)
+  for (let i = 0; i < N; i++) {
+    if (seen[i] || claims[i].id !== 0 || mesh.part[i] !== skin) continue
+    const island = [i]
+    seen[i] = 1
+    for (let k = 0; k < island.length; k++)
+      for (const j of nearby[island[k]])
+        if (!seen[j] && claims[j].id === 0 && mesh.part[j] === skin) {
+          seen[j] = 1
+          island.push(j)
+        }
+    if (island.length > 260 / FINE ** 2 || island.some((j) => border.has(j))) continue
+    for (const j of island) {
+      claims[j].list.delete(0)
+      const next = [...claims[j].list].sort((a, b) => a[1] - b[1])[0]
+      if (next) claims[j].id = next[0]
+    }
+  }
+}
+
 // Abstand zum Rand des Muskels, über die Oberfläche gemessen: Der Rand liegt dort, wo zwei Muskeln
 // gleich nah sind. Von dort breitet sich der Abstand von Punkt zu Punkt aus.
 const rim = new Float32Array(N).fill(1)

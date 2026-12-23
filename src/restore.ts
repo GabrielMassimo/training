@@ -180,8 +180,10 @@ export async function applyBackup(backup: Backup): Promise<number> {
       await db.exercises.bulkDelete(seedExercises(0).map((ex) => ex.id))
       await db.exercises.bulkPut(backup.exercises)
     } else {
-      // Startübungen, an denen hier niemand etwas geändert hat, sind nur scheinbar jünger als die Sicherung.
-      const changed = exercises.filter((ex) => !isUntouched(ex))
+      // Kommt die Datei von einem anderen Gerät, sind Startübungen, an denen hier niemand etwas geändert hat, nur
+      // scheinbar jünger. Kennt das Gerät schon ein Training daraus, ist es dieselbe Geschichte: Der jüngere Stand gilt.
+      const foreign = backup.sessions.every((s) => !before.has(s.id))
+      const changed = foreign ? exercises.filter((ex) => !isUntouched(ex)) : exercises
       await db.exercises.bulkPut(newer(changed, backup.exercises))
     }
     await db.sessions.bulkPut(newer(sessions, backup.sessions))
