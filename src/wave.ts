@@ -451,9 +451,16 @@ const SPLASH = (() => {
   return Array.from({ length: 30 }, () => ({ x: 0.4 + 0.45 * r(), go: 0.02 + 0.16 * r(), up: 0.12 + 0.42 * r() * r(), at: 0.36 + 0.14 * r(), long: 0.28 + 0.16 * r(), size: 0.005 + 0.012 * r() ** 2, a: r() * TAU }))
 })()
 
+/**
+ * In Chrome und Edge zeichnet der Prozessor (das heißt willReadFrequently). Über die Grafikeinheit fallen dort beim
+ * Sonnenaufgang alle Zeichenflächen aus, und der Himmel fehlt. Nur diese Browser kennen userAgentData, auf dem iPhone
+ * bleibt es bei der Grafikeinheit.
+ */
+const PEN: CanvasRenderingContext2DSettings = { willReadFrequently: 'userAgentData' in navigator }
+
 export function createWave(canvas: HTMLCanvasElement, daytime: Daytime): Wave | null {
   const night = daytime === 'night', dawn = daytime === 'dawn'
-  const found = canvas.getContext('2d')
+  const found = canvas.getContext('2d', PEN)
   if (!found) return null
   const c: CanvasRenderingContext2D = found
   const style = getComputedStyle(canvas)
@@ -479,6 +486,11 @@ export function createWave(canvas: HTMLCanvasElement, daytime: Daytime): Wave | 
   /** Nur bei „Bewegung reduzieren": das letzte Bild vor dem Wechsel des Abschnitts */
   let before: HTMLCanvasElement | null = null, was = -1
 
+  // Hat das Gerät die Zeichenfläche verworfen, sind auch die vorbereiteten Blätter leer. Dann alles neu drucken.
+  canvas.addEventListener('contextrestored', () => {
+    W = 0
+  })
+
   function layout() {
     const w = canvas.clientWidth || canvas.width, h = canvas.clientHeight || canvas.height
     const k = Math.min(2, window.devicePixelRatio || 1) * rough
@@ -503,7 +515,7 @@ export function createWave(canvas: HTMLCanvasElement, daytime: Daytime): Wave | 
     const s = document.createElement('canvas')
     s.width = Math.ceil(w)
     s.height = Math.ceil(h)
-    const g = s.getContext('2d')
+    const g = s.getContext('2d', PEN)
     if (!g) throw new Error('Keine Zeichenfläche')
     return [s, g]
   }
