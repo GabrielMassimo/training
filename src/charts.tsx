@@ -1,4 +1,4 @@
-import { useEffect, useState, type CSSProperties, type PointerEvent } from 'react'
+import { useEffect, useId, useState, type CSSProperties, type PointerEvent } from 'react'
 
 /*
  * Diagramme ohne Zusatzbibliothek. Regeln:
@@ -7,6 +7,28 @@ import { useEffect, useState, type CSSProperties, type PointerEvent } from 'reac
  * - Unter jedem Diagramm steht in Worten, was der gewählte Balken oder Punkt bedeutet.
  *   Antippen wählt einen anderen. Ohne Antippen ist der neueste gewählt.
  */
+
+/**
+ * Weiche Linie durch alle Punkte. Sie schwingt nie über einen Wert hinaus (monotone Kurve nach
+ * Fritsch und Carlson): Zwischen 40 und 45 kg zeigt sie nichts, was es nicht gab.
+ */
+function smooth(xs: number[], ys: number[]): string {
+  const n = xs.length
+  const slope = xs.slice(1).map((x, i) => (ys[i + 1] - ys[i]) / Math.max(1e-6, x - xs[i]))
+  const tangent = xs.map((_, i) => {
+    if (i === 0) return slope[0]
+    if (i === n - 1) return slope[n - 2]
+    const [a, b] = [slope[i - 1], slope[i]]
+    return a * b <= 0 ? 0 : (2 * a * b) / (a + b)
+  })
+  const f = (v: number) => v.toFixed(2)
+  let d = `M${f(xs[0])} ${f(ys[0])}`
+  for (let i = 0; i < n - 1; i++) {
+    const third = (xs[i + 1] - xs[i]) / 3
+    d += `C${f(xs[i] + third)} ${f(ys[i] + tangent[i] * third)} ${f(xs[i + 1] - third)} ${f(ys[i + 1] - tangent[i + 1] * third)} ${f(xs[i + 1])} ${f(ys[i + 1])}`
+  }
+  return d
+}
 
 export interface Tick {
   value: number
@@ -116,6 +138,7 @@ interface LineChartProps {
 const MAX_DOTS = 24
 
 export function LineChart({ name, points, min, max, ticks, hollowLabel }: LineChartProps) {
+  const fade = useId()
   const [pickedKey, setPickedKey] = useState<string | null>(null)
   const found = points.findIndex((p) => p.key === pickedKey)
   const picked = found >= 0 ? found : points.length - 1
@@ -130,6 +153,8 @@ export function LineChart({ name, points, min, max, ticks, hollowLabel }: LineCh
 
   const xs = points.map((p) => p.x)
   const y = (value: number) => (max === min ? 50 : (1 - (value - min) / (max - min)) * 100)
+
+  const line = points.length > 1 ? smooth(xs, points.map((p) => y(p.value))) : ''
 
   // Wählt den Punkt, der dem Finger waagerecht am nächsten liegt.
   const pick = (e: PointerEvent<HTMLDivElement>) => {
@@ -154,10 +179,13 @@ export function LineChart({ name, points, min, max, ticks, hollowLabel }: LineCh
         <div className="chart__inner" onPointerDown={pick} onPointerMove={pick}>
           <span className="chart__cross" style={{ left: `${xs[picked]}%` }} />
           <svg className="chart__line" viewBox="0 0 100 100" preserveAspectRatio="none">
-            <polyline
-              points={points.map((p, i) => `${xs[i]},${y(p.value)}`).join(' ')}
-              vectorEffect="non-scaling-stroke"
-            />
+            {/* Unter der Linie liegt ein Hauch Salbei, der nach unten ausläuft wie die Hügel der Startseite. */}
+            <linearGradient id={fade} x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stopColor="var(--wn-sage-mid)" stopOpacity="0.42" />
+              <stop offset="1" stopColor="var(--wn-sage-mid)" stopOpacity="0" />
+            </linearGradient>
+            {line && <path className="chart__area" d={`${line}L${xs[xs.length - 1]} 100L${xs[0]} 100Z`} fill={`url(#${fade})`} />}
+            <path className="chart__stroke" d={line} vectorEffect="non-scaling-stroke" />
           </svg>
           {points.map((p, i) =>
             i === picked || points.length <= MAX_DOTS ? (
@@ -194,10 +222,7 @@ export function Sparkline({ points }: { points: { x: number; value: number }[] }
   return (
     <span className="spark" aria-hidden="true">
       <svg viewBox="0 0 100 100" preserveAspectRatio="none">
-        <polyline
-          points={points.map((_, i) => `${xs[i]},${ys[i]}`).join(' ')}
-          vectorEffect="non-scaling-stroke"
-        />
+        <path d={smooth(xs, ys)} vectorEffect="non-scaling-stroke" />
       </svg>
     </span>
   )

@@ -1,8 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { Download } from 'lucide-react'
 import { db, isActive, WORKOUT_NAMES, type WorkoutId } from '../db'
-import { saveBackup } from '../backup'
+import { BackupRow } from '../BackupRow'
 import { formatHeadDate, formatMinutes, formatShortDate, isoDay, startOfWeek } from '../format'
 import { WEEK_GOAL } from '../queries'
 import { loadStreak } from '../streak'
@@ -10,7 +9,9 @@ import { BodyWeightRow } from '../BodyWeightRow'
 import { BreathRow } from '../BreathRow'
 import { Hills } from '../Hills'
 import type { Breath } from '../breathing'
+import type { StretchPlan } from '../stretching'
 import { Breathing } from './Breathing'
+import { StretchPlans } from './StretchPlans'
 import { StretchRow } from '../StretchRow'
 import { StreakFlame, streakNote } from '../StreakFlame'
 import { DarkStatus } from '../StatusTone'
@@ -26,19 +27,21 @@ const HILLS_ON_PHOTO = 40
 
 const countText = (n: number) => (n === 1 ? '1 Übung' : `${n} Übungen`)
 
+/** Unterseite der Startseite: die Auswahl der Dehnrunden oder der Atemübungen. null = keine offen */
+export type HomePage = null | 'stretching' | 'breathing'
+
 interface Props {
-  /** true = statt der Startseite ist die Auswahl der Atemübungen offen */
-  breathing: boolean
-  onBreathing: (open: boolean) => void
+  page: HomePage
+  onPage: (page: HomePage) => void
   onStart: (workout: WorkoutId) => void
   onOpenSession: (sessionId: string) => void
-  onStretch: () => void
+  onStretch: (plan: StretchPlan) => void
   onBreath: (breath: Breath) => void
 }
 
 export function Home({
-  breathing,
-  onBreathing,
+  page,
+  onPage,
   onStart,
   onOpenSession,
   onStretch,
@@ -54,36 +57,27 @@ export function Home({
   const week = startOfWeek(Date.now())
   const streak = useLiveQuery(() => loadStreak(), [week])
 
-  const [backupNote, setBackupNote] = useState('')
-
   // Solange das Foto am oberen Rand steht, ist auch der Bereich mit Uhrzeit und Akku dunkel.
   const [hero, setHero] = useState<HTMLElement | null>(null)
   const [photoOnTop, setPhotoOnTop] = useState(true)
   useEffect(() => {
     // Ausgeblendet hat das Foto keinen Platz auf dem Bildschirm, dann gibt es nichts zu messen.
-    if (!hero || breathing) return
+    if (!hero || page) return
     const check = () => setPhotoOnTop(hero.getBoundingClientRect().bottom > HILLS_ON_PHOTO)
     check()
     window.addEventListener('scroll', check, { passive: true })
     return () => window.removeEventListener('scroll', check)
-  }, [hero, breathing])
-
-  const backup = async () => {
-    try {
-      const result = await saveBackup()
-      if (result === 'shared') setBackupNote('Sicherung erstellt.')
-      if (result === 'downloaded') setBackupNote('Sicherung liegt im Download-Ordner.')
-    } catch (error) {
-      console.error(error)
-      setBackupNote('Sicherung hat nicht geklappt. Versuch es noch einmal.')
-    }
-  }
+  }, [hero, page])
 
   // Hinter der Auswahl bleibt die Startseite fertig geladen, sie ist nur ausgeblendet. So steht sie
   // beim Zurückkommen sofort wieder da, an der Stelle, an der man war (siehe src/App.tsx).
-  const chooser = breathing && (
-    <Breathing onBack={() => onBreathing(false)} onStart={onBreath} />
-  )
+  const back = () => onPage(null)
+  const chooser =
+    page === 'breathing' ? (
+      <Breathing onBack={back} onStart={onBreath} />
+    ) : page === 'stretching' ? (
+      <StretchPlans onBack={back} onStart={onStretch} />
+    ) : null
 
   if (!sessions || !counts || !streak) return <>{chooser}</>
 
@@ -97,8 +91,8 @@ export function Home({
   return (
     <>
       {chooser}
-      <main className="wn wn-home" hidden={breathing}>
-        {photoOnTop && !breathing && <DarkStatus />}
+      <main className="wn wn-home" hidden={page !== null}>
+        {photoOnTop && !page && <DarkStatus />}
         <header className="wn-hero" ref={setHero}>
           {/* Das Foto ist nur Stimmung. Alle Angaben stehen als Text darüber. */}
           <img key={next} src={PHOTOS[next]} alt="" fetchPriority="high" />
@@ -184,9 +178,9 @@ export function Home({
             {note && <p className="wn-detail">{note}</p>}
           </section>
 
-          <StretchRow onStart={onStretch} />
+          <StretchRow onOpen={() => onPage('stretching')} />
 
-          <BreathRow onOpen={() => onBreathing(true)} />
+          <BreathRow onOpen={() => onPage('breathing')} />
 
           <BodyWeightRow />
 
@@ -211,13 +205,7 @@ export function Home({
             </section>
           )}
 
-          <footer className="wn-foot">
-            <button type="button" className="wn-quiet" onClick={backup}>
-              <Download size={16} strokeWidth={1.5} aria-hidden="true" />
-              Daten sichern
-            </button>
-            <p role="status">{backupNote}</p>
-          </footer>
+          <BackupRow trained={finished.length > 0} />
         </div>
       </main>
     </>

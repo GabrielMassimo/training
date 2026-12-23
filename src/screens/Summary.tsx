@@ -11,7 +11,9 @@ import {
 import { formatAmount, formatClock, formatCount, formatKg, formatLongDate, unitLabel } from '../format'
 import { loadStreak, type Streak } from '../streak'
 import { Flame } from '../StreakFlame'
-import { DrawnCheck, reducedMotion, useCountUp, useRoll } from '../motion'
+import { DoneMark } from '../Enso'
+import { TreeView } from '../TreeView'
+import { reducedMotion, useCountUp, useRoll } from '../motion'
 
 interface Props {
   sessionId: string
@@ -73,9 +75,7 @@ function SummaryBody({
   return (
     <main className="wn wn-summary">
       <header className="wn-sum-head">
-        <div className="wn-sum-mark" aria-hidden="true">
-          <DrawnCheck size={30} />
-        </div>
+        <DoneMark />
         <p className="wn-detail">
           {WORKOUT_NAMES[session.workout]} · {formatLongDate(session.startedAt)}
         </p>
@@ -85,6 +85,8 @@ function SummaryBody({
         </p>
         <p className="wn-detail">Trainingsdauer</p>
       </header>
+
+      <TreeView grows record={records.length > 0} />
 
       {records.length > 0 && (
         <section className="wn-sum-best">

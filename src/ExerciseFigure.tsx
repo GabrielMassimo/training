@@ -1,70 +1,110 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useLayoutEffect, useRef } from 'react'
 import { Dumbbell } from 'lucide-react'
-import { figureFor, type Shape } from './figures'
-
-/** Dauer einer Wiederholung: vom Anfang zum Ende und zurück, in Millisekunden */
-const PERIOD = 3000
+import { figureFor, inksOf, type Moment } from './figures'
+import { reducedMotion } from './motion'
 
 /** Die Figur wartet, bis die Karte aufgeklappt ist. Beides zugleich ist auf dem iPhone zu viel. */
 const START_DELAY = 400
+/** Erst wenn sich die Bewegung um so viel verändert hat, wird neu gezeichnet. Das spart Akku. */
+const STEP = 0.006
+/** Dauert das Zeichnen eines Bildes im Schnitt länger als so viele Millisekunden, wird gröber gezeichnet. */
+const SLOW_MS = 9
+/** Über so viele Bilder wird gemessen. */
+const MEASURED = 30
+/** Mehr Bildpunkte je Punkt bringen bei dieser Größe nichts, danach die Stufen für langsame Geräte. */
+const DENSITY = [3, 2, 1.5]
 
 interface Props {
   /** Kennung der Übung */
   id: string
-  /** Höhe und Breite in px */
+  /** Höhe in px, ohne `wide` auch die Breite */
   size: number
+  /** Breite in px, falls die Figur nicht quadratisch stehen soll. Liegende Übungen werden dann größer. */
+  wide?: number
   /** Die Figur führt die Übung aus. Ohne das steht sie still. */
   animated?: boolean
   /** Für Listen: Übungen ohne Figur bekommen ein neutrales Zeichen, damit die Zeilen bündig bleiben. */
   placeholder?: boolean
 }
 
-/** Setzt die Figur ohne Umweg über React in eine neue Haltung. */
-function apply(svg: SVGSVGElement, shapes: Shape[]) {
-  shapes.forEach((shape, i) => {
-    const node = svg.children[i]
-    if (!node) return
-    if (shape.points !== undefined) {
-      node.setAttribute('points', shape.points)
-    } else {
-      node.setAttribute('cx', String(shape.cx))
-      node.setAttribute('cy', String(shape.cy))
-    }
-  })
-}
-
-/** Kleines Strichmännchen, das die Übung zeigt. Eigene Übungen haben keines. */
-export function ExerciseFigure({ id, size, animated = false, placeholder = false }: Props) {
-  const ref = useRef<SVGSVGElement>(null)
+/** Gezeichnete Figur, die eine Kraftübung zeigt. Eigene Übungen haben keine. */
+export function ExerciseFigure({ id, size, wide = size, animated = false, placeholder = false }: Props) {
+  const ref = useRef<HTMLCanvasElement>(null)
+  /** Stufe in DENSITY. Sie bleibt, solange die Figur zu sehen ist. */
+  const grade = useRef(0)
   const figure = figureFor(id)
 
-  useEffect(() => {
-    const svg = ref.current
-    if (!figure || !animated || !svg) return
-    // Wer am iPhone „Bewegung reduzieren" eingeschaltet hat, sieht das Standbild.
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+  // Das Standbild, noch bevor die Seite zu sehen ist
+  useLayoutEffect(() => {
+    const canvas = ref.current
+    if (!figure || !canvas) return
+    const draw = () => paint(figure.still, canvas, figure, wide, size, grade.current)
+    draw()
+    // Braucht das iPhone Speicher, leert es Leinwände im Hintergrund. Danach wird neu gezeichnet.
+    canvas.addEventListener('contextrestored', draw)
+    return () => canvas.removeEventListener('contextrestored', draw)
+  }, [figure, size, wide])
 
-    // Beim Standbild einsteigen, damit die Figur am Anfang nicht springt.
-    const offset = (Math.acos(1 - 2 * figure.still) / (2 * Math.PI)) * PERIOD
+  // Wer am iPhone „Bewegung reduzieren" eingeschaltet hat, sieht nur das Standbild.
+  useEffect(() => {
+    const canvas = ref.current
+    if (!figure || !animated || !canvas || reducedMotion()) return
     let moved = 0
     let last: number | null = null
     let frame = 0
+    let timer = 0
+    let seen = false
+    let drawn = figure.still
+    let count = 0
+    let spent = 0
+
     const tick = (now: number) => {
       // Nach einer Unterbrechung nicht springen: höchstens ein Zehntel je Bild weiter.
       if (last !== null) moved += Math.min(now - last, 100)
       last = now
-      apply(svg, figure.shapes(0.5 - 0.5 * Math.cos(((moved + offset) / PERIOD) * 2 * Math.PI)))
+      const moment = figure.momentAt(moved)
+      if (changed(moment, drawn)) {
+        const begin = performance.now()
+        paint(moment, canvas, figure, wide, size, grade.current)
+        drawn = moment
+        count += 1
+        spent += performance.now() - begin
+        if (count === MEASURED) {
+          if (spent / count > SLOW_MS && grade.current < DENSITY.length - 1) grade.current += 1
+          count = 0
+          spent = 0
+        }
+      }
       frame = requestAnimationFrame(tick)
     }
-    const timer = window.setTimeout(() => {
-      frame = requestAnimationFrame(tick)
-    }, START_DELAY)
-    return () => {
+    const stop = () => {
       window.clearTimeout(timer)
       cancelAnimationFrame(frame)
-      apply(svg, figure.shapes(figure.still))
+      last = null
     }
-  }, [figure, animated])
+    const start = () => {
+      stop()
+      if (!seen || document.hidden) return
+      timer = window.setTimeout(
+        () => {
+          frame = requestAnimationFrame(tick)
+        },
+        moved === 0 ? START_DELAY : 0,
+      )
+    }
+    const watch = new IntersectionObserver(([entry]) => {
+      seen = entry.isIntersecting
+      start()
+    })
+    watch.observe(canvas)
+    document.addEventListener('visibilitychange', start)
+    return () => {
+      stop()
+      watch.disconnect()
+      document.removeEventListener('visibilitychange', start)
+      paint(figure.still, canvas, figure, wide, size, grade.current)
+    }
+  }, [figure, animated, size, wide])
 
   if (!figure) {
     if (!placeholder) return null
@@ -75,39 +115,37 @@ export function ExerciseFigure({ id, size, animated = false, placeholder = false
     )
   }
 
-  // Die Strichstärke bleibt auf dem Bildschirm gleich, egal wie groß die Figur ist.
-  const stroke = ((size >= 56 ? 2.25 : 1.5) * 48) / size
-  const widths: Partial<Record<Shape['role'], number>> = { gear: stroke * 0.6, floor: stroke * 0.6 }
-
+  // Über die Variablen kann das CSS die Figur auf schmalen Displays kleiner machen.
   return (
-    <svg
-      key={id}
+    <canvas
       ref={ref}
       className="figure"
-      width={size}
-      height={size}
-      viewBox="0 0 48 48"
+      style={{ width: `var(--figure-wide, ${wide}px)`, height: `var(--figure-high, ${size}px)` }}
       aria-hidden="true"
-    >
-      {figure.shapes(figure.still).map((shape, i) =>
-        shape.points !== undefined ? (
-          <polyline
-            key={i}
-            className={`figure__${shape.role}`}
-            points={shape.points}
-            strokeWidth={widths[shape.role] ?? stroke}
-          />
-        ) : (
-          <circle
-            key={i}
-            className={`figure__${shape.role}`}
-            cx={shape.cx}
-            cy={shape.cy}
-            r={shape.r}
-            strokeWidth={stroke}
-          />
-        ),
-      )}
-    </svg>
+    />
   )
+}
+
+const changed = (a: Moment, b: Moment) =>
+  Math.abs(a.t - b.t) > STEP || Math.abs(a.effort - b.effort) > STEP * 6 || (a.t !== b.t && (a.t === 0 || a.t === 1))
+
+/** Zeichnet einen Augenblick ohne Umweg über React. */
+function paint(
+  moment: Moment,
+  canvas: HTMLCanvasElement,
+  figure: NonNullable<ReturnType<typeof figureFor>>,
+  wide: number,
+  high: number,
+  grade: number,
+) {
+  const ctx = canvas.getContext('2d')
+  if (!ctx) return
+  const density = Math.min(window.devicePixelRatio || 1, DENSITY[grade])
+  const width = Math.round(wide * density)
+  const height = Math.round(high * density)
+  if (canvas.width !== width || canvas.height !== height) {
+    canvas.width = width
+    canvas.height = height
+  }
+  figure.paint(ctx, wide, high, density, moment, inksOf(canvas))
 }

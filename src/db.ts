@@ -8,8 +8,8 @@ export const WORKOUT_NAMES: Record<WorkoutId, string> = {
   lower: 'Unterkörper',
 }
 
-/** Was bei einer Übung festgehalten wird: Gewicht in kg oder Wiederholungen. */
-export type Unit = 'kg' | 'reps'
+/** Was bei einer Übung festgehalten wird: Gewicht in kg, Wiederholungen oder gehaltene Sekunden. */
+export type Unit = 'kg' | 'reps' | 'sec'
 
 export interface Exercise {
   id: string
@@ -17,9 +17,9 @@ export interface Exercise {
   name: string
   /** Reihenfolge innerhalb des Workouts */
   position: number
-  /** Zuletzt trainierter Wert: Gewicht in kg oder Wiederholungen (siehe unit). null = noch nie eingetragen. */
+  /** Zuletzt trainierter Wert: Gewicht in kg, Wiederholungen oder Sekunden (siehe unit). null = noch nie eingetragen. */
   weight: number | null
-  /** Schrittweite für Plus/Minus in kg. Bei Wiederholungen immer 1. */
+  /** Schrittweite für Plus/Minus in kg. Bei Wiederholungen immer 1, bei Sekunden immer 5. */
   step: number
   /** Bis zu drei Kernpunkte zur Ausführung */
   tips: string[]
@@ -50,8 +50,10 @@ export interface Entry {
   id: string
   sessionId: string
   exerciseId: string
-  /** Gewicht in kg oder Wiederholungen, je nach Übung */
+  /** Gewicht in kg, Wiederholungen oder Sekunden, je nach Übung */
   weight: number
+  /** Gezählte Sätze. Fehlt, wenn niemand mitgezählt hat. */
+  sets?: number
   /** false = Gewicht schon eingestellt, Übung aber noch nicht abgehakt */
   done: boolean
   doneAt: number | null
@@ -83,6 +85,8 @@ export interface StretchRound {
   doneAt: number
   /** Wirklich gedehnte Zeit in Sekunden, ohne Einrichten und ohne Übersprungenes */
   seconds: number
+  /** Welche Runde es war (PLANS in src/stretching.ts). Fehlt bei Runden von vor der Auswahl. */
+  plan?: string
   updatedAt: number
 }
 

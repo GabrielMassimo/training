@@ -5,12 +5,14 @@ import { WORKOUT_NAMES } from '../db'
 import { deleteSession } from '../actions'
 import { Calendar } from '../Calendar'
 import { Dialog } from '../Dialog'
-import { loadHistory, loadSession, type HistoryItem } from '../queries'
+import { TreeView } from '../TreeView'
+import { loadHistory, loadSession, loadStretchTimes, type HistoryItem } from '../queries'
 import {
   formatAmount,
   formatFullDate,
   formatMinutes,
   formatMonth,
+  formatSets,
   formatShortDate,
   formatTime,
   startOfMonth,
@@ -28,19 +30,24 @@ export function History({ sessionId, onSelect }: Props) {
   // Die Liste lädt hier und nicht erst in der Übersicht. So steht sie beim Zurückkommen
   // sofort wieder da, und die Seite kann an ihre alte Stelle zurück (siehe src/App.tsx).
   const items = useLiveQuery(loadHistory, [])
+  const stretches = useLiveQuery(loadStretchTimes, [])
 
   if (sessionId) return <SessionDetail sessionId={sessionId} onBack={() => onSelect(null)} />
-  if (!items) return null
-  return <SessionList items={items} month={month} onMonth={setMonth} onSelect={onSelect} />
+  if (!items || !stretches) return null
+  return (
+    <SessionList items={items} stretches={stretches} month={month} onMonth={setMonth} onSelect={onSelect} />
+  )
 }
 
 function SessionList({
   items,
+  stretches,
   month,
   onMonth,
   onSelect,
 }: {
   items: HistoryItem[]
+  stretches: number[]
   month: number
   onMonth: (month: number) => void
   onSelect: (sessionId: string) => void
@@ -63,6 +70,8 @@ function SessionList({
         <h1 className="wn-title">Verlauf</h1>
       </header>
 
+      <TreeView />
+
       {items.length === 0 && (
         <section className="wn-empty">
           <h2 className="wn-label">Noch keine Trainings</h2>
@@ -74,6 +83,7 @@ function SessionList({
         <Calendar
           month={month}
           sessions={items.map((item) => item.session)}
+          stretches={stretches}
           onMonth={onMonth}
           onOpen={onSelect}
         />
@@ -157,6 +167,7 @@ function SessionDetail({ sessionId, onBack }: { sessionId: string; onBack: () =>
             <span>
               {row.name}
               {row.beaten !== null && <small className="wn-best">Neuer Bestwert</small>}
+              {row.sets > 0 && <small className="wn-setcount">{formatSets(row.sets)}</small>}
             </span>
             <span>{formatAmount(row.weight, row.unit)}</span>
           </li>

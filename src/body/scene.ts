@@ -1012,3 +1012,6 @@ export function createScene(canvas: HTMLCanvasElement, model: Mesh): Scene | nul
     },
   }
 }
+
+// Diese Helfer nutzt auch die stehende Figur in der Statistik (src/body/figure-scene.ts, stand.ts).
+export { build, NOISE, open as openPacked, rgb, SCREEN_VERTEX }

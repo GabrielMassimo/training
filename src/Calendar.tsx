@@ -17,15 +17,17 @@ interface Props {
   month: number
   /** Beendete Trainings, in beliebiger Reihenfolge */
   sessions: Session[]
+  /** Wann eine Dehnrunde zu Ende war, in beliebiger Reihenfolge */
+  stretches: number[]
   onMonth: (month: number) => void
   onOpen: (sessionId: string) => void
 }
 
 /**
  * Monatsansicht mit einem Punkt an jedem Trainingstag: gefüllt für Oberkörper,
- * als Ring für Unterkörper. Ein Tipp auf den Tag öffnet das Training.
+ * als Ring für Unterkörper. Ein kurzer Strich heißt: gedehnt. Ein Tipp auf den Tag öffnet das Training.
  */
-export function Calendar({ month, sessions, onMonth, onOpen }: Props) {
+export function Calendar({ month, sessions, stretches, onMonth, onOpen }: Props) {
   const now = Date.now()
   const today = startOfDay(now)
   const next = addMonths(month, 1)
@@ -36,6 +38,8 @@ export function Calendar({ month, sessions, onMonth, onOpen }: Props) {
     const day = startOfDay(session.startedAt)
     byDay.set(day, [...(byDay.get(day) ?? []), session])
   }
+
+  const stretched = new Set(stretches.map(startOfDay))
 
   // Ganze Wochen von Montag bis Sonntag, die den Monat abdecken. null = Tag eines anderen Monats.
   const days: (number | null)[] = []
@@ -95,6 +99,7 @@ export function Calendar({ month, sessions, onMonth, onOpen }: Props) {
                 {list.slice(0, 3).map((s) => (
                   <span key={s.id} className={s.workout === 'lower' ? 'wn-dot is-ring' : 'wn-dot'} />
                 ))}
+                {stretched.has(day) && <span className="wn-dot is-dash" />}
               </span>
             </>
           )
@@ -112,7 +117,7 @@ export function Calendar({ month, sessions, onMonth, onOpen }: Props) {
               className={className}
               // Gab es an einem Tag zwei Trainings, öffnet sich das spätere.
               onClick={() => onOpen(list[list.length - 1].id)}
-              aria-label={`${formatFullDate(day)} · ${list.map((s) => WORKOUT_NAMES[s.workout]).join(' und ')}`}
+              aria-label={`${formatFullDate(day)} · ${list.map((s) => WORKOUT_NAMES[s.workout]).join(' und ')}${stretched.has(day) ? ', gedehnt' : ''}`}
             >
               {inner}
             </button>
@@ -129,6 +134,12 @@ export function Calendar({ month, sessions, onMonth, onOpen }: Props) {
           <span className="wn-dot is-ring" aria-hidden="true" />
           {WORKOUT_NAMES.lower}
         </span>
+        {stretches.length > 0 && (
+          <span>
+            <span className="wn-dot is-dash" aria-hidden="true" />
+            Gedehnt
+          </span>
+        )}
       </p>
     </section>
   )

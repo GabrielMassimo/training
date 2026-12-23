@@ -5,16 +5,21 @@ import { WORKOUT_NAMES, type BodyWeight, type WorkoutId } from '../db'
 import { deleteBodyWeight } from '../actions'
 import {
   loadBodyWeights,
+  loadMuscles,
   loadStats,
   loadTrend,
   WEEK_GOAL,
   type DurationItem,
   type ExerciseTrend,
+  type MuscleWork,
   type Stats as StatsData,
   type WeekCount,
 } from '../queries'
 import { BarChart, LineChart, Sparkline, barScale, lineScale } from '../charts'
 import { Dialog } from '../Dialog'
+import { ExerciseFigure } from '../ExerciseFigure'
+import { MuscleView } from '../MuscleView'
+import { mainMuscles } from '../muscles'
 import {
   formatAmount,
   formatDay,
@@ -41,12 +46,13 @@ export function Stats({ detail, onSelect }: Props) {
   // sofort wieder da, und die Seite kann an ihre alte Stelle zurück (siehe src/App.tsx).
   const stats = useLiveQuery(loadStats, [])
   const body = useLiveQuery(loadBodyWeights, [])
+  const muscles = useLiveQuery(loadMuscles, [])
 
   const back = () => onSelect(null)
   if (detail?.kind === 'exercise') return <ExerciseDetail exerciseId={detail.id} onBack={back} />
   if (detail?.kind === 'body') return <BodyDetail onBack={back} />
-  if (!stats || !body) return null
-  return <Overview stats={stats} body={body} onSelect={onSelect} />
+  if (!stats || !body || !muscles) return null
+  return <Overview stats={stats} body={body} muscles={muscles} onSelect={onSelect} />
 }
 
 const countTrainings = (n: number) =>
@@ -116,10 +122,12 @@ const curveOfBody = (entries: BodyWeight[]) =>
 function Overview({
   stats,
   body,
+  muscles,
   onSelect,
 }: {
   stats: StatsData
   body: BodyWeight[]
+  muscles: MuscleWork
   onSelect: (detail: StatsDetail) => void
 }) {
   const workouts: WorkoutId[] = ['upper', 'lower']
@@ -139,6 +147,7 @@ function Overview({
         </section>
       ) : (
         <>
+          {muscles.last.size > 0 && <MuscleView work={muscles} />}
           <Weeks weeks={stats.weeks} average={stats.weeklyAverage} />
           <Durations items={stats.durations} />
         </>
@@ -273,11 +282,29 @@ interface TrendsProps {
   onSelect: (exerciseId: string) => void
 }
 
+/** Um wie viel Prozent die Gewichte im Schnitt gestiegen sind. null = noch zu wenig zum Vergleichen */
+function gainOf(trends: ExerciseTrend[]): number | null {
+  const gains = trends.flatMap((trend) => {
+    const curve = curveOfTrend(trend)
+    const first = curve[0].weight
+    if (trend.unit !== 'kg' || curve.length < 2 || first <= 0) return []
+    return [curve[curve.length - 1].weight / first - 1]
+  })
+  if (gains.length < 2) return null
+  return Math.round((gains.reduce((sum, gain) => sum + gain, 0) / gains.length) * 100)
+}
+
 function Trends({ workout, trends, onSelect }: TrendsProps) {
   if (trends.length === 0) return null
+  const gain = gainOf(trends)
   return (
     <section className="wn-group">
       <h2 className="wn-label">Übungen {WORKOUT_NAMES[workout]}</h2>
+      {gain !== null && gain !== 0 && (
+        <p className="wn-detail wn-gain">
+          Im Schnitt {Math.abs(gain)} % {gain > 0 ? 'mehr' : 'weniger'} Gewicht als am Anfang
+        </p>
+      )}
       <ul className="wn-list">
         {trends.map((trend) => {
           const curve = curveOfTrend(trend)
@@ -325,9 +352,10 @@ function ExerciseDetail({ exerciseId, onBack }: { exerciseId: string; onBack: ()
   const first = curve[0]
   const last = curve[curve.length - 1]
   const { unit } = trend
+  const muscles = mainMuscles(exerciseId)
   const scale = lineScale(
     curve.map((p) => p.weight),
-    unit === 'reps' ? [1, 2, 5, 10, 20, 50] : [1, 2.5, 5, 10, 20, 25, 50, 100],
+    unit !== 'kg' ? [1, 2, 5, 10, 20, 50] : [1, 2.5, 5, 10, 20, 25, 50, 100],
   )
 
   return (
@@ -340,6 +368,7 @@ function ExerciseDetail({ exerciseId, onBack }: { exerciseId: string; onBack: ()
       <header className="wn-page-head">
         <p className="wn-detail">
           {WORKOUT_NAMES[trend.workout]}
+          {muscles && ` · ${muscles}`}
           {trend.removed && ' · nicht mehr dabei'}
         </p>
         <h1 className="wn-title wn-title--detail">{trend.name}</h1>
@@ -353,19 +382,24 @@ function ExerciseDetail({ exerciseId, onBack }: { exerciseId: string; onBack: ()
       </header>
 
       <section className="wn-chartbox">
-        <p className="wn-big">
-          {formatKg(last.weight)}
-          <small>{unitLabel(unit)}</small>
-        </p>
-        <p className="wn-detail">
-          {curve.length === 1
-            ? first.t === null
-              ? 'Stand vor der App. Nach dem ersten Training erscheint hier der Verlauf.'
-              : 'Nach dem zweiten Training erscheint hier der Verlauf.'
-            : `${formatDelta(last.weight - first.weight, unit)} seit ${
-                first.t === null ? 'Beginn' : 'dem ersten Training'
-              }`}
-        </p>
+        <div className="wn-stand">
+          <div>
+            <p className="wn-big">
+              {formatKg(last.weight)}
+              <small>{unitLabel(unit)}</small>
+            </p>
+            <p className="wn-detail">
+              {curve.length === 1
+                ? first.t === null
+                  ? 'Stand vor der App. Nach dem ersten Training erscheint hier der Verlauf.'
+                  : 'Nach dem zweiten Training erscheint hier der Verlauf.'
+                : `${formatDelta(last.weight - first.weight, unit)} seit ${
+                    first.t === null ? 'Beginn' : 'dem ersten Training'
+                  }`}
+            </p>
+          </div>
+          <ExerciseFigure id={exerciseId} size={140} animated />
+        </div>
         {curve.length > 1 && (
           <LineChart
             name={`Verlauf ${trend.name}: von ${formatAmount(first.weight, unit)} auf ${formatAmount(last.weight, unit)}`}

@@ -1,991 +1,249 @@
-// Strichfiguren zu den Übungen.
+// Gezeichnete Figuren zu den Kraftübungen.
 //
-// Jede Figur ist eine Funktion: Sie bekommt den Stand der Bewegung (0 = Anfang,
-// 1 = Ende) und liefert die Linien dazu. Gezeichnet wird auf einem Feld von
-// 48 × 48 Einheiten, der Boden liegt bei y = 45,6. Von der Seite gesehen schaut die Figur
-// nach rechts. Am Ende wird jede Figur in die Mitte des Feldes gerückt.
-// Die Körper zu den Dehnübungen stehen in src/stretchFigures.ts.
+// Jede Übung ist eine kleine Funktion: Sie bekommt die Zeichnung (`scene`) und den Stand der
+// Bewegung (t: 0 = Anfang der Wiederholung, 1 = Umkehrpunkt) und stellt Mensch und Geräte hinein.
+// Umrisse, Licht, Schraffur, Hände, Falten und die leuchtenden Muskeln entstehen von selbst.
 //
-// Farben: Körper in gedämpftem Braun, Gerät (Bank, Sitz, Seil) dünn,
-// das, was die Hände oder Füße bewegen (Stange, Griff, Hantel), kräftig in Textfarbe.
+//   src/figures/upper.ts, lower.ts  die Übungen
+//   src/figures/body.ts             der Mensch: Skelett, Körperformen, Muskeln
+//   src/figures/gear.ts             Bausteine für Geräte
+//   src/figures/ink.ts              der Zeichenstift: Kontur, Licht und Schatten, Schraffur, Töne
+//   src/figures/space.ts            Punkte, Winkel, Blick
+//   src/figures/scene.ts            Reihenfolge von hinten nach vorn (`LAYER`)
+//   src/figures/flat.ts             Rechenhilfen für die Dehnfiguren
+//
+// --- Eine neue Übung in fünf Schritten ---
+//
+// 1. Eintrag in upper.ts oder lower.ts unter der Kennung aus src/catalog.ts. Die leuchtenden
+//    Muskeln kommen aus src/muscles.ts (`main`), dort muss die Übung stehen.
+//
+//      'kreuzheben-leicht': {
+//        view: [-36, 9],        // Blick: 0 = von der Seite, 90 = von vorn, −90 = von hinten. Dann von oben.
+//        still: 0.8,            // Standbild für die Listen: der Augenblick, an dem man die Übung erkennt
+//        lowerFirst: true,      // nur, wenn sie mit dem Ablassen beginnt (Kniebeugen, Liegestütze, Dips)
+//        draw: (s, t) => {
+//          const hip: V3 = [mix(0, -20, t), mix(92, 80, t), 0]
+//          const trunk = { hip, lean: mix(88, 35, t) }
+//          const bar = onTrunk(trunk, 47, 0)  // Stelle am Rumpf, hier die Schultern
+//          person(s, {
+//            ...trunk,
+//            arms: { hand: [bar[0], bar[1] - 58, 27], elbow: [-1, 0, 0.2] },
+//            legs: { ankle: [0, 8, 13] },
+//          })
+//          ground(s, 2, 40)
+//          barbell(s, LAYER.nearLeg + 3, [bar[0], bar[1] - 58, 0], { farLayer: LAYER.farArm - 2 })
+//        },
+//      },
+//
+// 2. Maße in Zentimetern: x nach vorn, y nach oben (Boden = 0), z zur rechten Seite der Figur.
+//    Der Mensch ist 180 groß, im Stand liegt die Hüfte auf STAND (93). Ein Fußgelenk am Boden hat
+//    y = 8. Der Oberkörper misst 47 bis zu den Schultern, ein gestreckter Arm 61 bis zur Faust, ein
+//    gestrecktes Bein 85. Über der Sitzfläche liegt die Hüfte um SEAT, über einer Bank um BACK.
+// 3. Hände und Füße bekommen feste Orte, Ellenbogen und Knie rechnet die Figur aus. `elbow` und
+//    `knee` nennen nur die Richtung, in die das Gelenk ausweicht. Was sich nicht bewegen darf (Füße
+//    am Boden, Hände an der Bank), bekommt einen Ort ohne t. Eine Angabe für einen Arm oder ein Bein
+//    gilt gespiegelt auch für die andere Seite, sonst beide einzeln als Liste [rechts, links].
+// 4. Geräte liegen auf Ebenen. Was in den Händen liegt, kommt auf `LAYER.nearArm + LAYER.held`,
+//    auf der abgewandten Seite `LAYER.farArm + LAYER.held`. Was hinter allem steht: `LAYER.back`.
+//    `lap: true` gehört dazu, wenn die Oberschenkel vor dem Bauch liegen: in der Hocke, vorgebeugt
+//    oder im Liegen, wenn man eher von den Füßen her schaut. Sonst fällt das T-Shirt über die Hose.
+// 5. Ansehen: http://localhost:5173/entwuerfe/labor/figuren/index.html?ids=<Kennung>&ts=0,.5,1&size=300
+//    und dasselbe mit size=40. Steht die Figur richtig? Greifen die Hände? Verdeckt nichts die
+//    Stelle, um die es geht? Meistens hilft ein anderer Blickwinkel, mit &blick=40,12 lässt er
+//    sich ausprobieren. Springt etwas in der Bewegung, wechselt meistens eine Ebene mittendrin.
 
-export type Pt = [number, number]
+import type { Exercise } from './figures/exercise'
+import { Pen, mixPalette, type Inks, type Palette, type Rgb } from './figures/ink'
+import { LOWER_BODY } from './figures/lower'
+import { NEW_A } from './figures/neu-a'
+import { NEW_B } from './figures/neu-b'
+import { Scene } from './figures/scene'
+import { mix as between, viewFrom } from './figures/space'
+import { UPPER_BODY } from './figures/upper'
+import { workOf } from './muscles'
 
-interface Dot {
-  at: Pt
-  r: number
-}
+export { at, limb, mix, mixPt, type Pt } from './figures/flat'
 
-interface Pose {
-  gear?: Pt[][]
-  load?: Pt[][]
-  body: Pt[][]
-  head: Pt
-  dots?: Dot[]
-  /** false: Die Figur hängt, es gibt keinen Boden. */
-  floor?: boolean
-}
+/** Unter dieser Höhe in Punkten wird vereinfacht gezeichnet: kräftigere Glieder, keine Schraffur. */
+const SMALL = 64
 
-export interface Shape {
-  role: 'floor' | 'gear' | 'load' | 'body' | 'head' | 'dot'
-  /** Bei Linien: die Punkte. */
-  points?: string
-  /** Bei Kreisen: Mitte und Radius. */
-  cx?: number
-  cy?: number
-  r?: number
+/** Eine Wiederholung wie im Training: zügig heben, kurz halten, langsam ablassen, kurz sammeln */
+const LIFT_MS = 1000
+const HOLD_MS = 380
+const LOWER_MS = 1950
+const REST_MS = 420
+const REP_MS = LIFT_MS + HOLD_MS + LOWER_MS + REST_MS
+
+/** Ein Augenblick der Übung */
+export interface Moment {
+  /** Stand der Bewegung, 0 bis 1 */
+  t: number
+  /** Wie stark die Muskeln angespannt sind, 0 bis 1 */
+  effort: number
+  /** 0 = ausgeatmet, 1 = eingeatmet */
+  breath: number
 }
 
 export interface Figure {
-  /** Stand der Bewegung für das Standbild. */
-  still: number
-  shapes: (t: number) => Shape[]
+  /** Das Standbild */
+  still: Moment
+  /** Der Augenblick nach so vielen Millisekunden. Bei 0 beginnt die Bewegung genau im Standbild. */
+  momentAt: (ms: number) => Moment
+  /** Zeichnet die Figur, width und height in Punkten auf dem Bildschirm */
+  paint: (
+    ctx: CanvasRenderingContext2D,
+    width: number,
+    height: number,
+    density: number,
+    moment: Moment,
+    inks: Inks,
+  ) => void
 }
 
-const TORSO = 11
-const UPPER = 6.5
-const FORE = 6
-const THIGH = 8
-const SHIN = 8
-const FOOT = 3.2
-const NECK = 3.9
-const HEAD_R = 2.8
-const FLOOR = 45.6
-const RAD = Math.PI / 180
+/** Weicher Weg von 0 nach 1, ohne Ruck am Anfang und am Ende */
+const glide = (n: number) => n * n * n * (n * (n * 6 - 15) + 10)
 
-/** Punkt in der Entfernung len von p. 0 Grad zeigt nach rechts, 90 Grad nach unten. */
-export const at = (p: Pt, deg: number, len: number): Pt => [
-  p[0] + len * Math.cos(deg * RAD),
-  p[1] + len * Math.sin(deg * RAD),
-]
-
-export const mix = (a: number, b: number, t: number) => a + (b - a) * t
-
-export const mixPt = (a: Pt, b: Pt, t: number): Pt => [mix(a[0], b[0], t), mix(a[1], b[1], t)]
-
-/** Punkt auf dem Weg von a nach b, len von a entfernt. */
-function toward(a: Pt, b: Pt, len: number): Pt {
-  const dist = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1
-  return [a[0] + ((b[0] - a[0]) * len) / dist, a[1] + ((b[1] - a[1]) * len) / dist]
-}
-
-/**
- * Zwei Glieder von a nach b mit einem Gelenk dazwischen. side legt fest, auf welche
- * Seite das Gelenk ausweicht. Liegt b zu weit weg, endet das Glied gestreckt davor.
- */
-export function limb(a: Pt, b: Pt, l1: number, l2: number, side: 1 | -1): Pt[] {
-  const dx = b[0] - a[0]
-  const dy = b[1] - a[1]
-  const dist = Math.hypot(dx, dy) || 0.01
-  const d = Math.min(l1 + l2 - 0.01, Math.max(Math.abs(l1 - l2) + 0.01, dist))
-  const k = (l1 * l1 - l2 * l2 + d * d) / (2 * d)
-  const h = Math.sqrt(Math.max(0, l1 * l1 - k * k))
-  const ux = dx / dist
-  const uy = dy / dist
-  return [
-    a,
-    [a[0] + k * ux - side * h * uy, a[1] + k * uy + side * h * ux],
-    [a[0] + d * ux, a[1] + d * uy],
-  ]
-}
-
-const arm = (shoulder: Pt, hand: Pt, side: 1 | -1) => limb(shoulder, hand, UPPER, FORE, side)
-
-const leg = (hip: Pt, ankle: Pt, side: 1 | -1) => limb(hip, ankle, THIGH, SHIN, side)
-
-/** Beide Arme von vorn als eine Linie: linke Hand, Ellenbogen, Schulter, Ellenbogen, rechte Hand. */
-function bothArms(neck: Pt, left: Pt, right: Pt): Pt[] {
-  const l = arm(neck, left, -1)
-  const r = arm(neck, right, 1)
-  return [l[2], l[1], neck, r[1], r[2]]
-}
-
-/** Beide Beine von vorn im Stand, mit Füßen. */
-const standingLegs = (hip: Pt): Pt[] => [
-  [hip[0] - 5.4, 44.4],
-  [hip[0] - 3.2, 44],
-  hip,
-  [hip[0] + 3.2, 44],
-  [hip[0] + 5.4, 44.4],
-]
-
-type Raw = (t: number) => Pose
-
-// --- Von vorn im Sitzen: Butterfly und Reverse Butterfly ---
-
-function fly(angle: number, pad: boolean): Pose {
-  const c = Math.cos(angle * RAD)
-  const s = Math.sin(angle * RAD)
-  const neck: Pt = [24, 21.5]
-  const hip: Pt = [24, 32.5]
-  const elbow = (side: number): Pt => [24 + side * 6.5 * c, 22.2 + 2.2 * s]
-  const hand = (side: number): Pt => [24 + side * 12.4 * c, 21.4 + 4 * s]
-  return {
-    gear: pad
-      ? [
-          [
-            [21.3, 24.6],
-            [26.7, 24.6],
-            [26.7, 31.6],
-            [21.3, 31.6],
-            [21.3, 24.6],
-          ],
-        ]
-      : [],
-    body: [
-      [neck, hip],
-      [hand(-1), elbow(-1), neck, elbow(1), hand(1)],
-      [
-        [17.8, 44.4],
-        [19.8, 44],
-        [20, 36],
-        hip,
-        [28, 36],
-        [28.2, 44],
-        [30.2, 44.4],
-      ],
-    ],
-    head: [24, 17.6],
-    dots: [
-      { at: hand(-1), r: 1.7 },
-      { at: hand(1), r: 1.7 },
-    ],
-  }
-}
-
-// --- Von vorn im Sitzen: Adduktoren und Abduktoren ---
-
-/** pad -1: Polster innen am Knie, 1: außen. from und to: halber Abstand der Knie. */
-const hipMachine =
-  (pad: 1 | -1, from: number, to: number): Raw =>
-  (t) => {
-    const d = mix(from, to, t)
-    const neck: Pt = [24, 21.5]
-    const hip: Pt = [24, 32.5]
-    const legOf = (s: number): Pt[] => [
-      hip,
-      [24 + s * d, 36],
-      [24 + s * (d * 0.92 + 0.4), 44],
-      [24 + s * (d * 0.92 + 2.6), 44.4],
-    ]
-    const armOf = (s: number): Pt[] => [neck, [24 + s * 5.2, 26.6], [24 + s * 6, 32]]
-    const padOf = (s: number): Pt[] => [
-      [24 + s * (d + pad * 2), 33.6],
-      [24 + s * (d + pad * 2), 38.4],
-    ]
-    return {
-      load: [padOf(-1), padOf(1)],
-      body: [[neck, hip], armOf(-1), armOf(1), legOf(-1), legOf(1)],
-      head: [24, 17.6],
-    }
-  }
-
-// --- Curls im Stand: Bizepscurls und Hammercurls ---
-
-const curl =
-  (hammer: boolean): Raw =>
-  (t) => {
-    const shoulder: Pt = [23, 17]
-    const elbow = at(shoulder, 93, UPPER)
-    const a = mix(82, -62, t)
-    const hand = at(elbow, a, FORE)
-    const ends: Pt[] = [at(hand, a - 90, 2.5), at(hand, a + 90, 2.5)]
-    return {
-      load: hammer ? [ends] : [],
-      body: [
-        [
-          [26.2, 44],
-          [23, 44],
-          [23, 28],
-          shoulder,
-        ],
-        [shoulder, elbow, hand],
-      ],
-      head: [23, 13.1],
-      dots: hammer ? ends.map((p) => ({ at: p, r: 1.5 })) : [{ at: hand, r: 2 }],
-    }
-  }
-
-interface Entry {
-  still: number
-  pose: Raw
-}
-
-const RAW: Record<string, Entry> = {
-  // Sitzend, das Polster im Rücken nach hinten drücken
-  rueckenstrecker: {
-    still: 0.75,
-    pose: (t) => {
-      const hip: Pt = [17, 35.5]
-      const a = mix(-50, -102, t)
-      const shoulder = at(hip, a, TORSO)
-      const elbow = at(shoulder, a + 160, 5.2)
-      return {
-        gear: [
-          [
-            [13, 37.4],
-            [22.5, 37.4],
-          ],
-          [
-            [17.5, 37.4],
-            [17.5, FLOOR],
-          ],
-          [
-            [31.3, 42.8],
-            [33.5, 36.8],
-          ],
-        ],
-        body: [
-          [hip, shoulder],
-          [shoulder, elbow, at(elbow, a - 22, 4.4)],
-          [...leg(hip, [30.2, 40.6], -1), [31.6, 37.4]],
-        ],
-        head: at(shoulder, a, NECK),
-        dots: [{ at: at(at(hip, a, 8.6), a - 90, 2.6), r: 1.8 }],
-      }
-    },
-  },
-
-  // Am schrägen Polster: Beine fest, Gewicht vor der Brust, Oberkörper senken und aufrichten
-  hyperextensions: {
-    still: 0.85,
-    pose: (t) => {
-      const ankle: Pt = [10, 40.5]
-      const hip = at(ankle, -45, 16)
-      const a = mix(40, -45, t)
-      const shoulder = at(hip, a, TORSO)
-      const plate = at(at(hip, a, 7.6), a + 90, 2.7)
-      const pad = at(at(ankle, -45, 13), 45, 1.8)
-      const sole = at(ankle, 135, 1.3)
-      return {
-        gear: [
-          [at(pad, 135, 2.6), at(pad, -45, 2.6)],
-          [pad, [pad[0], FLOOR]],
-          [at(sole, 225, 1.4), at(sole, 45, 4.4)],
-        ],
-        body: [
-          [at(ankle, 45, FOOT), ankle, hip, shoulder],
-          [shoulder, at(at(hip, a, 5), a + 90, 0.9), plate],
-        ],
-        head: at(shoulder, a, NECK),
-        dots: [{ at: plate, r: 2.4 }],
-      }
-    },
-  },
-
-  // Sitzend am Kabel, Griff zum Bauch
-  'rudern-eng': {
-    still: 0.8,
-    pose: (t) => {
-      const hip: Pt = [13.5, 37]
-      const a = mix(-80, -96, t)
-      const shoulder = at(hip, a, TORSO)
-      const pull = arm(shoulder, mixPt([27.2, 29.6], [17.4, 31.8], t), 1)
-      const hand = pull[2]
-      const pulley: Pt = [42, 30.4]
-      const grip = toward(hand, pulley, 3)
-      return {
-        gear: [
-          [
-            [9, 39],
-            [19, 39],
-          ],
-          [
-            [14, 39],
-            [14, FLOOR],
-          ],
-          [
-            [31.2, 31.4],
-            [31.2, 41],
-          ],
-          [grip, pulley],
-        ],
-        load: [[hand, grip]],
-        body: [[hip, shoulder], pull, [...leg(hip, [28.6, 37.4], -1), [29.6, 34.2]]],
-        head: at(shoulder, a, NECK),
-      }
-    },
-  },
-
-  'reverse-butterfly': { still: 1, pose: (t) => fly(mix(78, -6, t), true) },
-
-  butterfly: { still: 0.7, pose: (t) => fly(mix(0, 78, t), false) },
-
-  bankdruecken: {
-    still: 0.75,
-    pose: (t) => {
-      const shoulder: Pt = [14, 34.2]
-      const hip: Pt = [25, 34.2]
-      const elbow = mixPt([16.2, 35.2], [14.4, 27.8], t)
-      const hand = mixPt([16.2, 29.4], [14.4, 21.8], t)
-      return {
-        gear: [
-          [
-            [6, 36],
-            [29, 36],
-          ],
-          [
-            [10, 36],
-            [10, FLOOR],
-          ],
-          [
-            [26, 36],
-            [26, FLOOR],
-          ],
-        ],
-        body: [
-          [shoulder, hip],
-          [shoulder, elbow, hand],
-          [...leg(hip, [33.5, 44], -1), [36.7, 44]],
-        ],
-        head: [10.3, 32.6],
-        dots: [{ at: hand, r: 3 }],
-      }
-    },
-  },
-
-  bizepscurls: { still: 0.75, pose: curl(false) },
-
-  // Am Kabelzug, nur die Unterarme bewegen sich
-  trizepsdruecken: {
-    still: 0.8,
-    pose: (t) => {
-      const hip: Pt = [19.5, 28]
-      const shoulder = at(hip, -84, TORSO)
-      const elbow = at(shoulder, 86, UPPER)
-      const hand = at(elbow, mix(-38, 78, t), FORE)
-      const pulley: Pt = [36, 5]
-      const grip = toward(hand, pulley, 3)
-      return {
-        gear: [
-          [
-            [38.5, 4],
-            [38.5, FLOOR],
-          ],
-          [[38.5, 5], pulley],
-          [grip, pulley],
-        ],
-        load: [[hand, grip]],
-        body: [
-          [[23, 44], [19.8, 44], hip, shoulder],
-          [shoulder, elbow, hand],
-        ],
-        head: at(shoulder, -80, NECK),
-      }
-    },
-  },
-
-  brustpresse: {
-    still: 0.8,
-    pose: (t) => {
-      const hip: Pt = [17, 36]
-      const shoulder = at(hip, -95, TORSO)
-      const push = arm(
-        shoulder,
-        mixPt([shoulder[0] + 1.6, shoulder[1] + 2.6], [shoulder[0] + 11.6, shoulder[1] + 1.2], t),
-        1,
-      )
-      const hand = push[2]
-      return {
-        gear: [
-          [
-            [13.9, 23.6],
-            [15.2, 37.8],
-            [23.5, 37.8],
-          ],
-          [
-            [19, 37.8],
-            [19, FLOOR],
-          ],
-          [[26, 8], hand],
-        ],
-        body: [[hip, shoulder], push, [...leg(hip, [25.6, 44], -1), [28.8, 44]]],
-        head: at(shoulder, -92, NECK),
-        dots: [{ at: hand, r: 1.7 }],
-      }
-    },
-  },
-
-  latzug: {
-    still: 0.8,
-    pose: (t) => {
-      const hip: Pt = [20, 35.6]
-      const a = mix(-88, -104, t)
-      const shoulder = at(hip, a, TORSO)
-      const pull = arm(shoulder, mixPt([25.2, 13.2], [22.8, 23.6], t), 1)
-      const hand = pull[2]
-      return {
-        gear: [
-          [
-            [15.5, 37.5],
-            [25, 37.5],
-          ],
-          [
-            [20, 37.5],
-            [20, FLOOR],
-          ],
-          [hand, [27.5, 2]],
-        ],
-        body: [[hip, shoulder], pull, [...leg(hip, [28.6, 43.8], -1), [31.8, 44]]],
-        head: at(shoulder, a, NECK),
-        dots: [{ at: hand, r: 1.8 }],
-      }
-    },
-  },
-
-  // Zurückgelehnt, die Platte schräg nach oben wegdrücken
-  beinpresse: {
-    still: 0.35,
-    pose: (t) => {
-      const hip: Pt = [15, 38]
-      const shoulder = at(hip, -135, TORSO)
-      const ankle = mixPt([22.6, 32.8], [27.4, 29.4], t)
-      const sole = at(ankle, -35, 1.4)
-      return {
-        gear: [
-          [
-            [4.4, 29.8],
-            [14.8, 40.2],
-            [19.5, 40.2],
-          ],
-          [
-            [10, 35.4],
-            [10, FLOOR],
-          ],
-          [
-            [17.5, 42],
-            [37, 28.3],
-          ],
-        ],
-        load: [[at(sole, 55, 3.2), at(sole, -125, 5.6)]],
-        body: [
-          [hip, shoulder],
-          [...leg(hip, ankle, -1), at(ankle, -125, FOOT)],
-        ],
-        head: at(shoulder, -122, NECK),
-      }
-    },
-  },
-
-  beinstrecker: {
-    still: 0.85,
-    pose: (t) => {
-      const hip: Pt = [16, 33]
-      const shoulder = at(hip, -100, TORSO)
-      const knee: Pt = [24, 33]
-      const a = mix(98, -6, t)
-      const ankle = at(knee, a, SHIN)
-      return {
-        gear: [
-          [
-            [11.9, 21.4],
-            [14, 34.9],
-            [22.6, 34.9],
-          ],
-          [
-            [18, 34.9],
-            [18, FLOOR],
-          ],
-        ],
-        body: [
-          [shoulder, hip, knee, ankle, at(ankle, a - 90, FOOT)],
-          arm(shoulder, [17.6, 31.6], 1),
-        ],
-        head: at(shoulder, -97, NECK),
-        dots: [{ at: at(at(knee, a, 6.4), a - 90, 2.3), r: 1.7 }],
-      }
-    },
-  },
-
-  // Auf dem Bauch liegend, die Fersen zum Po
-  beinbeuger: {
-    still: 0.8,
-    pose: (t) => {
-      const shoulder: Pt = [12, 33.8]
-      const hip: Pt = [23, 33.8]
-      const knee: Pt = [31, 33.8]
-      const a = mix(4, -112, t)
-      const ankle = at(knee, a, SHIN)
-      return {
-        gear: [
-          [
-            [7, 35.7],
-            [30, 35.7],
-          ],
-          [
-            [11, 35.7],
-            [11, FLOOR],
-          ],
-          [
-            [26, 35.7],
-            [26, FLOOR],
-          ],
-        ],
-        body: [
-          [shoulder, hip, knee, ankle, at(ankle, a + 90, 2.8)],
-          [shoulder, [14.4, 37.4], [11.4, 39.8]],
-        ],
-        head: [8.3, 32.5],
-        dots: [{ at: at(at(knee, a, 6.6), a - 90, 2.3), r: 1.7 }],
-      }
-    },
-  },
-
-  adduktoren: { still: 0.3, pose: hipMachine(-1, 10, 3.6) },
-
-  abduktoren: { still: 0.85, pose: hipMachine(1, 3.4, 10) },
-
-  // Fußballen auf der Kante, Ferse tief und hoch
-  wadenheben: {
-    still: 1,
-    pose: (t) => {
-      const ball: Pt = [24.6, 39.6]
-      const ankle = at(ball, mix(152, 226, t), FOOT)
-      const hip: Pt = [ankle[0] + 0.5, ankle[1] - 16]
-      const shoulder: Pt = [hip[0], hip[1] - TORSO]
-      return {
-        gear: [
-          [
-            [23, FLOOR],
-            [23, 41],
-            [36, 41],
-          ],
-        ],
-        body: [
-          [ball, ankle, hip, shoulder],
-          [shoulder, at(shoulder, 86, 12.3)],
-        ],
-        head: [shoulder[0], shoulder[1] - NECK],
-      }
-    },
-  },
-
-  schraegbankdruecken: {
-    still: 0.75,
-    pose: (t) => {
-      const hip: Pt = [25, 36.6]
-      const shoulder = at(hip, 210, TORSO)
-      const elbow = mixPt([19.4, 33.2], [15.7, 25], t)
-      const hand = mixPt([19.6, 27.4], [15.9, 19], t)
-      return {
-        gear: [
-          [
-            [10.6, 30.2],
-            [25.2, 38.6],
-            [29.6, 38.6],
-          ],
-          [
-            [19.5, 35.4],
-            [19.5, FLOOR],
-          ],
-        ],
-        body: [
-          [hip, shoulder],
-          [shoulder, elbow, hand],
-          [...leg(hip, [34.4, 44], -1), [37.6, 44]],
-        ],
-        head: at(shoulder, 226, NECK),
-        dots: [{ at: hand, r: 3 }],
-      }
-    },
-  },
-
-  liegestuetze: {
-    still: 0.6,
-    pose: (t) => {
-      const toe: Pt = [7, 43.8]
-      const a = mix(-27, -9, t)
-      const shoulder = at(toe, a, 27)
-      return {
-        body: [
-          [toe, shoulder],
-          arm(shoulder, [33, 43.8], 1),
-        ],
-        head: at(shoulder, a - 12, 4.3),
-      }
-    },
-  },
-
-  dips: {
-    still: 0.7,
-    pose: (t) => {
-      const shoulder = mixPt([23, 14.8], [25, 21.6], t)
-      const a = mix(-80, -68, t)
-      const hip = at(shoulder, a + 180, TORSO)
-      const knee = at(hip, 80, THIGH)
-      const ankle = at(knee, mix(150, 163, t), SHIN)
-      return {
-        gear: [
-          [
-            [35.5, 27],
-            [35.5, FLOOR],
-          ],
-        ],
-        load: [
-          [
-            [17, 27],
-            [35.5, 27],
-          ],
-        ],
-        body: [
-          [shoulder, hip, knee, ankle],
-          arm(shoulder, [24, 27], 1),
-        ],
-        head: at(shoulder, a + 6, NECK),
-      }
-    },
-  },
-
-  klimmzuege: {
-    still: 0.8,
-    pose: (t) => {
-      const y = mix(19.3, 8.6, t)
-      const neck: Pt = [24, y]
-      const hip: Pt = [24, y + TORSO]
-      return {
-        load: [
-          [
-            [11, 8],
-            [37, 8],
-          ],
-        ],
-        body: [
-          [neck, hip],
-          bothArms(neck, [19, 8], [29, 8]),
-          [[21.5, y + 26.5], hip, [26.5, y + 26.5]],
-        ],
-        head: [24, y - NECK],
-        floor: false,
-      }
-    },
-  },
-
-  // Eine Hand und ein Knie auf der Bank, die Hantel zur Hüfte
-  kurzhantelrudern: {
-    still: 0.85,
-    pose: (t) => {
-      const hip: Pt = [14, 28.3]
-      const shoulder = at(hip, -15, TORSO)
-      const pull = arm(shoulder, mixPt([24, 36.4], [19.6, 29.6], t), 1)
-      return {
-        gear: [
-          [
-            [4.5, 37.8],
-            [32, 37.8],
-          ],
-          [
-            [8, 37.8],
-            [8, FLOOR],
-          ],
-          [
-            [28.5, 37.8],
-            [28.5, FLOOR],
-          ],
-        ],
-        body: [
-          [hip, shoulder],
-          arm(shoulder, [29.6, 36.3], -1),
-          [hip, [15.2, 36.2], [7.4, 36.2]],
-          [...leg(hip, [17, 43.9], -1), [20.2, 44]],
-          pull,
-        ],
-        head: at(shoulder, -8, NECK),
-        dots: [{ at: pull[2], r: 2 }],
-      }
-    },
-  },
-
-  schulterdruecken: {
-    still: 0.35,
-    pose: (t) => {
-      const neck: Pt = [24, 17]
-      const hip: Pt = [24, 28]
-      const arms = bothArms(neck, mixPt([16.4, 12.4], [19.6, 5.9], t), mixPt([31.6, 12.4], [28.4, 5.9], t))
-      return {
-        body: [[neck, hip], arms, standingLegs(hip)],
-        head: [24, 13.1],
-        dots: [
-          { at: arms[0], r: 2 },
-          { at: arms[4], r: 2 },
-        ],
-      }
-    },
-  },
-
-  seitheben: {
-    still: 0.9,
-    pose: (t) => {
-      const neck: Pt = [24, 17]
-      const hip: Pt = [24, 28]
-      const a = mix(76, 4, t)
-      const elbow = (s: number): Pt => [24 + s * 6.5 * Math.cos((a + 8) * RAD), 17 + 6.5 * Math.sin((a + 8) * RAD)]
-      const hand = (s: number): Pt => [24 + s * 12.3 * Math.cos(a * RAD), 17 + 12.3 * Math.sin(a * RAD)]
-      return {
-        body: [[neck, hip], [hand(-1), elbow(-1), neck, elbow(1), hand(1)], standingLegs(hip)],
-        head: [24, 13.1],
-        dots: [
-          { at: hand(-1), r: 2 },
-          { at: hand(1), r: 2 },
-        ],
-      }
-    },
-  },
-
-  // Am Kabelzug, das Seil zum Gesicht
-  'face-pulls': {
-    still: 0.9,
-    pose: (t) => {
-      const hip: Pt = [18.5, 28]
-      const shoulder = at(hip, -96, TORSO)
-      const elbow = mixPt([23.4, 17.4], [18.6, 18], t)
-      const hand = mixPt([29.4, 15.6], [21.9, 12.6], t)
-      const pulley: Pt = [38, 14.6]
-      const grip = toward(hand, pulley, 3)
-      return {
-        gear: [
-          [
-            [40, 6],
-            [40, FLOOR],
-          ],
-          [[40, 14.6], pulley],
-          [grip, pulley],
-        ],
-        load: [[hand, grip]],
-        body: [
-          [[22.2, 44], [19, 44], hip, shoulder],
-          [shoulder, elbow, hand],
-        ],
-        head: at(shoulder, -100, NECK),
-      }
-    },
-  },
-
-  hammercurls: { still: 0.7, pose: curl(true) },
-
-  crunches: {
-    still: 0.9,
-    pose: (t) => {
-      const hip: Pt = [26, 43]
-      const waist: Pt = [21, 43]
-      const a = mix(180, 222, t)
-      const shoulder = at(waist, a, 6)
-      const head = at(shoulder, a + 20, NECK)
-      return {
-        body: [
-          [shoulder, waist, hip, at(hip, -50, THIGH), [35.2, 43.4], [38.4, 43.8]],
-          arm(shoulder, at(head, a + 90, HEAD_R + 0.9), 1),
-        ],
-        head,
-      }
-    },
-  },
-
-  beinheben: {
-    still: 0.6,
-    pose: (t) => {
-      const shoulder: Pt = [12, 43]
-      const hip: Pt = [23, 43]
-      const a = mix(-9, -84, t)
-      const foot = at(hip, a, 16)
-      return {
-        body: [[shoulder, hip, foot, at(foot, a - 90, 2.6)]],
-        head: [8.4, 41.6],
-      }
-    },
-  },
-
-  // Sitzend, den Oberkörper nach vorn einrollen
-  bauchmaschine: {
-    still: 0.8,
-    pose: (t) => {
-      const hip: Pt = [18, 35.2]
-      const waist = at(hip, -92, 5)
-      const a = mix(-92, -38, t)
-      const shoulder = at(waist, a, 6)
-      const hold = arm(shoulder, at(shoulder, a + 112, 3.7), 1)
-      return {
-        gear: [
-          [
-            [15.4, 22.6],
-            [15.9, 37.1],
-            [24.5, 37.1],
-          ],
-          [
-            [19.5, 37.1],
-            [19.5, FLOOR],
-          ],
-        ],
-        body: [[hip, waist, shoulder], hold, [...leg(hip, [26.4, 43.6], -1), [29.6, 43.9]]],
-        head: at(shoulder, a + 8, NECK),
-        dots: [{ at: hold[2], r: 1.7 }],
-      }
-    },
-  },
-
-  kniebeugen: {
-    still: 1,
-    pose: (t) => {
-      const hip = mixPt([24, 28], [19.2, 35.4], t)
-      const a = mix(-90, -60, t)
-      const shoulder = at(hip, a, TORSO)
-      const bar = at(at(shoulder, a, -1.4), a - 90, 3)
-      return {
-        body: [
-          [[27.2, 44], ...leg(hip, [24, 44], -1).reverse(), shoulder],
-          arm(shoulder, bar, -1),
-        ],
-        head: at(shoulder, a, NECK),
-        dots: [{ at: bar, r: 2.2 }],
-      }
-    },
-  },
-
-  kreuzheben: {
-    still: 0.25,
-    pose: (t) => {
-      const hip = mixPt([16, 33], [23, 28], t)
-      const a = mix(-20, -90, t)
-      const shoulder = at(hip, a, TORSO)
-      const hand = at(shoulder, mix(90, 84, t), 12.4)
-      return {
-        body: [
-          [[26.2, 44], ...leg(hip, [23, 44], -1).reverse(), shoulder],
-          [shoulder, hand],
-        ],
-        head: at(shoulder, mix(-36, -90, t), NECK),
-        dots: [{ at: hand, r: 3.6 }],
-      }
-    },
-  },
-
-  ausfallschritte: {
-    still: 1,
-    pose: (t) => {
-      const hip: Pt = [22, mix(31, 36, t)]
-      const shoulder: Pt = [22, hip[1] - TORSO]
-      const hand = at(shoulder, 88, 12.3)
-      return {
-        body: [
-          [shoulder, hip],
-          [...leg(hip, [31, 44], -1), [34.2, 44]],
-          [...leg(hip, [12, 41.6], -1), [13.8, 44.2]],
-          [shoulder, hand],
-        ],
-        head: [22, shoulder[1] - NECK],
-        dots: [{ at: hand, r: 2 }],
-      }
-    },
-  },
-
-  // Schulterblätter auf der Bankkante, die Hüfte nach oben
-  'hip-thrust': {
-    still: 1,
-    pose: (t) => {
-      const shoulder: Pt = [15, 36.4]
-      const hip = at(shoulder, mix(31, 0, t), TORSO)
-      const bar: Pt = [hip[0] + 0.4, hip[1] - 3]
-      return {
-        gear: [
-          [
-            [4, 38.2],
-            [14.6, 38.2],
-          ],
-          [
-            [6, 38.2],
-            [6, FLOOR],
-          ],
-          [
-            [12.6, 38.2],
-            [12.6, FLOOR],
-          ],
-        ],
-        body: [
-          [shoulder, hip],
-          [...leg(hip, [34, 44], -1), [37.2, 44]],
-          arm(shoulder, bar, -1),
-        ],
-        head: at(shoulder, mix(228, 200, t), NECK),
-        dots: [{ at: bar, r: 2.4 }],
-      }
-    },
-  },
-}
-
-const round = (n: number) => Math.round(n * 100) / 100
-
-/** Rückt die Figur in die Mitte des Feldes, passt die Größe an und macht aus den Punkten fertige Formen. */
-function prepare({ pose: raw, still }: Entry): Figure {
-  let minX = Infinity
-  let maxX = -Infinity
-  let minY = Infinity
-  let maxY = -Infinity
-  let floor = true
-  const grow = (p: Pt, pad: number) => {
-    minX = Math.min(minX, p[0] - pad)
-    maxX = Math.max(maxX, p[0] + pad)
-    minY = Math.min(minY, p[1] - pad)
-    maxY = Math.max(maxY, p[1] + pad)
-  }
-  for (const t of [0, 0.25, 0.5, 0.75, 1]) {
-    const pose = raw(t)
-    if (pose.floor === false) floor = false
-    for (const line of [...(pose.gear ?? []), ...(pose.load ?? []), ...pose.body]) {
-      for (const p of line) grow(p, 0.8)
-    }
-    grow(pose.head, HEAD_R + 0.8)
-    for (const dot of pose.dots ?? []) grow(dot.at, dot.r)
-  }
-  const floorLine: Pt[] = [
-    [minX - 1, FLOOR],
-    [maxX + 1, FLOOR],
-  ]
-  if (floor) {
-    minX -= 1
-    maxX += 1
-    maxY = Math.max(maxY, FLOOR + 0.5)
-  }
-  // Kleine Figuren etwas vergrößern, damit sie das Feld besser füllen.
-  const scale = Math.min(1.3, 45 / (maxX - minX), 45 / (maxY - minY))
-  const midX = (minX + maxX) / 2
-  const midY = (minY + maxY) / 2
-  const place = (p: Pt) =>
-    `${round(24 + (p[0] - midX) * scale)},${round(24 + (p[1] - midY) * scale)}`
-  const line = (role: Shape['role'], points: Pt[]): Shape => ({
-    role,
-    points: points.map(place).join(' '),
+/** Wo die Wiederholung nach so vielen Millisekunden steht. Gehoben wird mit dem Ausatmen. */
+function repAt(ms: number, lowerFirst: boolean): Moment {
+  let left = ((ms % REP_MS) + REP_MS) % REP_MS
+  // 0 = Gewicht unten, 1 = Gewicht oben
+  const moment = (up: number, effort: number, breath: number): Moment => ({
+    t: lowerFirst ? 1 - up : up,
+    effort,
+    breath,
   })
-  const circle = (role: Shape['role'], c: Pt, r: number): Shape => ({
-    role,
-    cx: round(24 + (c[0] - midX) * scale),
-    cy: round(24 + (c[1] - midY) * scale),
-    r: round(r * scale),
-  })
+  const lift = (): Moment => {
+    const n = glide(left / LIFT_MS)
+    return moment(n, lowerFirst ? between(0.9, 0.45, n) + 0.3 * Math.sin(Math.PI * n) : between(0.45, 1, n), 1 - n)
+  }
+  const lower = (): Moment => {
+    const n = glide(left / LOWER_MS)
+    return moment(1 - n, lowerFirst ? between(0.45, 0.9, n) : between(1, 0.45, n), n)
+  }
+  // Beginnt die Übung mit dem Ablassen, kommt das Sammeln oben statt unten.
+  const parts: [number, () => Moment][] = lowerFirst
+    ? [
+        [LOWER_MS, lower],
+        [HOLD_MS, () => moment(0, 0.9, 1)],
+        [LIFT_MS, lift],
+        [REST_MS, () => moment(1, 0.45, 0)],
+      ]
+    : [
+        [LIFT_MS, lift],
+        [HOLD_MS, () => moment(1, 1, 0)],
+        [LOWER_MS, lower],
+        [REST_MS, () => moment(0, 0.45, 1)],
+      ]
+  for (const [length, part] of parts) {
+    if (left < length) return part()
+    left -= length
+  }
+  return parts[0][1]()
+}
+
+/** Grenzen der Zeichnung in Zentimetern */
+type Box = Pen['box']
+
+function build(id: string, exercise: Exercise): Figure {
+  const view = viewFrom(...exercise.view)
+  const lowerFirst = exercise.lowerFirst ?? false
+  const muscles = workOf(id)?.main ?? []
+  const palettes = new Map<boolean, Palette>()
+  const boxes = new Map<boolean, Box>()
+
+  // Der erste Abschnitt führt von 0 nach 1. Darin liegt der Augenblick des Standbilds.
+  let start = 0
+  let end = lowerFirst ? LOWER_MS : LIFT_MS
+  for (let i = 0; i < 24; i += 1) {
+    const middle = (start + end) / 2
+    if (repAt(middle, lowerFirst).t < exercise.still) start = middle
+    else end = middle
+  }
+  const still = repAt(start, lowerFirst)
+
+  const compose = (pen: Pen, moment: Moment) => {
+    const scene = new Scene(pen, { muscles, effort: moment.effort }, moment.breath)
+    exercise.draw(scene, moment.t)
+    scene.draw()
+  }
+
+  /** So viel Platz braucht die Figur. Bewegt sie sich, zählt der ganze Weg, sonst nur das Standbild. */
+  const boxFor = (tones: Palette, small: boolean): Box => {
+    let box = boxes.get(small)
+    if (box) return box
+    box = { left: Infinity, right: -Infinity, top: Infinity, bottom: -Infinity }
+    for (const t of small ? [still.t] : [0, 0.25, 0.5, 0.75, 1]) {
+      const pen = new Pen(view, tones, 1.2, small, null)
+      compose(pen, { t, effort: 0, breath: 0.5 })
+      box.left = Math.min(box.left, pen.box.left)
+      box.right = Math.max(box.right, pen.box.right)
+      box.top = Math.min(box.top, pen.box.top)
+      box.bottom = Math.max(box.bottom, pen.box.bottom)
+    }
+    boxes.set(small, box)
+    return box
+  }
+
   return {
     still,
-    shapes: (t) => {
-      const pose = raw(t)
-      return [
-        ...(floor ? [line('floor', floorLine)] : []),
-        ...(pose.gear ?? []).map((l) => line('gear', l)),
-        ...(pose.load ?? []).map((l) => line('load', l)),
-        ...pose.body.map((l) => line('body', l)),
-        circle('head', pose.head, HEAD_R),
-        ...(pose.dots ?? []).map((d) => circle('dot', d.at, d.r)),
-      ]
+    momentAt: (ms) => repAt(start + ms, lowerFirst),
+    paint: (ctx, width, height, density, moment, inks) => {
+      const small = height < SMALL
+      let tones = palettes.get(small)
+      if (!tones) palettes.set(small, (tones = mixPalette(inks, small)))
+      const box = boxFor(tones, small)
+      const margin = small ? 0.75 : 2
+      const scale = Math.min(
+        (width - 2 * margin) / (box.right - box.left),
+        (height - 2 * margin) / (box.bottom - box.top),
+      )
+      ctx.setTransform(1, 0, 0, 1, 0, 0)
+      ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height)
+      ctx.setTransform(
+        scale * density,
+        0,
+        0,
+        scale * density,
+        (width / 2 - ((box.left + box.right) / 2) * scale) * density,
+        (height / 2 - ((box.top + box.bottom) / 2) * scale) * density,
+      )
+      compose(new Pen(view, tones, 1 / scale, small, ctx), moment)
     },
   }
 }
 
-const prepared = new Map<string, Figure>()
+const EXERCISES: Record<string, Exercise> = { ...UPPER_BODY, ...LOWER_BODY, ...NEW_A, ...NEW_B }
+
+/** Kennungen aller Übungen mit einer Figur */
+export const FIGURE_IDS = Object.keys(EXERCISES)
+
+const built = new Map<string, Figure>()
 
 /** Die Figur zu einer Übung. Eigene Übungen haben keine. */
 export function figureFor(id: string): Figure | null {
-  const raw = RAW[id]
-  if (!raw) return null
-  let figure = prepared.get(id)
-  if (!figure) {
-    figure = prepare(raw)
-    prepared.set(id, figure)
-  }
+  const exercise = EXERCISES[id]
+  if (!exercise) return null
+  let figure = built.get(id)
+  if (!figure) built.set(id, (figure = build(id, exercise)))
   return figure
+}
+
+let read: Inks | null = null
+
+/** Die Farben aus dem Design (src/walnut.css), einmal gelesen. element muss im Bereich `.wn` liegen. */
+export function inksOf(element: Element): Inks {
+  if (read) return read
+  const style = getComputedStyle(element)
+  const color = (name: string): Rgb => {
+    const hex = style.getPropertyValue(name).trim()
+    return [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)) as Rgb
+  }
+  read = {
+    paper: color('--wn-cream'),
+    ivory: color('--wn-ivory'),
+    ink: color('--wn-pencil'),
+    warm: color('--wn-skin'),
+    glow: color('--wn-glow'),
+  }
+  return read
 }

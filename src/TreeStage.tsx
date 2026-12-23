@@ -1,0 +1,448 @@
+import { useEffect, useRef } from 'react'
+import { clamp01, unit, type Vec } from './body/math'
+import { reducedMotion } from './motion'
+import { growTree, viewOf, type Tree } from './tree/grow'
+import { dice } from './tree/plan'
+import { createScene, MOST_LOOSE, type Loose, type Scene, type Season } from './tree/scene'
+import { stageName } from './tree/stages'
+
+/** Schneller dreht sich der Baum nach dem Loslassen nicht weiter, in Grad je Millisekunde */
+const MAX_SPIN = 0.3
+/** So weit pendelt der Blick von selbst hin und her, bis jemand dreht */
+const SWAY = 8
+const SWAY_MS = 26000
+/** Dauert ein Bild im Schnitt länger als so viele Millisekunden, wird gröber gezeichnet: erst ab dem einen, dann ab dem anderen Wert */
+const SLOW_MS = [24, 40]
+/** Über so viele Bilder wird gemessen, bevor sich etwas ändert */
+const MEASURED = 45
+/** Weht nur der Wind, genügen etwa 30 Bilder in der Sekunde. Das spart Akku. */
+const CALM_MS = 30
+
+/** Das Wachsen, in Millisekunden: Baum streckt sich, Blätter gehen auf, danach die Blüte. Die Teile überlappen. */
+const STRETCH: [number, number] = [0, 1800]
+const LEAVES: [number, number] = [650, 2600]
+const BLOOM: [number, number] = [2300, 3700]
+/** So lange braucht die Kamera hin zum neuen Trieb und wieder zurück. */
+const LEAN_IN = 1100
+const LEAN_OUT = 2600
+/** Zeigt der neue Trieb weiter als so viele Grad zur Seite, dreht sich der Baum, sonst sähe man ihn nicht wachsen. */
+const ASIDE = 70
+/** So lange bleibt ein Blatt in der Luft. */
+const FALL_MS = 7000
+
+/** Die Jahreszeit im Baum, je Monat von Januar bis Dezember */
+const SEASONS: Season[] = [
+  { snow: 1, fresh: 0, copper: 0 },
+  { snow: 0.7, fresh: 0, copper: 0 },
+  { snow: 0, fresh: 0.7, copper: 0 },
+  { snow: 0, fresh: 1, copper: 0 },
+  { snow: 0, fresh: 0.7, copper: 0 },
+  { snow: 0, fresh: 0.15, copper: 0 },
+  { snow: 0, fresh: 0, copper: 0 },
+  { snow: 0, fresh: 0, copper: 0 },
+  { snow: 0, fresh: 0, copper: 0.09 },
+  { snow: 0, fresh: 0, copper: 0.24 },
+  { snow: 0, fresh: 0, copper: 0.36 },
+  { snow: 0.85, fresh: 0, copper: 0 },
+]
+
+const ease = (from: number, to: number, x: number) => {
+  const t = clamp01((x - from) / (to - from))
+  return t * t * t * (t * (t * 6 - 15) + 10)
+}
+
+/** So weit muss sich der Baum drehen, damit man eine Stelle auf dieser Seite sieht, in Grad */
+function turnTo([x, , z]: Vec) {
+  const side = (Math.atan2(x, z) * 180) / Math.PI
+  return Math.sign(side) * Math.min(80, Math.max(0, Math.abs(side) - ASIDE)) * Math.min(1, Math.hypot(x, z) * 1.6)
+}
+
+/** Etwas, das sich vom Baum gelöst hat */
+interface Falling {
+  kind: Loose['kind']
+  from: Vec
+  size: number
+  seed: number
+  /** Seit so vielen Millisekunden unterwegs */
+  since: number
+  /** So weit weht es insgesamt zur Seite. */
+  far: number
+}
+
+/** Wo ein fallendes Blatt gerade ist: Es schaukelt hin und her und dreht sich dabei. */
+function flightOf(f: Falling, floor: number): Loose {
+  const t = clamp01(f.since / FALL_MS)
+  const swing = f.since / 620 + f.seed * 6
+  const wide = f.size * 1.6 * Math.min(1, t * 4)
+  const sink = t * t * 0.35 + t * 0.65
+  return {
+    kind: f.kind,
+    at: [
+      f.from[0] + f.far * t + Math.sin(swing) * wide,
+      f.from[1] + (floor - f.from[1]) * sink + Math.cos(swing * 2) * wide * 0.22,
+      f.from[2] + 0.12 * t + Math.cos(swing * 0.7) * wide * 0.6,
+    ],
+    size: f.size * Math.min(1, t * 12) * ease(1, 0.9, t),
+    axis: unit([Math.cos(swing * 0.5 + f.seed), 0.25 * Math.sin(swing), Math.sin(swing * 0.5 + f.seed)]),
+    face: unit([Math.sin(swing) * 0.7, 0.8, 0.5 + Math.cos(swing) * 0.3]),
+  }
+}
+
+export interface TreeStageProps {
+  /** Beendete Trainings. Jedes ist ein Trieb. */
+  trainings: number
+  /** Neue Bestwerte bis heute. Jeder ist eine Blüte. */
+  records: number
+  /** true = Der Baum wächst vor den Augen vom vorletzten zum heutigen Stand. */
+  grow?: boolean
+  /** Kamen mit dem letzten Training Bestwerte dazu? Als Zahl: wie viele. */
+  grewRecord?: boolean | number
+  /** Pause vor dem Wachsen in Millisekunden */
+  startDelay?: number
+  /** Monat für die Jahreszeit, 1 bis 12. Ohne Angabe der heutige */
+  month?: number
+  /** Das Gerät kann den Baum nicht zeigen. */
+  onFail?: () => void
+  className?: string
+}
+
+function describe(trainings: number, records: number) {
+  if (trainings === 0) return 'Dein Baum: noch ein Keim. Mit dem ersten Training beginnt er zu wachsen.'
+  const after = trainings === 1 ? 'einem Training' : `${trainings} Trainings`
+  const bloom = records === 0 ? '' : records === 1 ? ' und einem Bestwert als Blüte' : ` und ${records} Bestwerten als Blüten`
+  return `Dein Baum: ${stageName(trainings)} nach ${after}${bloom}. Mit den Pfeiltasten drehen.`
+}
+
+/**
+ * Der Baum, der mit jedem Training wächst: ein Bonsai in einer flachen Schale, gezeichnet wie ein
+ * Holzschnitt. Jedes Training ist ein Trieb, jeder Bestwert eine Blüte. Er füllt seinen Rahmen, lässt
+ * sich mit dem Finger drehen und wiegt sich kaum merklich im Wind.
+ */
+export function TreeStage({ trainings, records, grow = false, grewRecord = false, startDelay = 0, month, onFail, className }: TreeStageProps) {
+  const canvas = useRef<HTMLCanvasElement>(null)
+  const still = reducedMotion()
+  const season = SEASONS[((month ?? new Date().getMonth() + 1) - 1 + 12) % 12]
+  const newRecords = Math.min(records, Number(grewRecord))
+  // Alles, was sich mit jedem Bild ändert, läuft an React vorbei.
+  const now = useRef({
+    around: 0,
+    above: 0,
+    spin: 0,
+    sway: 0,
+    held: false,
+    turned: false,
+    dirty: true,
+    /** Neuer Stand, der noch in die Szene muss */
+    tree: null as Tree | null,
+    /** So viele Millisekunden wächst der Baum schon. Negativ = Pause davor, null = ausgewachsen */
+    growing: null as number | null,
+  })
+  const fail = useRef(onFail)
+  fail.current = onFail
+  const scene = useRef<Scene | null>(null)
+  const seasonNow = useRef(season)
+  seasonNow.current = season
+
+  useEffect(() => {
+    const n = now.current
+    const from = grow && !still && trainings > 0 ? { trainings: trainings - 1, records: records - newRecords } : undefined
+    n.tree = growTree(trainings, records, from)
+    n.growing = from ? -startDelay : null
+    n.dirty = true
+    // `startDelay` gilt nur für den Anfang und löst selbst nichts aus.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [trainings, records, grow, newRecords, still])
+
+  useEffect(() => {
+    scene.current?.season(season)
+    now.current.dirty = true
+  }, [season])
+
+  useEffect(() => {
+    const element = canvas.current
+    if (!element) return
+    let frame = 0
+    let gone = false
+    let seen = false
+    let last = 0
+    let drawnAt = 0
+    let seconds = 0
+    // Wie schnell das Gerät zeichnet
+    let count = 0
+    let spent = 0
+    let grade = 0
+    // Was gerade durch die Luft schwebt und wann das nächste Blatt fällt
+    let tree: Tree | null = null
+    let falling: Falling[] = []
+    let next = 9000
+    let fallen = 0
+    let petalsOut = false
+
+    const stop = (error: unknown) => {
+      if (gone) return
+      console.error(error)
+      gone = true
+      cancelAnimationFrame(frame)
+      fail.current?.()
+    }
+
+    const measure = (ms: number) => {
+      // Lange Pausen zählen nicht: Da war die App nicht zu sehen.
+      if (ms <= 0 || ms > 200) return
+      count++
+      spent += ms
+      if (count < MEASURED) return
+      if (grade < SLOW_MS.length && spent / count > SLOW_MS[grade] && scene.current?.coarser()) grade++
+      count = 0
+      spent = 0
+    }
+
+    /** Löst ein Blatt oder ein Blütenblatt von irgendwo außen am Baum */
+    const letGo = (of: Tree) => {
+      fallen++
+      const { leafSpot, bloomSpot } = of.form
+      const petal = of.records > 0 && dice(fallen, 91) < 0.4
+      const spots = petal ? bloomSpot : leafSpot
+      const at = Math.floor(dice(fallen, 92) * (spots.length / 4)) * 4
+      if (spots[at + 3] < 0.01) return
+      falling.push({
+        kind: petal ? 'petal' : 'leaf',
+        from: [spots[at], spots[at + 1], spots[at + 2] + 0.03],
+        size: spots[at + 3] * (petal ? 0.6 : 0.9),
+        seed: dice(fallen, 93),
+        since: 0,
+        far: 0.1 + 0.22 * dice(fallen, 94),
+      })
+    }
+
+    const tick = (time: number) => {
+      frame = 0
+      if (gone || !seen || document.visibilityState === 'hidden') {
+        last = 0
+        return
+      }
+      frame = requestAnimationFrame(tick)
+      const n = now.current
+      // Nach einer Unterbrechung nicht springen: höchstens ein Zehntel je Bild weiter.
+      const passed = last === 0 ? 0 : Math.min(time - last, 100)
+      if (last !== 0) measure(time - last)
+      last = time
+
+      if (n.tree) {
+        tree = n.tree
+        n.tree = null
+        falling = []
+        petalsOut = false
+        try {
+          scene.current?.plant(tree)
+        } catch (error) {
+          stop(error)
+          return
+        }
+        n.dirty = true
+        element.style.opacity = '1'
+      }
+      if (!tree || !scene.current) return
+
+      if (!n.held && Math.abs(n.spin) > 0.002) {
+        n.around += n.spin * passed
+        n.spin *= Math.exp(-passed / 380)
+        n.dirty = true
+      }
+      const busy = n.held || Math.abs(n.spin) > 0.002 || n.growing !== null
+      if (still && !n.dirty) return
+      if (!busy && !n.dirty && time - drawnAt < CALM_MS) return
+      const step = drawnAt === 0 ? 0 : Math.min(time - drawnAt, 100)
+      drawnAt = time
+      n.dirty = false
+      if (!still) seconds += step / 1000
+      if (!n.turned && !still) n.sway += step
+
+      // Das Wachsen
+      let grown = 1
+      let leaves = 1
+      let blooms = 1
+      let lean = 0
+      let weight = 0
+      let focus: Vec | null = null
+      let toward = 0
+      if (n.growing !== null) {
+        n.growing += step
+        const t = n.growing
+        const bloomed = newRecords > 0
+        const end = bloomed ? BLOOM[1] + 500 : LEAVES[1] + 300
+        grown = ease(...STRETCH, t)
+        leaves = clamp01((t - LEAVES[0]) / (LEAVES[1] - LEAVES[0]))
+        blooms = bloomed ? clamp01((t - BLOOM[0]) / (BLOOM[1] - BLOOM[0])) : 1
+        lean = ease(-500, LEAN_IN - 500, t) * (1 - ease(end, end + LEAN_OUT, t))
+        const pull = Math.max(0, t - LEAVES[0]) / 1000
+        weight = 0.022 * viewOf(tree.trainings) * Math.sin(pull * 5.2) * Math.exp(-pull * 1.7) * Math.min(1, pull * 3)
+        focus = tree.newest
+        toward = turnTo(tree.newestSide)
+        if (bloomed && tree.bloom) {
+          const to = ease(BLOOM[0] - 1200, BLOOM[0] + 900, t)
+          toward += (turnTo(tree.bloomSide) - toward) * to
+          focus = tree.newest.map((v, i) => v + (tree!.bloom![i] - v) * to) as Vec
+          if (blooms > 0.45 && !petalsOut) {
+            petalsOut = true
+            for (let i = 0; i < 9; i++)
+              falling.push({
+                kind: 'petal',
+                from: tree.bloom.map((v, k) => v + (dice(i, 95 + k) - 0.5) * 0.05) as Vec,
+                size: tree.form.bloomSpot[tree.form.bloomSpot.length - 1] * (0.8 + 0.4 * dice(i, 98)),
+                seed: dice(i, 99),
+                since: -i * 170,
+                far: (dice(i, 100) - 0.35) * 0.7,
+              })
+          }
+        }
+        // Der Baum steht am Anfang schon so, dass man die Stelle sieht. Danach dreht er sich nach vorn zurück.
+        toward *= 1 - ease(end, end + LEAN_OUT, t)
+        if (t > end + LEAN_OUT) n.growing = null
+      } else if (!still && tree.trainings >= 3) {
+        next -= step
+        if (next < 0 && falling.length < MOST_LOOSE) {
+          letGo(tree)
+          next = 16000 + 16000 * dice(fallen, 96)
+        }
+      }
+      for (const f of falling) f.since += step
+      falling = falling.filter((f) => f.since < FALL_MS)
+
+      scene.current.draw({
+        around: n.around + toward + SWAY * Math.sin((n.sway / SWAY_MS) * 2 * Math.PI),
+        above: 6 + 2 / (1 + tree.trainings / 14) + n.above,
+        focus,
+        lean,
+        seconds,
+        wind: still ? 0 : 1,
+        grown,
+        leaves,
+        blooms,
+        weight,
+        loose: falling.filter((f) => f.since > 0).map((f) => flightOf(f, 0.02)),
+      })
+    }
+    const wake = () => {
+      if (frame === 0 && !gone && seen && scene.current) {
+        last = 0
+        frame = requestAnimationFrame(tick)
+      }
+    }
+
+    const open = () => {
+      const made = createScene(element)
+      if (!made) throw new Error('Kein WebGL 2')
+      made.season(seasonNow.current)
+      scene.current = made
+      if (!now.current.tree && tree) now.current.tree = tree
+      count = spent = grade = 0
+      wake()
+    }
+
+    // Aufgebaut wird erst, wenn das Feld zu sehen ist. Danach wird nur gezeichnet, solange es das bleibt.
+    const watch = new IntersectionObserver((entries) => {
+      seen = entries[entries.length - 1].isIntersecting
+      if (!seen || gone) return
+      try {
+        if (!scene.current) open()
+        else wake()
+      } catch (error) {
+        stop(error)
+      }
+    })
+    watch.observe(element)
+    const redraw = new ResizeObserver(() => {
+      now.current.dirty = true
+    })
+    redraw.observe(element)
+
+    // Nimmt das iPhone der App die Grafik weg (etwa im Hintergrund), wird alles neu aufgebaut.
+    const lost = (event: Event) => {
+      event.preventDefault()
+      cancelAnimationFrame(frame)
+      frame = 0
+      scene.current = null
+      element.style.opacity = '0'
+    }
+    const back = () => {
+      if (gone) return
+      try {
+        open()
+      } catch (error) {
+        stop(error)
+      }
+    }
+    element.addEventListener('webglcontextlost', lost)
+    element.addEventListener('webglcontextrestored', back)
+    document.addEventListener('visibilitychange', wake)
+    return () => {
+      gone = true
+      cancelAnimationFrame(frame)
+      watch.disconnect()
+      redraw.disconnect()
+      element.removeEventListener('webglcontextlost', lost)
+      element.removeEventListener('webglcontextrestored', back)
+      document.removeEventListener('visibilitychange', wake)
+      scene.current?.dispose()
+      scene.current = null
+      // Baut React das Feld gleich wieder auf, muss der Baum noch einmal hinein.
+      if (tree && !now.current.tree) now.current.tree = tree
+    }
+    // Die neuen Bestwerte ändern sich nur zusammen mit dem Baum, den setzt der Effekt oben ein.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [newRecords, still])
+
+  // Drehen: waagerecht um den Baum herum, senkrecht von flach bis schräg oben
+  const drag = useRef<{ id: number; x: number; y: number; t: number } | null>(null)
+  const turnBy = (dx: number, dy: number) => {
+    const n = now.current
+    n.around -= dx
+    n.above = Math.min(38, Math.max(-6, n.above + dy))
+    n.dirty = true
+    n.turned = true
+  }
+
+  return (
+    <div className={`wn-tree${className ? ` ${className}` : ''}`}>
+      <canvas
+        ref={canvas}
+        role="img"
+        tabIndex={0}
+        aria-label={describe(trainings, records)}
+        onPointerDown={(e) => {
+          e.currentTarget.setPointerCapture(e.pointerId)
+          drag.current = { id: e.pointerId, x: e.clientX, y: e.clientY, t: e.timeStamp }
+          now.current.held = true
+          now.current.spin = 0
+        }}
+        onPointerMove={(e) => {
+          const d = drag.current
+          if (!d || d.id !== e.pointerId) return
+          const dx = (e.clientX - d.x) * 0.45
+          turnBy(dx, (e.clientY - d.y) * 0.22)
+          const spin = -dx / Math.max(8, e.timeStamp - d.t)
+          now.current.spin = Math.max(-MAX_SPIN, Math.min(MAX_SPIN, spin))
+          drag.current = { id: d.id, x: e.clientX, y: e.clientY, t: e.timeStamp }
+        }}
+        onPointerUp={(e) => {
+          // Wer vor dem Loslassen stehen bleibt, will den Baum genau so lassen.
+          if (drag.current && e.timeStamp - drag.current.t > 80) now.current.spin = 0
+          drag.current = null
+          now.current.held = false
+        }}
+        onPointerCancel={() => {
+          drag.current = null
+          now.current.held = false
+          now.current.spin = 0
+        }}
+        onKeyDown={(e) => {
+          const move = { ArrowLeft: [12, 0], ArrowRight: [-12, 0], ArrowUp: [0, 6], ArrowDown: [0, -6] }[e.key]
+          if (!move) return
+          e.preventDefault()
+          turnBy(move[0], move[1])
+        }}
+      />
+    </div>
+  )
+}

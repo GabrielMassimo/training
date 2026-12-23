@@ -1,12 +1,12 @@
-// Kurze Töne fürs Dehnen, dazu der Zugang zum Ton für beide Übungen. Die Töne werden im Gerät erzeugt (Web Audio): Es gibt keine
-// Tondatei, deshalb funktionieren sie auch ohne Netz.
+// Kurze Töne fürs Dehnen und für die Pausenuhr im Workout, dazu der Zugang zum Ton für alle Übungen. Die Töne
+// werden im Gerät erzeugt (Web Audio): Es gibt keine Tondatei, deshalb funktionieren sie auch ohne Netz.
 //
-// Beim Dehnen richtet sich der Ton nach dem Stummschalter des iPhones und unterbricht keine Musik.
+// Beim Dehnen und bei der Pausenuhr richtet sich der Ton nach dem Stummschalter des iPhones und unterbricht keine Musik.
 // Beim Atmen ist es umgekehrt (`soundOverMute`): Wer die Augen zu hat, braucht den Klang auch dann,
 // wenn das iPhone auf lautlos steht. Beides zusammen lässt das iPhone nicht zu.
 
-/** start = jetzt dehnen, end = Abschnitt vorbei, done = Runde geschafft */
-export type Tone = 'start' | 'end' | 'done'
+/** start = jetzt dehnen, end = Abschnitt vorbei, done = Runde geschafft, rest = Pause zwischen zwei Sätzen vorbei */
+export type Tone = 'start' | 'end' | 'done' | 'rest'
 
 interface Sound {
   /** Tonhöhen in Hertz, nacheinander gespielt */
@@ -25,6 +25,8 @@ const SOUNDS: Record<Tone, Sound> = {
   start: stretch([784]),
   end: stretch([659, 523]),
   done: stretch([523, 659, 784]),
+  // Tiefer und länger als beim Dehnen, damit er sich gegen Musik durchsetzt, ohne zu piepen.
+  rest: { notes: [392, 523], length: 0.6, rise: 0.02, volume: 0.32 },
 }
 
 /** Abstand zwischen zwei Tönen einer Folge, in Sekunden */

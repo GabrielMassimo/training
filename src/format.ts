@@ -26,17 +26,30 @@ export function parseKg(text: string): number | null {
   return roundKg(n)
 }
 
-/** "kg" oder "Wdh." */
-export const unitLabel = (unit: Unit = 'kg') => (unit === 'reps' ? 'Wdh.' : 'kg')
+const UNIT_LABELS: Record<Unit, string> = { kg: 'kg', reps: 'Wdh.', sec: 'Sek.' }
 
-/** Wert mit Einheit: "47,5 kg" oder "8 Wdh." */
+/** "kg", "Wdh." oder "Sek." */
+export const unitLabel = (unit: Unit = 'kg') => UNIT_LABELS[unit]
+
+/** Was eine Übung festhält, als Wort: "Gewicht", "Wiederholungen" oder "Zeit" */
+export const unitNoun = (unit: Unit = 'kg') =>
+  unit === 'reps' ? 'Wiederholungen' : unit === 'sec' ? 'Zeit' : 'Gewicht'
+
+/** "1 Satz", "3 Sätze" */
+export const formatSets = (n: number) => (n === 1 ? '1 Satz' : `${n} Sätze`)
+
+/** Schrittweite, die sich nicht wählen lässt: Wiederholungen einzeln, Sekunden in Fünferschritten */
+export const fixedStep = (unit: Unit = 'kg'): number | null =>
+  unit === 'reps' ? 1 : unit === 'sec' ? 5 : null
+
+/** Wert mit Einheit: "47,5 kg", "8 Wdh." oder "45 Sek." */
 export const formatAmount = (n: number, unit: Unit = 'kg') => `${formatKg(n)} ${unitLabel(unit)}`
 
-/** Liest eine Eingabe passend zur Einheit. Wiederholungen sind ganze Zahlen. */
+/** Liest eine Eingabe passend zur Einheit. Wiederholungen und Sekunden sind ganze Zahlen. */
 export function parseAmount(text: string, unit: Unit = 'kg'): number | null {
   const n = parseKg(text)
   if (n === null) return null
-  return unit === 'reps' ? Math.round(n) : n
+  return unit === 'kg' ? n : Math.round(n)
 }
 
 /** Stoppuhr-Anzeige: 24:18 oder 1:02:07 */
@@ -171,6 +184,15 @@ export function formatLastTime(t: number, now: number): string {
   if (days === 1) return 'gestern'
   if (days < 7) return `am ${weekday.format(t)}`
   return `am ${dayMonth.format(t)}`
+}
+
+/** "heute", "gestern", "vor 4 Tagen", "vor 3 Wochen" */
+export function formatDaysAgo(t: number, now: number): string {
+  const days = daysSince(t, now)
+  if (days <= 0) return 'heute'
+  if (days === 1) return 'gestern'
+  if (days < 14) return `vor ${days} Tagen`
+  return `vor ${Math.floor(days / 7)} Wochen`
 }
 
 export function newId(): string {

@@ -1,8 +1,10 @@
-// Die Dehnrunde für zu Hause: sechs Übungen auf einer Matte, ohne Geräte.
-// Die Übungen stehen fest hier. In der App ändern lässt sich die Liste noch nicht.
+// Dehnen für zu Hause: Übungen auf einer Matte, ohne Geräte, und die Runden, zu denen sie zusammengestellt
+// sind. Beides steht fest hier. In der App ändern lässt es sich nicht.
+
+import type { WorkoutId } from './db'
 
 export interface Stretch {
-  /** Kennung, zugleich die Kennung der Figur in src/body/motions.ts (ohne „dehnen-") und in src/stretchFigures.ts */
+  /** Kennung, zugleich die Kennung der Figur in src/body/motions.ts (ohne „dehnen-") und, falls es dort eine gibt, in src/stretchFigures.ts */
   id: string
   name: string
   /** Wo man die Dehnung spürt. An der Figur leuchtet diese Stelle. */
@@ -31,9 +33,8 @@ export const SECOND_PREP_SECONDS = 5
  */
 export const MIN_ROUND_SECONDS = 60
 
-// Die Reihenfolge spart Umlagern: erst im Vierfüßlerstand, dann am Boden, zum Schluss im Stehen.
 // Vor dem Weg zum Türrahmen bleibt mehr Zeit zum Einrichten.
-export const STRETCHES: Stretch[] = [
+const STRETCHES: Stretch[] = [
   {
     id: 'dehnen-katze-kuh',
     name: 'Katze-Kuh',
@@ -50,6 +51,20 @@ export const STRETCHES: Stretch[] = [
     feel: 'Rücken',
     seconds: 45,
     tips: ['Gesäß zu den Fersen, Arme lang nach vorn', 'Stirn Richtung Boden, ruhig in den Rücken atmen'],
+  },
+  {
+    id: 'dehnen-hund',
+    name: 'Herabschauender Hund',
+    feel: 'Beine und Waden',
+    seconds: 40,
+    tips: ['Gesäß nach hinten oben schieben, Rücken lang', 'Knie leicht gebeugt, Fersen Richtung Boden'],
+  },
+  {
+    id: 'dehnen-kobra',
+    name: 'Kobra',
+    feel: 'Bauch und Hüfte',
+    seconds: 30,
+    tips: ['Hände unter den Schultern, Becken bleibt am Boden', 'Brust langsam heben, Schultern tief halten'],
   },
   {
     id: 'dehnen-hueftbeuger',
@@ -73,6 +88,22 @@ export const STRETCHES: Stretch[] = [
     seconds: 40,
     sides: ['Linker Knöchel auf dem rechten Knie', 'Rechter Knöchel auf dem linken Knie'],
     tips: ['Auf dem Rücken, Kopf bleibt am Boden', 'Beide Beine mit den Händen zur Brust ziehen'],
+  },
+  {
+    id: 'dehnen-schmetterling',
+    name: 'Schmetterling',
+    feel: 'Innenschenkel',
+    seconds: 45,
+    tips: ['Fußsohlen aneinander, Knie nach außen sinken lassen', 'Mit langem Rücken leicht nach vorn neigen'],
+  },
+  {
+    id: 'dehnen-drehung',
+    name: 'Drehung im Liegen',
+    feel: 'Rücken und Gesäß',
+    seconds: 40,
+    prep: 17,
+    sides: ['Knie nach links', 'Knie nach rechts'],
+    tips: ['Arme seitlich, beide Schultern bleiben am Boden', 'Knie gemeinsam sinken lassen, Kopf zur anderen Seite'],
   },
   {
     id: 'dehnen-brust',
@@ -105,8 +136,8 @@ export interface Step {
   seconds: number
 }
 
-/** Die Runde als Folge von Abschnitten: Übungen je Seite zählen zweimal. */
-export const STEPS: Step[] = STRETCHES.flatMap((stretch, i): Step[] => {
+/** Eine Runde als Folge von Abschnitten: Übungen je Seite zählen zweimal. */
+const stepsOf = (stretches: Stretch[]) => stretches.flatMap((stretch, i): Step[] => {
   const first = stretch.prep ?? PREP_SECONDS
   const base = { stretch, number: i + 1, seconds: stretch.seconds, second: false, preview: true }
   if (!stretch.sides) return [{ ...base, side: null, prep: first }]
@@ -116,10 +147,43 @@ export const STEPS: Step[] = STRETCHES.flatMap((stretch, i): Step[] => {
   ]
 })
 
-/** Reine Dehnzeit der ganzen Runde in Sekunden */
-export const HOLD_SECONDS = STEPS.reduce((sum, step) => sum + step.seconds, 0)
+/** Eine Dehnrunde zur Auswahl */
+export interface StretchPlan {
+  id: string
+  name: string
+  /** Wofür sie gedacht ist */
+  when: string
+  /** Nach diesem Training liegt sie nahe. Fehlt die Angabe, passt sie immer. */
+  after?: WorkoutId
+  stretches: Stretch[]
+  steps: Step[]
+  /** Dauer mit Einrichten, auf volle Minuten gerundet */
+  minutes: number
+}
 
-/** Dauer der ganzen Runde mit Einrichten, auf volle Minuten gerundet */
-export const ROUND_MINUTES = Math.round(
-  STEPS.reduce((sum, step) => sum + step.prep + step.seconds, 0) / 60,
-)
+function plan(id: string, name: string, when: string, names: string[], after?: WorkoutId): StretchPlan {
+  const stretches = names.map((n) => {
+    const found = STRETCHES.find((s) => s.id === `dehnen-${n}`)
+    if (!found) throw new Error(`Dehnübung ${n} fehlt`)
+    return found
+  })
+  const steps = stepsOf(stretches)
+  const seconds = steps.reduce((sum, step) => sum + step.prep + step.seconds, 0)
+  return { id, name, when, after, stretches, steps, minutes: Math.round(seconds / 60) }
+}
+
+/**
+ * Die Runden zur Auswahl. Die Reihenfolge der Übungen spart Umlagern: erst im Vierfüßlerstand, dann
+ * im Sitzen und Liegen, zum Schluss im Stehen.
+ */
+export const PLANS: StretchPlan[] = [
+  plan('abend', 'Abendrunde', 'Für den ganzen Körper', [
+    'katze-kuh', 'kindhaltung', 'hueftbeuger', 'vorbeuge', 'gesaess', 'brust',
+  ]),
+  plan('ruecken', 'Rücken und Brust', 'Nach dem Oberkörper', [
+    'katze-kuh', 'kobra', 'kindhaltung', 'drehung', 'brust',
+  ], 'upper'),
+  plan('beine', 'Beine und Hüfte', 'Nach dem Unterkörper', [
+    'hund', 'hueftbeuger', 'vorbeuge', 'schmetterling', 'gesaess',
+  ], 'lower'),
+]

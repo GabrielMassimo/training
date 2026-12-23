@@ -4,7 +4,7 @@ import { momentAt, preview, previewAllMs, type Clock, type Moment, type Motion }
 import { createScene, loadMesh, loadPoses, type Mesh, type Poses, type Scene } from './body/scene'
 import meshUrl from './body/koerper.bin?url'
 import { reducedMotion } from './motion'
-import { STEPS } from './stretching'
+import type { Step } from './stretching'
 
 const POSE_URLS = import.meta.glob<string>('./body/haltung-*.bin', { query: '?url', import: 'default', eager: true })
 
@@ -23,18 +23,20 @@ const FADE_IN_MS = 320
 /** So viel Zeit liegt beim Vorausladen zwischen zwei Übungen, damit die Bewegung nicht stockt. */
 const LOAD_GAP_MS = 700
 
-export const motionOf = (index: number): Motion => MOTIONS[STEPS[index].stretch.id.replace('dehnen-', '')]
-const nameOf = (index: number) => STEPS[index].stretch.id.replace('dehnen-', '')
+const nameOf = (step: Step) => step.stretch.id.replace('dehnen-', '')
+export const motionOf = (step: Step): Motion => MOTIONS[nameOf(step)]
 
 /** Wo die Übung nach der Uhr der Runde steht: Haltung der Figur und Text dazu */
-export const momentOf = (index: number, clock: Clock): Moment =>
-  momentAt(motionOf(index), clock, STEPS[index].prep * 1000, STEPS[index].preview)
+export const momentOf = (step: Step, clock: Clock): Moment =>
+  momentAt(motionOf(step), clock, step.prep * 1000, step.preview)
 
 /** true = Noch einmal zeigen ist unnötig: Die Figur wiederholt sich von selbst oder soll sich nicht bewegen. */
-export const repeats = (index: number) => motionOf(index).still !== undefined || reducedMotion()
+export const repeats = (step: Step) => motionOf(step).still !== undefined || reducedMotion()
 
 interface Props {
-  /** Abschnitt der Runde (Platz in STEPS) */
+  /** Die Abschnitte der Runde */
+  steps: Step[]
+  /** Der Abschnitt, der gerade dran ist (Platz in `steps`) */
   index: number
   running: boolean
   /** Liest die Uhr der Runde. Die Figur folgt ihr, statt selbst Zeit zu zählen. */
@@ -53,7 +55,7 @@ interface Props {
  * Dehnung. Hält die Uhr an, steht er still.
  * Mit dem Finger lässt er sich drehen. Die Leinwand bleibt für die ganze Runde dieselbe.
  */
-export function StretchStage({ index, running, clock, again, onPart, onFail }: Props) {
+export function StretchStage({ steps, index, running, clock, again, onPart, onFail }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null)
   const still = reducedMotion()
   const [ready, setReady] = useState(false)
@@ -108,7 +110,7 @@ export function StretchStage({ index, running, clock, again, onPart, onFail }: P
     const loaded = new Map<string, Poses>()
     const asked = new Map<string, Promise<void>>()
     const want = (i: number) => {
-      const name = nameOf(i)
+      const name = nameOf(steps[i])
       let load = asked.get(name)
       if (!load) {
         load = loadPoses(POSE_URLS[`./body/haltung-${name}.bin`]).then((poses) => {
@@ -120,8 +122,8 @@ export function StretchStage({ index, running, clock, again, onPart, onFail }: P
     }
     /** Lädt nach und nach auch die übrigen Übungen, damit beim Überspringen nichts wartet. */
     const loadRest = async () => {
-      for (let i = 0; i < STEPS.length && !gone; i++) {
-        if (asked.has(nameOf(i))) continue
+      for (let i = 0; i < steps.length && !gone; i++) {
+        if (asked.has(nameOf(steps[i]))) continue
         await new Promise((done) => setTimeout(done, LOAD_GAP_MS))
         if (!gone) await want(i)
       }
@@ -148,9 +150,9 @@ export function StretchStage({ index, running, clock, again, onPart, onFail }: P
 
     /** Wo die Figur jetzt steht: nach der Uhr, oder beim nochmaligen Zeigen nach eigener Zeit */
     const poseOf = (i: number): Moment => {
-      const motion = motionOf(i)
+      const motion = motionOf(steps[i])
       const n = now.current
-      const at = momentOf(i, n.clock())
+      const at = momentOf(steps[i], n.clock())
       if (still) {
         const way = motion.still?.[at.part] ?? motion.end
         return { way, breath: 0, glow: [way >= motion.end ? 1 : 0, way <= 0 ? 0.85 : 0], part: at.part }
@@ -161,12 +163,13 @@ export function StretchStage({ index, running, clock, again, onPart, onFail }: P
 
     const show = (i: number) => {
       const n = now.current
-      const poses = loaded.get(nameOf(i))
+      const step = steps[i]
+      const poses = loaded.get(nameOf(step))
       if (!scene || !poses) return false
-      if (shown < 0 || nameOf(shown) !== nameOf(i)) scene.use(motionOf(i), poses)
-      const { around, above } = motionOf(i).view
+      if (shown < 0 || nameOf(steps[shown]) !== nameOf(step)) scene.use(motionOf(step), poses)
+      const { around, above } = motionOf(step).view
       shown = i
-      n.around = STEPS[i].second ? -around : around
+      n.around = step.second ? -around : around
       n.above = above
       n.sway = n.spin = 0
       n.turned = false
@@ -212,9 +215,9 @@ export function StretchStage({ index, running, clock, again, onPart, onFail }: P
         part = told
         tell.current.onPart(part)
       }
-      const motion = motionOf(shown)
+      const motion = motionOf(steps[shown])
       const { target, wide, high } = motion.view
-      const second = STEPS[shown].second
+      const second = steps[shown].second
       const shape = element.clientWidth / Math.max(1, element.clientHeight)
       scene?.draw({
         body: motion.body(at.way, at.breath),
@@ -290,7 +293,7 @@ export function StretchStage({ index, running, clock, again, onPart, onFail }: P
         ref={canvas}
         role="img"
         tabIndex={0}
-        aria-label={`Figur zur Übung ${STEPS[index].stretch.name}. Mit den Pfeiltasten drehen.`}
+        aria-label={`Figur zur Übung ${steps[index].stretch.name}. Mit den Pfeiltasten drehen.`}
         onPointerDown={(e) => {
           e.currentTarget.setPointerCapture(e.pointerId)
           drag.current = { id: e.pointerId, x: e.clientX, y: e.clientY, t: e.timeStamp }

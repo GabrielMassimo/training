@@ -22,7 +22,8 @@ import {
   type Daytime,
 } from '../breathing'
 import { formatDecimal } from '../format'
-import { DrawnCheck, reducedMotion } from '../motion'
+import { DoneMark } from '../Enso'
+import { reducedMotion } from '../motion'
 import { DarkStatus } from '../StatusTone'
 import { unlockTone } from '../tone'
 import { useAwake } from '../useAwake'
@@ -193,9 +194,7 @@ export function BreathRound({ breath, onClose }: { breath: Breath; onClose: () =
     <main className={`wn wn-summary wn-br-done${night}`}>
       {dark && <DarkStatus />}
       <header className="wn-sum-head">
-        <div className="wn-sum-mark" aria-hidden="true">
-          <DrawnCheck size={30} />
-        </div>
+        <DoneMark />
         <p className="wn-detail">{breath.name}</p>
         <h1>{breath.bedtime && dark ? 'Gute Nacht' : 'Geschafft'}</h1>
         <p className="wn-detail">

@@ -92,6 +92,21 @@ button {
   }
 }
 
+/* Einzelansicht öffnen und wieder schließen (data-move in src/App.tsx) */
+@keyframes page-in {
+  from {
+    opacity: 0;
+    transform: translateX(34px);
+  }
+}
+
+@keyframes page-back {
+  from {
+    opacity: 0;
+    transform: translateX(-26px);
+  }
+}
+
 @keyframes fade-in {
   from {
     opacity: 0;
@@ -139,13 +154,6 @@ button {
   }
 }
 
-@keyframes mark-in {
-  from {
-    opacity: 0;
-    transform: scale(0.6);
-  }
-}
-
 @keyframes check-draw {
   from {
     stroke-dashoffset: 24;
@@ -153,6 +161,28 @@ button {
 
   to {
     stroke-dashoffset: 0;
+  }
+}
+
+/* Der Pinselkreis malt sich (Enso in src/Enso.tsx). Sein Umfang zählt als 1. */
+@keyframes enso-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+/* Ein gezählter Satz: der Strich fährt von oben nach unten. */
+@keyframes stroke-down {
+  from {
+    clip-path: inset(0 0 100% 0);
+  }
+
+  to {
+    clip-path: inset(0);
   }
 }
 

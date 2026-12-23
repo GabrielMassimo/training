@@ -14,6 +14,7 @@ import { AREA_NAMES, AREA_ORDER, CATALOG } from '../catalog'
 import { Dialog } from '../Dialog'
 import { ExerciseFigure } from '../ExerciseFigure'
 import { formatAmount } from '../format'
+import { mainMuscles } from '../muscles'
 import { arrowStep, useReorder } from '../useReorder'
 
 /** Was im Bereich "Übungen" geöffnet ist. null = die Übersicht. */
@@ -64,7 +65,9 @@ export function Exercises({ detail, onSelect }: Props) {
 /** "Zuletzt 47,5 kg" oder der Hinweis, dass es noch keinen Wert gibt */
 function lastValue(exercise: Exercise): string {
   if (exercise.weight !== null) return `Zuletzt ${formatAmount(exercise.weight, exercise.unit)}`
-  return exercise.unit === 'reps' ? 'Noch keine Wiederholungen' : 'Noch kein Gewicht'
+  return { kg: 'Noch kein Gewicht', reps: 'Noch keine Wiederholungen', sec: 'Noch keine Zeit' }[
+    exercise.unit ?? 'kg'
+  ]
 }
 
 /** Kennungen der Übungen je Workout, in ihrer Reihenfolge */
@@ -327,7 +330,11 @@ function AddExercise({ all, workout, onBack, onNew }: AddProps) {
                           Schon dabei · {WORKOUT_NAMES[existing.workout]}
                         </span>
                       ) : (
-                        item.unit === 'reps' && <span className="wn-detail">mit Wiederholungen</span>
+                        <span className="wn-detail">
+                          {mainMuscles(item.id)}
+                          {item.unit === 'reps' && ' · nach Wiederholungen'}
+                          {item.unit === 'sec' && ' · nach Zeit'}
+                        </span>
                       )}
                     </span>
                   </div>
@@ -498,8 +505,9 @@ function ExerciseForm({ exercise, workout: initialWorkout, backLabel, onBack, on
             label="Festgehalten wird"
             value={unit}
             options={[
-              { id: 'kg', label: 'Gewicht in kg' },
+              { id: 'kg', label: 'Gewicht' },
               { id: 'reps', label: 'Wiederholungen' },
+              { id: 'sec', label: 'Zeit' },
             ]}
             onChange={setUnit}
           />

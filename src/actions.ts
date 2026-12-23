@@ -8,7 +8,7 @@ import {
   type WorkoutId,
 } from './db'
 import type { CatalogItem } from './catalog'
-import { newId, roundKg, startOfDay } from './format'
+import { fixedStep, newId, roundKg, startOfDay } from './format'
 import { MIN_ROUND_SECONDS } from './stretching'
 
 /** Wählbare Schrittweiten für Plus/Minus in kg */
@@ -26,7 +26,11 @@ export async function startWorkout(workout: WorkoutId): Promise<void> {
 interface EntryChange {
   weight?: number
   done?: boolean
+  sets?: number
 }
+
+/** Mehr Sätze zählt die App nicht mit, das wäre ein Versehen. */
+export const MAX_SETS = 10
 
 /**
  * Legt den Eintrag einer Übung im laufenden Workout an oder ändert ihn.
@@ -50,8 +54,10 @@ async function saveEntry(
     if (weight === null) return false
     const done = next.done ?? existing?.done ?? false
     const doneAt = done ? (existing?.doneAt ?? now) : null
+    // Wer nicht mitzählt, bekommt auch kein leeres Feld.
+    const sets = next.sets === undefined ? {} : { sets: next.sets || undefined }
     if (existing) {
-      await db.entries.update(existing.id, { weight, done, doneAt, updatedAt: now })
+      await db.entries.update(existing.id, { weight, done, doneAt, ...sets, updatedAt: now })
     } else {
       await db.entries.add({
         id: newId(),
@@ -60,6 +66,7 @@ async function saveEntry(
         weight,
         done,
         doneAt,
+        ...sets,
         updatedAt: now,
       })
     }
@@ -80,6 +87,12 @@ export const adjustWeight = (session: Session, exercise: Exercise, delta: number
 /** Hakt die Übung ab oder nimmt den Haken zurück. Das Gewicht bleibt, wie es gespeichert ist. */
 export const setDone = (session: Session, exercise: Exercise, done: boolean) =>
   saveEntry(session, exercise, () => ({ done }))
+
+/** Zählt einen Satz dazu oder nimmt einen zurück. Gibt false zurück, wenn die Übung noch kein Gewicht hat. */
+export const countSet = (session: Session, exercise: Exercise, delta: 1 | -1) =>
+  saveEntry(session, exercise, (current) => ({
+    sets: Math.min(MAX_SETS, Math.max(0, (current?.sets ?? 0) + delta)),
+  }))
 
 /** Wechselt zur nächsten Schrittweite und merkt sie sich für diese Übung. */
 export async function cycleStep(exercise: Exercise): Promise<void> {
@@ -192,11 +205,11 @@ export async function saveBodyWeight(weight: number): Promise<void> {
  * Hält eine zu Ende gebrachte Dehnrunde fest. seconds ist die wirklich gedehnte Zeit.
  * Eine Runde, in der fast alles übersprungen wurde, wird nicht gespeichert.
  */
-export async function saveStretchRound(seconds: number): Promise<void> {
+export async function saveStretchRound(seconds: number, plan: string): Promise<void> {
   const whole = Math.floor(seconds)
   if (whole < MIN_ROUND_SECONDS) return
   const now = Date.now()
-  await db.stretchRounds.add({ id: newId(), doneAt: now, seconds: whole, updatedAt: now })
+  await db.stretchRounds.add({ id: newId(), doneAt: now, seconds: whole, plan, updatedAt: now })
 }
 
 export async function deleteBodyWeight(id: string): Promise<void> {
@@ -277,7 +290,7 @@ export async function createExercise(draft: ExerciseDraft, unit: Unit): Promise<
       name: draft.name.trim(),
       position,
       weight: null,
-      step: unit === 'reps' ? 1 : 2.5,
+      step: fixedStep(unit) ?? 2.5,
       tips: cleanTips(draft.tips),
       ...(setting ? { setting } : {}),
       unit,

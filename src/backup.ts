@@ -2,6 +2,25 @@ import { db } from './db'
 
 export type BackupResult = 'shared' | 'downloaded' | 'cancelled'
 
+const LAST = 'sicherung-zuletzt'
+
+/** Wann zuletzt eine Sicherung erstellt wurde. null = noch nie oder nicht gemerkt. */
+export function lastBackup(): number | null {
+  try {
+    return Number(localStorage.getItem(LAST)) || null
+  } catch {
+    return null
+  }
+}
+
+function noteBackup(): void {
+  try {
+    localStorage.setItem(LAST, String(Date.now()))
+  } catch {
+    // Dann fehlt nur die Angabe, wann zuletzt gesichert wurde.
+  }
+}
+
 /** Alle Daten der App als ein Paket, so wie sie in der Datenbank liegen. */
 async function buildBackup() {
   const [exercises, sessions, entries, bodyWeights, vacations, stretchRounds] = await Promise.all([
@@ -40,6 +59,7 @@ export async function saveBackup(): Promise<BackupResult> {
   if (onPhone && navigator.canShare?.({ files: [file] })) {
     try {
       await navigator.share({ files: [file], title: 'Training – Sicherung' })
+      noteBackup()
       return 'shared'
     } catch (error) {
       if (error instanceof DOMException && error.name === 'AbortError') return 'cancelled'
@@ -55,5 +75,6 @@ export async function saveBackup(): Promise<BackupResult> {
   link.click()
   link.remove()
   window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+  noteBackup()
   return 'downloaded'
 }

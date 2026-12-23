@@ -67,6 +67,54 @@
   --wn-glow: #f0824a;
   /* Der Stift, mit dem der 3D-Körper gezeichnet ist */
   --wn-pencil: #452a1c;
+  /* Aquarellton der trainierten Muskeln in der Statistik, zart und satt (nur als #rrggbb) */
+  --wn-wash: #c3cba9;
+  --wn-wash-deep: #74895f;
+
+  /*
+   * Der Baum im Verlauf und nach dem Training. Diese Farben gibt es nur dort. src/tree/scene.ts liest sie
+   * aus, deshalb nur als #rrggbb.
+   */
+  /* Laub von dunkel nach hell: die Töne eines Holzschnitts, rund um das Salbeigrün der App */
+  --wn-tree-leaf-1: #394a2f;
+  --wn-tree-leaf-2: #5a6e4a;
+  --wn-tree-leaf-3: #829463;
+  --wn-tree-leaf-4: #acb882;
+  --wn-tree-leaf-5: #d4d9a9;
+  /* Junges Laub: der neueste Trieb und der ganze Baum im Frühling */
+  --wn-tree-young-1: #4f6b39;
+  --wn-tree-young-2: #759150;
+  --wn-tree-young-3: #9db468;
+  --wn-tree-young-4: #c1d087;
+  --wn-tree-young-5: #e1e7b4;
+  /* Einzelne Blätter im Herbst */
+  --wn-tree-copper-1: #8a4b2a;
+  --wn-tree-copper-2: #b9743f;
+  --wn-tree-copper-3: #dba46b;
+  /* Holz, junger Stängel und Kontur */
+  --wn-tree-bark-1: #4b3122;
+  --wn-tree-bark-2: #7d5d47;
+  --wn-tree-bark-3: #b0927a;
+  --wn-tree-stem: #8c9a5e;
+  --wn-tree-line: #33211a;
+  /* Blüten, je Bestwert eine. Das Rosa gibt es nur hier. */
+  --wn-tree-bloom: #eccac0;
+  --wn-tree-bloom-deep: #c98579;
+  --wn-tree-bloom-core: #f6e3b4;
+  /* Schale, Brett, Moos und Erde */
+  --wn-tree-pot-1: #2f1a10;
+  --wn-tree-pot-2: #55321f;
+  --wn-tree-pot-3: #8a6149;
+  --wn-tree-board-1: #7a563f;
+  --wn-tree-board-2: #a98468;
+  --wn-tree-moss-1: #67754a;
+  --wn-tree-moss-2: #959f6b;
+  --wn-tree-soil: #5b4131;
+  /* Schnee im Winter und der Schatten auf dem Tisch */
+  --wn-tree-snow: #fffdf8;
+  --wn-tree-frost: #d9d8d2;
+  --wn-tree-shade: #d2c5b4;
+
   /*
    * Der Holzschnitt mit der Welle beim Atmen, gelesen von src/wave.ts (nur als #rrggbb): verblasstes
    * Preußischblau auf altem Papier. Das Rot der Sonne kommt nur dort vor.
@@ -948,6 +996,19 @@ html:has(.wn-dialog[open]) {
   animation: screen-in 0.24s ease-out backwards;
 }
 
+/* In eine Einzelansicht geht es nach rechts hinein, zurück nach links hinaus. */
+[data-move='in'] > .wn-page {
+  animation: page-in 0.34s var(--ease) backwards;
+}
+
+[data-move='back'] > .wn-page {
+  animation: page-back 0.34s var(--ease) backwards;
+}
+
+[data-move] {
+  overflow-x: clip;
+}
+
 .wn-page-head {
   display: grid;
   gap: 5px;
@@ -1098,6 +1159,18 @@ html:has(.wn-dialog[open]) {
   color: var(--wn-sage);
 }
 
+/* Gezählte Sätze unter dem Namen der Übung */
+.wn-setcount {
+  display: block;
+  margin-top: 3px;
+  font-family: var(--wn-sans);
+  font-size: 0.94rem;
+  font-weight: 400;
+  line-height: 1.3;
+  letter-spacing: 0;
+  color: var(--wn-muted);
+}
+
 /* Schlichte Werteliste: links ein Datum statt eines Namens */
 .wn-values--plain {
   border-top: 0;
@@ -1221,7 +1294,7 @@ html:has(.wn-dialog[open]) {
   justify-content: center;
   gap: 3px;
   height: 7px;
-  margin-top: -1px;
+  margin-top: 2px;
 }
 
 .wn-dot {
@@ -1230,6 +1303,15 @@ html:has(.wn-dialog[open]) {
   height: 7px;
   border-radius: 50%;
   background: var(--wn-sage);
+}
+
+/* Gedehnt: ein kurzer Strich */
+.wn-dot.is-dash {
+  width: 9px;
+  height: 3px;
+  margin: 2px 0;
+  border-radius: 2px;
+  background: var(--wn-sage-mid);
 }
 
 .wn-dot.is-ring {
@@ -1241,7 +1323,7 @@ html:has(.wn-dialog[open]) {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
-  gap: 4px 30px;
+  gap: 4px 24px;
   margin-top: 16px;
   font-size: 0.94rem;
   color: var(--wn-muted);
@@ -1288,6 +1370,22 @@ html:has(.wn-dialog[open]) {
   letter-spacing: 0;
 }
 
+/* Links die große Zahl, rechts die Figur, die die Übung vormacht */
+.wn-stand {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.wn-stand > div {
+  min-width: 0;
+}
+
+.wn-stand .figure {
+  margin-block: -10px -4px;
+}
+
 /* Zeile mit Name, kleiner Verlaufslinie und Wert. Feste Spalten, damit die Linien untereinander stehen. */
 .wn .wn-trow {
   display: grid;
@@ -1323,6 +1421,124 @@ html:has(.wn-dialog[open]) {
   align-items: center;
   justify-content: flex-end;
   gap: 6px;
+}
+
+/* Der Baum im Verlauf und in der Zusammenfassung. Er reicht bis an beide Ränder der Seite. */
+.wn-grown {
+  margin-bottom: 26px;
+  text-align: center;
+}
+
+.wn-grown__stage {
+  position: relative;
+  height: 286px;
+  margin: 0 calc(var(--wn-gap) * -1);
+}
+
+.wn-grown .wn-detail {
+  min-height: 1.35em;
+}
+
+/* Füllt seinen Rahmen. Der Rahmen gibt die Höhe vor. */
+.wn-tree {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+}
+
+.wn-tree canvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  transition: opacity 0.45s var(--ease);
+  cursor: grab;
+  /* Senkrecht wischen scrollt die Seite, waagerecht dreht den Baum. */
+  touch-action: pan-y;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.wn-tree canvas:active {
+  cursor: grabbing;
+}
+
+/* Trainierte Muskeln: links die Figur, rechts die Bereiche mit dem Tag, an dem sie dran waren */
+.wn-muscles__both {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.12fr);
+  gap: 14px;
+  align-items: center;
+  margin-top: 8px;
+}
+
+.wn-muscles__both.is-plain {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* Die Figur nutzt links auch den Rand der Seite. */
+.wn-muscles__figure {
+  position: relative;
+  height: 352px;
+  margin-left: calc(var(--wn-gap) * -1);
+}
+
+/*
+ * Die Leinwand der Figur (src/BodyStage.tsx) füllt das Feld, in dem sie steht. Waagerecht dreht der
+ * Finger, senkrecht scrollt die Seite.
+ */
+.wn-body {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: pan-y;
+  cursor: grab;
+  opacity: 0;
+  transition: opacity 0.45s var(--ease);
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* Erst wenn Netz und Grafik da sind, erscheint sie weich. Bis dahin bleibt der Platz frei. */
+.wn-body[data-ready] {
+  opacity: 1;
+}
+
+.wn-body:active {
+  cursor: grabbing;
+}
+
+.wn-muscles__list li + li {
+  border-top: 1px solid var(--wn-stroke);
+}
+
+.wn .wn-muscles__list button {
+  width: 100%;
+  min-height: 48px;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.wn-muscles__list .wn-name {
+  transition: color 0.2s;
+}
+
+.wn-muscles__list .wn-detail {
+  white-space: nowrap;
+}
+
+.wn-muscles__list .wn-detail.is-recent {
+  color: var(--wn-sage);
+}
+
+.wn-muscles__list button[aria-pressed='true'] .wn-name {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 5px;
 }
 
 /* Diagramme: der gewählte Wert kräftig, der Rest zurückgenommen. Linien und erreichte Ziele sind grün. */
@@ -1458,9 +1674,9 @@ html:has(.wn-dialog[open]) {
   overflow: visible;
 }
 
-.chart__line polyline {
+.chart__line .chart__stroke {
   fill: none;
-  stroke: var(--wn-sage-mid);
+  stroke: var(--wn-sage);
   stroke-width: 2;
   stroke-linejoin: round;
   stroke-linecap: round;
@@ -1554,7 +1770,7 @@ html:has(.wn-dialog[open]) {
   overflow: visible;
 }
 
-.spark polyline {
+.spark path {
   fill: none;
   stroke: var(--wn-sage);
   stroke-width: 1.5;
@@ -1790,6 +2006,125 @@ html:has(.wn-dialog[open]) {
   color: var(--wn-sage);
 }
 
+/* Sätze mitzählen: links die Pinselstriche, rechts der Knopf */
+.wn-wk-sets {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  min-height: 52px;
+  margin: 4px 0 6px;
+}
+
+.wn .wn-wk-tally {
+  min-width: 44px;
+  padding: 0 14px 0 2px;
+  color: var(--wn-sage);
+}
+
+.wn-tally g:last-child path {
+  animation: stroke-down 0.26s ease-out backwards;
+}
+
+/* Kleine umrandete Aktion neben einer Angabe. Gefüllt ist nur die Hauptaktion. */
+.wn .wn-chip {
+  flex: none;
+  min-height: 44px;
+  padding: 0 18px;
+  border: 1px solid var(--wn-espresso);
+  border-radius: var(--wn-radius);
+  color: var(--wn-espresso);
+  white-space: nowrap;
+}
+
+/* Vorschlag für mehr Gewicht: steht dort, wo sonst der letzte Wert steht */
+.wn .wn-wk-more {
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  line-height: 1.35;
+}
+
+.wn-wk-more span:first-child {
+  color: var(--wn-muted);
+}
+
+.wn-wk-more span:last-child {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
+}
+
+/*
+ * Pausenuhr (src/RestBar.tsx): klebt am unteren Rand und nimmt am Ende der Seite ihren eigenen Platz ein.
+ * So verdeckt sie nie den letzten Knopf.
+ */
+.wn-rest {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 14px calc(-1 * var(--wn-gap)) calc(-1 * (var(--wn-bottom) + 20px));
+  padding: 10px 8px calc(var(--wn-bottom) + 10px) var(--wn-gap);
+  border-top: 1px solid var(--wn-stroke);
+  background: var(--wn-cream);
+  animation: rise-in 0.3s var(--ease) backwards;
+}
+
+.wn-rest__ring {
+  position: relative;
+  flex: none;
+  width: 66px;
+  height: 66px;
+  color: var(--wn-sage);
+}
+
+.wn-rest__ring .enso {
+  position: absolute;
+  inset: 0;
+}
+
+.wn-rest__ring .wn-rest__track {
+  color: var(--wn-sage-soft);
+}
+
+.wn-rest.is-over .wn-rest__time {
+  color: var(--wn-sage);
+}
+
+.wn-rest__time {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: var(--wn-ink);
+  font-size: 1.125rem;
+  letter-spacing: -0.02em;
+}
+
+.wn-rest__text {
+  flex: 1;
+  min-width: 0;
+}
+
+.wn-rest__shift {
+  display: flex;
+}
+
+.wn .wn-rest__shift button {
+  justify-content: center;
+  min-width: 46px;
+  font-size: 1.06rem;
+}
+
+@media (max-width: 360px) {
+  .wn-rest__text .wn-detail {
+    display: none;
+  }
+}
+
 /* Aufgeklappte Übung */
 .wn-wk-active {
   padding: 6px 0 24px;
@@ -1802,9 +2137,18 @@ html:has(.wn-dialog[open]) {
   gap: 8px;
 }
 
-.wn-wk-move h2 {
+.wn-wk-move > div {
   flex: 1;
   min-width: 0;
+}
+
+/* Welche Bereiche die Übung trainiert */
+.wn-wk-muscles {
+  margin-top: 2px;
+  color: var(--wn-muted);
+}
+
+.wn-wk-move h2 {
   font-family: var(--wn-serif);
   font-size: 2.5rem;
   font-size: clamp(2rem, 11.3cqi, 2.5rem);
@@ -1831,7 +2175,7 @@ html:has(.wn-dialog[open]) {
 .wn .wn-wk-move h2 button {
   display: block;
   width: 100%;
-  min-height: 72px;
+  min-height: 56px;
   padding-bottom: 0.1em;
   letter-spacing: inherit;
   text-align: left;
@@ -1952,33 +2296,22 @@ html:has(.wn-dialog[open]) {
   padding-top: 14px;
 }
 
-/* Strichfiguren zu den Übungen: Körper, Gerät und das, was Hände oder Füße bewegen */
+/*
+ * Gezeichnete Figuren zu den Übungen, auf einer Leinwand (src/ExerciseFigure.tsx). Ihre Töne mischt
+ * src/figures/ink.ts aus den Farben oben. Die Maße stehen am Element selbst, das CSS macht sie nur
+ * über --figure-wide und --figure-high kleiner.
+ */
 
 .figure {
   display: block;
   flex: none;
-  fill: none;
-  stroke-linecap: round;
-  stroke-linejoin: round;
 }
 
-.figure__body,
-.figure__head {
-  stroke: var(--wn-muted);
-}
-
-.figure__gear,
-.figure__floor {
-  stroke: var(--wn-mid);
-}
-
-.figure__load {
-  stroke: var(--wn-ink);
-}
-
-.figure__dot {
-  fill: var(--wn-ink);
-  stroke: none;
+@media (max-width: 389px) {
+  .wn-wk-move .figure {
+    --figure-wide: 132px;
+    --figure-high: 132px;
+  }
 }
 
 /* Übung ohne Figur: neutrales Zeichen, damit die Liste bündig bleibt */
@@ -2009,17 +2342,18 @@ html:has(.wn-dialog[open]) {
 .wn-sum-mark {
   display: grid;
   place-items: center;
-  width: 50px;
-  height: 50px;
-  margin-bottom: 16px;
-  border-radius: 50%;
-  background: var(--wn-sage);
-  color: var(--wn-ivory);
-  animation: mark-in 0.45s var(--ease) 0.1s backwards;
+  width: 92px;
+  height: 92px;
+  margin-bottom: 14px;
+  color: var(--wn-sage);
+}
+
+.wn-sum-mark > * {
+  grid-area: 1 / 1;
 }
 
 .wn-sum-mark .drawn-check path {
-  animation-delay: 0.5s;
+  animation-delay: 0.85s;
 }
 
 .wn-sum-head h1 {
@@ -2353,6 +2687,7 @@ html:has(.wn-dialog[open]) {
 
 .wn-st-feel p::before {
   content: '';
+  flex: none;
   width: 9px;
   height: 9px;
   border-radius: 50%;
@@ -2882,7 +3217,7 @@ body:has(.wn.is-night) {
 .wn-choice__options {
   display: flex;
   flex-wrap: wrap;
-  gap: 0 34px;
+  gap: 0 20px;
   margin-top: 4px;
 }
 
@@ -3019,9 +3354,34 @@ body:has(.wn.is-night) {
     right: 14px;
   }
 
+  .wn-grown__stage {
+    margin-inline: -14px;
+  }
+
+  .wn-muscles__both {
+    grid-template-columns: minmax(0, 0.82fr) minmax(0, 1fr);
+    gap: 10px;
+  }
+
+  .wn-muscles__both.is-plain {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .wn-muscles__figure {
+    margin-left: -14px;
+  }
+
+  .wn-muscles__list .wn-name {
+    font-size: 1.1rem;
+  }
+
+  .wn-muscles__list .wn-detail {
+    font-size: 0.82rem;
+  }
+
   .wn-wk-move .figure {
-    width: 96px;
-    height: 96px;
+    --figure-wide: 96px;
+    --figure-high: 96px;
   }
 
   .wn-wk-number,
@@ -3048,4 +3408,53 @@ body:has(.wn.is-night) {
   .wn-dialog::backdrop {
     animation-duration: 0.01ms !important;
   }
+}
+
+/* Der Pinselkreis, der sich beim Erscheinen selbst malt (src/Enso.tsx) */
+.enso--draws .enso__reveal {
+  animation: enso-draw 0.95s cubic-bezier(0.45, 0.05, 0.3, 1) 0.15s backwards;
+}
+
+/* Gerät ohne 3D: Hat eine Übung keine gezeichnete Figur, steht dort ihre Skizze. */
+.wn-st-sketch {
+  display: block;
+  width: min(236px, 60cqi);
+  height: auto;
+  margin: 0 auto;
+}
+
+/* Auswahl der Dehnrunden: die Übungen einer Runde in ihrer Reihenfolge, zum Wischen */
+.wn-poses {
+  display: flex;
+  gap: 6px;
+  margin: 2px calc(var(--wn-gap) * -1) 0;
+  padding: 0 var(--wn-gap) 6px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+
+.wn-poses::-webkit-scrollbar {
+  display: none;
+}
+
+.wn-poses li {
+  flex: none;
+  width: 118px;
+  text-align: center;
+}
+
+.wn-poses img {
+  display: block;
+  width: 118px;
+  height: 92px;
+}
+
+.wn-poses span {
+  display: block;
+  margin-top: 2px;
+  color: var(--wn-muted);
+  font-size: 0.8rem;
+  line-height: 1.25;
+  text-wrap: balance;
 }

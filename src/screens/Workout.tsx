@@ -1,12 +1,25 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Minus, Plus } from 'lucide-react'
-import { db, WORKOUT_NAMES, type Entry, type Exercise, type Session } from '../db'
-import { adjustWeight, cycleStep, setDone, setWeight } from '../actions'
-import { loadExercises } from '../queries'
+import { db, WORKOUT_NAMES, type Entry, type Exercise, type Session, type Unit } from '../db'
+import { adjustWeight, countSet, cycleStep, MAX_SETS, setDone, setWeight } from '../actions'
+import { loadExercises, loadPlateaus } from '../queries'
 import { Dialog } from '../Dialog'
+import { Tally } from '../Enso'
 import { ExerciseFigure } from '../ExerciseFigure'
-import { formatAmount, formatClock, formatKg, parseAmount, unitLabel } from '../format'
+import {
+  fixedStep,
+  formatAmount,
+  formatClock,
+  formatKg,
+  formatSets,
+  parseAmount,
+  roundKg,
+  unitLabel,
+} from '../format'
+import { tick } from '../haptic'
+import { mainMuscles } from '../muscles'
+import { RestBar, useRest } from '../RestBar'
 import { WeightInput } from '../WeightInput'
 import { DrawnCheck, Glide, useRoll } from '../motion'
 
@@ -24,6 +37,9 @@ export function Workout({ session, fresh, onFinish, onDiscard }: Props) {
     () => db.entries.where('sessionId').equals(session.id).toArray(),
     [session.id],
   )
+  // Wo das Gewicht seit mehreren Trainings gleich ist. Ändert sich während des Trainings nicht.
+  const plateaus = useLiveQuery(() => loadPlateaus(session.workout), [session.workout])
+  const { rest, start, shift, stop } = useRest(session.id)
   // undefined = die App klappt automatisch die nächste offene Übung auf
   const [picked, setPicked] = useState<string | null | undefined>(undefined)
   const [ending, setEnding] = useState(false)
@@ -41,10 +57,12 @@ export function Workout({ session, fresh, onFinish, onDiscard }: Props) {
   // Erst schließt die Abfrage, dann blendet das Training aus oder fährt nach unten weg.
   const finish = () => {
     setEnding(false)
+    stop()
     onFinish(session)
   }
   const discard = () => {
     setEnding(false)
+    stop()
     onDiscard(session)
   }
 
@@ -98,6 +116,8 @@ export function Workout({ session, fresh, onFinish, onDiscard }: Props) {
                     exercise={ex}
                     entry={entryOf.get(ex.id)}
                     active={open}
+                    plateau={plateaus?.get(ex.id) ?? 0}
+                    onSet={start}
                     onCollapse={() => setPicked(null)}
                     onDone={() => setPicked(undefined)}
                   />
@@ -116,6 +136,8 @@ export function Workout({ session, fresh, onFinish, onDiscard }: Props) {
           </button>
         </footer>
       </Glide>
+
+      {rest && <RestBar rest={rest} onShift={shift} onStop={stop} />}
 
       {/* Die Abfrage liegt über dem Training. Übung, Gewicht und Scrollstand bleiben darunter stehen. */}
       {ending && (
@@ -204,11 +226,44 @@ function ExerciseRow({
 const LONG_NAME = 13
 const VERY_LONG_NAME = 16
 
+/** Texte je nachdem, was eine Übung festhält */
+const WORDS: Record<Unit, Record<'none' | 'less' | 'more' | 'field' | 'enter' | 'spoken' | 'missing', string>> = {
+  kg: {
+    none: 'Noch kein Gewicht eingetragen',
+    less: 'Gewicht verringern',
+    more: 'Gewicht erhöhen',
+    field: 'Gewicht in Kilo',
+    enter: 'Gewicht eingeben',
+    spoken: 'Kilo',
+    missing: 'Gewicht eintragen',
+  },
+  reps: {
+    none: 'Noch keine Wiederholungen eingetragen',
+    less: 'Eine Wiederholung weniger',
+    more: 'Eine Wiederholung mehr',
+    field: 'Wiederholungen',
+    enter: 'Wiederholungen eingeben',
+    spoken: 'Wiederholungen',
+    missing: 'Wiederholungen eintragen',
+  },
+  sec: {
+    none: 'Noch keine Zeit eingetragen',
+    less: 'Fünf Sekunden kürzer',
+    more: 'Fünf Sekunden länger',
+    field: 'Gehaltene Sekunden',
+    enter: 'Sekunden eingeben',
+    spoken: 'Sekunden',
+    missing: 'Zeit eintragen',
+  },
+}
+
 function ExerciseCard({
   session,
   exercise,
   entry,
   active,
+  plateau,
+  onSet,
   onCollapse,
   onDone,
 }: {
@@ -217,12 +272,17 @@ function ExerciseCard({
   entry: Entry | undefined
   /** true = die Karte ist aufgeklappt. Nur dann bewegt sich die Figur. */
   active: boolean
+  /** So viele Trainings in Folge war das Gewicht gleich. 0 = zu wenige für einen Vorschlag. */
+  plateau: number
+  /** Ein Satz ist fertig, die Pause beginnt. Bekommt die Nummer des Satzes. */
+  onSet: (set: number) => void
   onCollapse: () => void
   onDone: () => void
 }) {
   const [editing, setEditing] = useState(false)
   const weight = entry?.weight ?? exercise.weight
   const done = entry?.done ?? false
+  const sets = entry?.sets ?? 0
   const valueRef = useRoll<HTMLSpanElement>(weight)
 
   // Eine zugeklappte Karte merkt sich keine offene Eingabe.
@@ -230,11 +290,18 @@ function ExerciseCard({
     if (!active) setEditing(false)
   }, [active])
 
-  // Übungen mit dem eigenen Körpergewicht: statt kg zählen die Wiederholungen.
-  const reps = exercise.unit === 'reps'
-  const step = reps ? 1 : exercise.step
+  // Übungen mit dem eigenen Körpergewicht: statt kg zählen Wiederholungen oder gehaltene Sekunden.
+  const { unit = 'kg' } = exercise
+  const words = WORDS[unit]
+  const step = fixedStep(unit) ?? exercise.step
+  // Seit mehreren Trainings gleich, und heute noch nicht verstellt: Zeit für etwas mehr.
+  const more = plateau > 0 && !done && weight === exercise.weight ? roundKg((weight ?? 0) + step) : null
+  const muscles = mainMuscles(exercise.id)
 
-  const change = (delta: number) => adjustWeight(session, exercise, delta)
+  const change = (delta: number) => {
+    tick()
+    void adjustWeight(session, exercise, delta)
+  }
 
   const commit = (text: string) => {
     const value = parseAmount(text, exercise.unit)
@@ -243,6 +310,7 @@ function ExerciseCard({
   }
 
   const toggleDone = async () => {
+    tick()
     const saved = await setDone(session, exercise, !done)
     if (!saved) {
       // Ohne Gewicht lässt sich nichts abhaken: erst die Eingabe öffnen.
@@ -250,6 +318,17 @@ function ExerciseCard({
       return
     }
     if (!done) onDone()
+  }
+
+  const finishSet = () => {
+    if (weight === null) {
+      setEditing(true)
+      return
+    }
+    tick()
+    // Die Pause beginnt noch im Tipp, sonst bleibt der Ton am iPhone aus.
+    onSet(Math.min(MAX_SETS, sets + 1))
+    void countSet(session, exercise, 1)
   }
 
   const shown = weight !== null ? formatKg(weight) : '–'
@@ -260,24 +339,36 @@ function ExerciseCard({
   return (
     <article className="wn-wk-active">
       <div className="wn-wk-move">
-        <h2 className={nameSize}>
-          <button type="button" onClick={onCollapse} aria-expanded="true">
-            {exercise.name}
-          </button>
-        </h2>
-        <ExerciseFigure id={exercise.id} size={120} animated={active} />
+        <div>
+          <h2 className={nameSize}>
+            <button type="button" onClick={onCollapse} aria-expanded="true">
+              {exercise.name}
+            </button>
+          </h2>
+          {muscles && <p className="wn-wk-muscles">{muscles}</p>}
+        </div>
+        <ExerciseFigure id={exercise.id} size={150} animated={active} />
       </div>
 
       {/* Zeile unter dem Namen: letzter Wert links, Schrittweite rechts */}
       <div className="wn-wk-meta">
-        <p className="wn-detail">
-          {exercise.weight !== null
-            ? `Zuletzt ${formatAmount(exercise.weight, exercise.unit)}`
-            : reps
-              ? 'Noch keine Wiederholungen eingetragen'
-              : 'Noch kein Gewicht eingetragen'}
-        </p>
-        {!reps && (
+        {more !== null && exercise.weight !== null ? (
+          <button
+            type="button"
+            className="wn-wk-more"
+            onClick={() => void setWeight(session, exercise, more)}
+          >
+            <span>
+              Zuletzt {formatAmount(exercise.weight)}, {plateau}-mal in Folge
+            </span>
+            <span>Heute {formatAmount(more)}</span>
+          </button>
+        ) : (
+          <p className="wn-detail">
+            {exercise.weight !== null ? `Zuletzt ${formatAmount(exercise.weight, unit)}` : words.none}
+          </p>
+        )}
+        {unit === 'kg' && (
           <button
             type="button"
             className="wn-wk-step"
@@ -294,7 +385,7 @@ function ExerciseCard({
           type="button"
           className="wn-round"
           onClick={() => change(-step)}
-          aria-label={reps ? 'Eine Wiederholung weniger' : 'Gewicht verringern'}
+          aria-label={words.less}
         >
           <Minus size={24} strokeWidth={1.5} aria-hidden="true" />
         </button>
@@ -303,8 +394,8 @@ function ExerciseCard({
             initial={weight !== null ? formatKg(weight) : ''}
             onCommit={commit}
             onCancel={() => setEditing(false)}
-            label={reps ? 'Wiederholungen' : undefined}
-            whole={reps}
+            label={words.field}
+            whole={unit !== 'kg'}
           />
         ) : (
           <button
@@ -313,27 +404,42 @@ function ExerciseCard({
             onClick={() => setEditing(true)}
             aria-label={
               weight === null
-                ? reps
-                  ? 'Wiederholungen eingeben'
-                  : 'Gewicht eingeben'
-                : reps
-                  ? `${formatKg(weight)} Wiederholungen. Tippen, um die Zahl direkt einzugeben.`
-                  : `${formatKg(weight)} Kilo. Tippen, um das Gewicht direkt einzugeben.`
+                ? words.enter
+                : `${formatKg(weight)} ${words.spoken}. Tippen, um den Wert direkt einzugeben.`
             }
           >
             <span ref={valueRef} className="wn-wk-number">
               {shown}
             </span>
-            <small>{unitLabel(exercise.unit)}</small>
+            <small>{unitLabel(unit)}</small>
           </button>
         )}
         <button
           type="button"
           className="wn-round"
           onClick={() => change(step)}
-          aria-label={reps ? 'Eine Wiederholung mehr' : 'Gewicht erhöhen'}
+          aria-label={words.more}
         >
           <Plus size={24} strokeWidth={1.5} aria-hidden="true" />
+        </button>
+      </div>
+
+      {/* Sätze mitzählen ist freiwillig: ein Pinselstrich je Satz, danach läuft die Pausenuhr. */}
+      <div className="wn-wk-sets">
+        {sets > 0 ? (
+          <button
+            type="button"
+            className="wn-wk-tally"
+            onClick={() => void countSet(session, exercise, -1)}
+            aria-label={`${formatSets(sets)}. Tippen, um einen zurückzunehmen.`}
+          >
+            <Tally count={sets} />
+          </button>
+        ) : (
+          <p className="wn-detail">Sätze mitzählen</p>
+        )}
+        <button type="button" className="wn-chip" onClick={finishSet} disabled={sets >= MAX_SETS}>
+          Satz fertig
         </button>
       </div>
 
@@ -356,9 +462,7 @@ function ExerciseCard({
           ? 'Doch nicht erledigt'
           : weight !== null
             ? 'Erledigt'
-            : reps
-              ? 'Wiederholungen eintragen'
-              : 'Gewicht eintragen'}
+            : words.missing}
       </button>
     </article>
   )

@@ -2,13 +2,15 @@ import {
   db,
   isActive,
   type BodyWeight,
+  type Entry,
   type Exercise,
   type Session,
   type StretchRound,
   type Unit,
   type WorkoutId,
 } from './db'
-import { addDays, startOfWeek } from './format'
+import { addDays, startOfDay, startOfWeek } from './format'
+import { levelsOf, mainRegions, type Muscle, type Region } from './muscles'
 
 /** Angestrebte Trainings pro Woche */
 export const WEEK_GOAL = 3
@@ -18,15 +20,21 @@ export const WEIGH_EVERY_DAYS = 7
 
 /** So viele Wochen zeigt die Statistik, die laufende eingeschlossen. */
 const STAT_WEEKS = 8
+/** So viele Tage zählen für die Muskeln an der Figur, heute eingeschlossen. */
+export const MUSCLE_DAYS = 7
 /** So viele Trainings zeigt das Diagramm der Trainingsdauer höchstens. */
 const STAT_DURATIONS = 12
 
 export interface SessionRow {
   id: string
   name: string
-  /** Gewicht in kg oder Wiederholungen, je nach unit */
+  /** Kennung der Übung */
+  exerciseId: string
+  /** Gewicht in kg, Wiederholungen oder Sekunden, je nach unit */
   weight: number
   unit: Unit
+  /** Gezählte Sätze, 0 = nicht mitgezählt */
+  sets: number
   /** Der bisherige Bestwert, den dieses Training übertroffen hat. null = kein neuer Bestwert. */
   beaten: number | null
 }
@@ -71,10 +79,12 @@ export async function loadSession(sessionId: string): Promise<SessionDetails | n
       const before = best.get(entry.exerciseId)
       return {
         id: entry.id,
+        exerciseId: entry.exerciseId,
         name: exercises[i]?.name ?? 'Entfernte Übung',
         position: exercises[i]?.position ?? Number.MAX_SAFE_INTEGER,
         weight: entry.weight,
         unit: exercises[i]?.unit ?? 'kg',
+        sets: entry.sets ?? 0,
         beaten: before !== undefined && entry.weight > before ? before : null,
       }
     })
@@ -243,9 +253,93 @@ export async function loadBodyWeights(): Promise<BodyWeight[]> {
   return db.bodyWeights.orderBy('measuredAt').toArray()
 }
 
+/** Was die Figur in der Statistik zeigt */
+export interface MuscleWork {
+  /** Wie stark jeder Muskel in den letzten `MUSCLE_DAYS` Tagen dran war, 0 bis 1 */
+  levels: Record<Muscle, number>
+  /** Beginn des letzten Trainings je Körperbereich. Fehlt ein Bereich, war er noch nie dran. */
+  last: Map<Region, number>
+}
+
+/** Welche Muskeln zuletzt trainiert wurden. Eigene Übungen fehlen, zu ihnen weiß die App nichts. */
+export async function loadMuscles(): Promise<MuscleWork> {
+  const since = addDays(startOfDay(Date.now()), 1 - MUSCLE_DAYS)
+  const startOf = new Map((await finishedSessions()).map((s) => [s.id, s.startedAt]))
+  const recent: string[] = []
+  const last = new Map<Region, number>()
+  for (const entry of await db.entries.toArray()) {
+    const t = startOf.get(entry.sessionId)
+    if (t === undefined || !entry.done) continue
+    if (t >= since) recent.push(entry.exerciseId)
+    for (const region of mainRegions(entry.exerciseId)) last.set(region, Math.max(last.get(region) ?? 0, t))
+  }
+  return { levels: levelsOf(recent), last }
+}
+
+/**
+ * Woraus der Baum wächst: ein Trieb je beendetem Training, eine Blüte je Training mit mindestens einem
+ * neuen Bestwert. Wie Serie und Punkte wird das nie gespeichert.
+ */
+export async function loadTree(): Promise<{ trainings: number; records: number }> {
+  const finished = await finishedSessions()
+  const best = new Map<string, number>()
+  for (const exercise of await db.exercises.toArray()) {
+    if (exercise.earlier?.length) best.set(exercise.id, Math.max(...exercise.earlier))
+  }
+  const entriesOf = new Map<string, Entry[]>()
+  for (const entry of await db.entries.toArray()) {
+    if (!entry.done) continue
+    const list = entriesOf.get(entry.sessionId)
+    if (list) list.push(entry)
+    else entriesOf.set(entry.sessionId, [entry])
+  }
+  let records = 0
+  for (const { id } of finished) {
+    let beaten = false
+    for (const { exerciseId, weight } of entriesOf.get(id) ?? []) {
+      const before = best.get(exerciseId)
+      if (before !== undefined && weight > before) beaten = true
+      best.set(exerciseId, Math.max(before ?? weight, weight))
+    }
+    if (beaten) records++
+  }
+  return { trainings: finished.length, records }
+}
+
+/** Was heute trainiert wurde, bei mehreren Trainings das letzte. null = heute noch keines. */
+export async function loadToday(): Promise<WorkoutId | null> {
+  const last = (await finishedSessions()).at(-1)
+  return last && last.startedAt >= startOfDay(Date.now()) ? last.workout : null
+}
+
+/** Wann Dehnrunden zu Ende waren, für den Kalender */
+export async function loadStretchTimes(): Promise<number[]> {
+  return (await db.stretchRounds.toArray()).map((round) => round.doneAt)
+}
+
 /** Die letzte Dehnrunde. null = es wurde noch nie gedehnt. */
 export async function loadLastStretch(): Promise<StretchRound | null> {
   return (await db.stretchRounds.orderBy('doneAt').last()) ?? null
+}
+
+/** Nach so vielen Trainings mit demselben Gewicht schlägt die App das nächste vor. */
+export const PLATEAU = 3
+
+/**
+ * Übungen, die reif für mehr Gewicht sind: Die letzten Trainings (mindestens PLATEAU) hatten alle
+ * dasselbe Gewicht wie jetzt. Die Zahl sagt, wie viele es in Folge waren. Nur für Übungen in kg.
+ */
+export async function loadPlateaus(workout: WorkoutId): Promise<Map<string, number>> {
+  const exercises = (await loadExercises(workout)).filter((ex) => (ex.unit ?? 'kg') === 'kg')
+  const trends = new Map((await loadTrends(await finishedSessions())).map((t) => [t.id, t.points]))
+  const found = new Map<string, number>()
+  for (const { id, weight } of exercises) {
+    const points = trends.get(id) ?? []
+    let count = 0
+    while (count < points.length && points[points.length - 1 - count].weight === weight) count++
+    if (count >= PLATEAU) found.set(id, count)
+  }
+  return found
 }
 
 /** Die Übungen eines Workouts, die gerade dabei sind, in ihrer Reihenfolge. */

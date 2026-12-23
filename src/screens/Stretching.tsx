@@ -1,12 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
 import { saveStretchRound } from '../actions'
 import { Dialog } from '../Dialog'
+import { DoneMark } from '../Enso'
 import { StretchFigure } from '../StretchFigure'
 import { previewMs, type Clock } from '../body/motion'
 import { momentOf, motionOf, repeats, StretchStage } from '../StretchStage'
 import { formatClock, formatLongDate } from '../format'
-import { DrawnCheck } from '../motion'
-import { MIN_ROUND_SECONDS, STEPS, STRETCHES } from '../stretching'
+import { poseOf } from '../poses'
+import { stretchFigureFor } from '../stretchFigures'
+import { MIN_ROUND_SECONDS, type Step, type StretchPlan } from '../stretching'
 import { playTone, unlockTone } from '../tone'
 import { useAwake } from '../useAwake'
 
@@ -18,7 +20,7 @@ type Phase = 'prep' | 'hold'
  * berechnet, an dem die Phase endet. So stimmt sie auch, wenn das iPhone kurz stockt.
  */
 interface Run {
-  /** Abschnitt der Runde (Platz in STEPS). Steht er auf STEPS.length, ist die Runde zu Ende. */
+  /** Abschnitt der Runde (Platz in `steps`). Steht er dahinter, ist die Runde zu Ende. */
   index: number
   phase: Phase
   /** Läuft: Zeitpunkt, an dem die Phase endet. null = angehalten oder zu Ende */
@@ -32,28 +34,25 @@ interface Run {
 /** So oft schaut der Timer auf die Uhr, in Millisekunden */
 const TICK_MS = 200
 
-const phaseMs = (index: number, phase: Phase) =>
-  (phase === 'prep' ? STEPS[index].prep : STEPS[index].seconds) * 1000
+const phaseMs = (step: Step, phase: Phase) => (phase === 'prep' ? step.prep : step.seconds) * 1000
 
-const stepMs = (index: number) => phaseMs(index, 'prep') + phaseMs(index, 'hold')
-
-const TOTAL_MS = STEPS.reduce((sum, _, i) => sum + stepMs(i), 0)
+const stepMs = (step: Step) => phaseMs(step, 'prep') + phaseMs(step, 'hold')
 
 /** Anfang eines Abschnitts: Erst wird eingerichtet. Nach dem letzten ist die Runde zu Ende. */
-function begin(index: number, held: number[], now: number): Run {
-  if (index >= STEPS.length) return { index: STEPS.length, phase: 'prep', endsAt: null, left: 0, held }
-  return { index, phase: 'prep', endsAt: now + phaseMs(index, 'prep'), left: 0, held }
+function begin(steps: Step[], index: number, held: number[], now: number): Run {
+  if (index >= steps.length) return { index: steps.length, phase: 'prep', endsAt: null, left: 0, held }
+  return { index, phase: 'prep', endsAt: now + phaseMs(steps[index], 'prep'), left: 0, held }
 }
 
 const remaining = (run: Run, now: number) =>
   run.endsAt === null ? run.left : Math.max(0, run.endsAt - now)
 
 /** Wo die Uhr im laufenden Abschnitt steht. Danach richten sich Figur und Text. */
-function clockOf(run: Run, now: number): Clock {
-  const all = phaseMs(run.index, run.phase)
+function clockOf(step: Step, run: Run, now: number): Clock {
+  const all = phaseMs(step, run.phase)
   const passed = all - Math.min(all, remaining(run, now))
   if (run.phase === 'prep') return { prep: passed, hold: 0 }
-  return { prep: phaseMs(run.index, 'prep'), hold: Math.max(1, passed) }
+  return { prep: phaseMs(step, 'prep'), hold: Math.max(1, passed) }
 }
 
 /** true = Es wurde lange genug gedehnt, die Runde zählt. */
@@ -65,6 +64,7 @@ const shortClock = (seconds: number) =>
   `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`
 
 interface Props {
+  plan: StretchPlan
   onClose: () => void
 }
 
@@ -72,11 +72,13 @@ interface Props {
  * Die Dehnrunde mit Timer. Vor jedem Abschnitt bleibt kurz Zeit zum Einrichten, dann läuft
  * die Zeit und springt von selbst weiter. Gespeichert wird nur eine zu Ende gebrachte Runde.
  */
-export function Stretching({ onClose }: Props) {
+export function Stretching({ plan, onClose }: Props) {
+  const { steps, stretches } = plan
   const [run, setRun] = useState<Run>(() =>
     begin(
+      steps,
       0,
-      STEPS.map(() => 0),
+      steps.map(() => 0),
       Date.now(),
     ),
   )
@@ -100,7 +102,7 @@ export function Stretching({ onClose }: Props) {
     setNow(Date.now())
   }
 
-  const finished = run.index >= STEPS.length
+  const finished = run.index >= steps.length
   const running = run.endsAt !== null
   const total = run.held.reduce((sum, ms) => sum + ms, 0)
   const totalSeconds = Math.floor(total / 1000)
@@ -120,11 +122,11 @@ export function Stretching({ onClose }: Props) {
         setNow(t)
       } else if (r.phase === 'prep') {
         playTone('start')
-        change({ ...r, phase: 'hold', endsAt: t + phaseMs(r.index, 'hold') })
+        change({ ...r, phase: 'hold', endsAt: t + phaseMs(steps[r.index], 'hold') })
       } else {
-        const held = r.held.map((ms, i) => (i === r.index ? phaseMs(i, 'hold') : ms))
-        const next = begin(r.index + 1, held, t)
-        playTone(next.index >= STEPS.length && enough(held) ? 'done' : 'end')
+        const held = r.held.map((ms, i) => (i === r.index ? phaseMs(steps[i], 'hold') : ms))
+        const next = begin(steps, r.index + 1, held, t)
+        playTone(next.index >= steps.length && enough(held) ? 'done' : 'end')
         change(next)
       }
     }, TICK_MS)
@@ -138,7 +140,7 @@ export function Stretching({ onClose }: Props) {
 
   const resume = () => {
     const r = current.current
-    if (r.endsAt !== null || r.index >= STEPS.length) return
+    if (r.endsAt !== null || r.index >= steps.length) return
     // Der Tipp macht auch den Ton wieder bereit, falls er unterbrochen war.
     unlockTone()
     change({ ...r, endsAt: Date.now() + r.left })
@@ -161,7 +163,7 @@ export function Stretching({ onClose }: Props) {
       onClose()
       return
     }
-    saveStretchRound(totalSeconds).catch((error) => {
+    saveStretchRound(totalSeconds, plan.id).catch((error) => {
       console.error(error)
       setSaveFailed(true)
     })
@@ -169,14 +171,14 @@ export function Stretching({ onClose }: Props) {
 
   const skip = () => {
     const r = current.current
-    if (r.index >= STEPS.length) return
+    if (r.index >= steps.length) return
     unlockTone()
     const t = Date.now()
     // Was von diesem Abschnitt schon gedehnt ist, zählt mit.
-    const done = r.phase === 'hold' ? phaseMs(r.index, 'hold') - remaining(r, t) : 0
+    const done = r.phase === 'hold' ? phaseMs(steps[r.index], 'hold') - remaining(r, t) : 0
     const held = r.held.map((ms, i) => (i === r.index ? done : ms))
-    const next = begin(r.index + 1, held, t)
-    if (next.index >= STEPS.length && enough(held)) playTone('done')
+    const next = begin(steps, r.index + 1, held, t)
+    if (next.index >= steps.length && enough(held)) playTone('done')
     change(next)
   }
 
@@ -199,17 +201,15 @@ export function Stretching({ onClose }: Props) {
 
   if (finished) {
     if (!counts) return null
-    const rows = STRETCHES.map((stretch) => {
-      const ms = STEPS.reduce((sum, s, i) => (s.stretch === stretch ? sum + run.held[i] : sum), 0)
+    const rows = stretches.map((stretch) => {
+      const ms = steps.reduce((sum, s, i) => (s.stretch === stretch ? sum + run.held[i] : sum), 0)
       return { id: stretch.id, name: stretch.name, seconds: Math.floor(ms / 1000) }
     })
     return (
       <main className="wn wn-summary">
         <header className="wn-sum-head">
-          <div className="wn-sum-mark" aria-hidden="true">
-            <DrawnCheck size={30} />
-          </div>
-          <p className="wn-detail">Dehnen · {formatLongDate(now)}</p>
+          <DoneMark />
+          <p className="wn-detail">{plan.name} · {formatLongDate(now)}</p>
           <h1>Geschafft</h1>
           <p className="wn-sum-clock">{formatClock(total)}</p>
           <p className="wn-detail">Dehnzeit</p>
@@ -237,23 +237,24 @@ export function Stretching({ onClose }: Props) {
     )
   }
 
-  const step = STEPS[run.index]
-  const after = STEPS[run.index + 1]
+  const step = steps[run.index]
+  const after = steps[run.index + 1]
   const leftMs = remaining(run, now)
   const seconds = Math.ceil(leftMs / 1000)
   const prep = run.phase === 'prep'
 
   // Wie weit die ganze Runde ist, mit Einrichten.
-  const before = STEPS.reduce((sum, _, i) => (i < run.index ? sum + stepMs(i) : sum), 0)
-  const elapsed = before + (prep ? phaseMs(run.index, 'prep') : stepMs(run.index)) - leftMs
+  const totalMs = steps.reduce((sum, one) => sum + stepMs(one), 0)
+  const before = steps.slice(0, run.index).reduce((sum, one) => sum + stepMs(one), 0)
+  const elapsed = before + (prep ? phaseMs(step, 'prep') : stepMs(step)) - leftMs
   // Gerundet wie auf der Startseite („rund 8 Minuten"), am Ende bleibt es bei 1.
-  const restMinutes = Math.max(1, Math.round((TOTAL_MS - elapsed) / 60000))
+  const restMinutes = Math.max(1, Math.round((totalMs - elapsed) / 60000))
 
   // Der Text hängt nur an der Uhr. So stimmt er auch, wenn die Figur noch lädt.
-  const motion = motionOf(run.index)
-  const clock = clockOf(run, now)
+  const motion = motionOf(step)
+  const clock = clockOf(step, run, now)
   const texts = motion.texts(step.second)
-  const text = texts[part ?? momentOf(run.index, clock).part]
+  const text = texts[part ?? momentOf(step, clock).part]
   const showing = prep && step.preview && !flat && clock.prep < previewMs(motion)
 
   const phaseText = !running ? 'Pause' : showing ? 'So geht’s' : prep ? 'Bereit machen' : 'Dehnen'
@@ -264,33 +265,46 @@ export function Stretching({ onClose }: Props) {
       : `Danach: ${after.stretch.name}`
 
   // Erst wenn die Figur in der Dehnung ist, gibt es etwas noch einmal zu zeigen.
-  const repeatable = !flat && !repeats(run.index)
+  const repeatable = !flat && !repeats(step)
   const canRepeat = clock.hold > motion.settled
 
   return (
     <main className="wn wn-stretch">
       <header className="wn-st-head">
         <div>
-          <p className="wn-wk-plan">Dehnen</p>
+          <p className="wn-wk-plan">{plan.name}</p>
           <p className="wn-detail">
-            Übung {step.number} von {STRETCHES.length}
+            Übung {step.number} von {stretches.length}
           </p>
         </div>
         <p className="wn-detail">Noch {restMinutes} Min.</p>
         <div className="wn-wk-progress" aria-hidden="true">
-          <span style={{ transform: `scaleX(${Math.min(1, elapsed / TOTAL_MS)})` }} />
+          <span style={{ transform: `scaleX(${Math.min(1, elapsed / totalMs)})` }} />
         </div>
       </header>
 
       <div className="wn-st-body wn-st-show">
         {flat ? (
           // Mit jedem Abschnitt neu: Die Figur beginnt wieder in der lockeren Haltung.
-          <StretchFigure key={run.index} id={step.stretch.id} running={running} second={step.second} />
+          stretchFigureFor(step.stretch.id) ? (
+            <StretchFigure key={run.index} id={step.stretch.id} running={running} second={step.second} />
+          ) : (
+            <img
+              className="wn-st-sketch"
+              src={poseOf(step.stretch.id)}
+              alt=""
+              style={step.second ? { transform: 'scaleX(-1)' } : undefined}
+            />
+          )
         ) : (
           <StretchStage
+            steps={steps}
             index={run.index}
             running={running}
-            clock={() => clockOf(current.current, Date.now())}
+            clock={() => {
+              const r = current.current
+              return clockOf(steps[Math.min(r.index, steps.length - 1)], r, Date.now())
+            }}
             again={again}
             onPart={setPart}
             onFail={() => setFlat(true)}

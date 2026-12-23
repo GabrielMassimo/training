@@ -24,7 +24,7 @@ export interface CatalogItem {
   id: string
   name: string
   area: Area
-  /** kg = Gewicht, reps = Wiederholungen (Übungen mit dem eigenen Körpergewicht) */
+  /** kg = Gewicht, reps = Wiederholungen (Übungen mit dem eigenen Körpergewicht), sec = Sekunden (gehalten) */
   unit: Unit
   /** Schrittweite für Plus/Minus */
   step: number
@@ -256,6 +256,198 @@ const more: CatalogItem[] = [
       'Schulterblätter auf die Bankkante legen',
       'Füße so stellen, dass die Unterschenkel oben senkrecht stehen',
       'Oben den Po anspannen, kein Hohlkreuz',
+    ],
+  },
+  {
+    id: 'kurzhanteldruecken',
+    name: 'Kurzhanteldrücken',
+    area: 'chest',
+    unit: 'kg',
+    step: 1,
+    tips: [
+      'Schulterblätter zusammen, Füße fest am Boden',
+      'Hanteln auf Brusthöhe senken, Unterarme bleiben senkrecht',
+      'Nach oben zusammenführen, ohne sie anzuschlagen',
+    ],
+  },
+  {
+    id: 'fliegende-kabel',
+    name: 'Fliegende am Kabel',
+    area: 'chest',
+    unit: 'kg',
+    step: 2.5,
+    tips: [
+      'Leichte Schrittstellung, Oberkörper etwas nach vorn',
+      'Ellenbogen leicht gebeugt, der Winkel bleibt gleich',
+      'Hände vor der Brust zusammenführen, langsam zurück',
+    ],
+  },
+  {
+    id: 'langhantelrudern',
+    name: 'Langhantelrudern',
+    area: 'back',
+    unit: 'kg',
+    step: 2.5,
+    tips: [
+      'Aus der Hüfte vorbeugen, Rücken gerade',
+      'Stange zum Bauchnabel ziehen',
+      'Oberkörper bleibt ruhig, ohne Schwung',
+    ],
+  },
+  {
+    id: 'latzug-eng',
+    name: 'Latzug eng',
+    area: 'back',
+    unit: 'kg',
+    step: 2.5,
+    tips: [
+      'Handflächen zueinander, Brust heraus',
+      'Griff zur oberen Brust ziehen, Ellenbogen nah am Körper',
+      'Oben die Arme fast strecken, Schultern unten lassen',
+    ],
+  },
+  {
+    id: 'ueberzuege-kabel',
+    name: 'Überzüge am Kabel',
+    area: 'back',
+    unit: 'kg',
+    step: 2.5,
+    tips: [
+      'Leicht vorbeugen, Arme fast gestreckt',
+      'Stange im Bogen bis zu den Oberschenkeln führen',
+      'Aus dem Rücken ziehen, nicht aus den Armen',
+    ],
+  },
+  {
+    id: 'schulterpresse',
+    name: 'Schulterpresse',
+    area: 'shoulders',
+    unit: 'kg',
+    step: 2.5,
+    tips: [
+      'Sitz so einstellen, dass die Griffe auf Ohrhöhe sind',
+      'Rücken bleibt am Polster',
+      'Oben nicht ganz durchstrecken',
+    ],
+  },
+  {
+    id: 'schulterheben',
+    name: 'Schulterheben',
+    area: 'shoulders',
+    unit: 'kg',
+    step: 2.5,
+    tips: [
+      'Arme hängen lang, Hanteln neben dem Körper',
+      'Schultern gerade nach oben ziehen, nicht kreisen',
+      'Oben kurz halten, langsam senken',
+    ],
+  },
+  {
+    id: 'scottcurls',
+    name: 'Scottcurls',
+    area: 'arms',
+    unit: 'kg',
+    step: 1,
+    tips: [
+      'Oberarme liegen ganz auf dem Polster',
+      'Langsam senken, unten nicht ganz durchstrecken',
+      'Handgelenke bleiben gerade',
+    ],
+  },
+  {
+    id: 'trizeps-ueberkopf',
+    name: 'Trizepsdrücken über Kopf',
+    area: 'arms',
+    unit: 'kg',
+    step: 1,
+    tips: [
+      'Ellenbogen zeigen nach vorn und bleiben ruhig',
+      'Hantel hinter dem Kopf senken',
+      'Bauch anspannen, kein Hohlkreuz',
+    ],
+  },
+  {
+    id: 'crunches-kabel',
+    name: 'Crunches am Kabel',
+    area: 'core',
+    unit: 'kg',
+    step: 2.5,
+    tips: [
+      'Vor dem Kabel knien, Seil neben dem Kopf halten',
+      'Aus dem Bauch einrollen, die Hüfte bleibt ruhig',
+      'Beim Einrollen ausatmen, langsam zurück',
+    ],
+  },
+  {
+    id: 'russischer-twist',
+    name: 'Russischer Twist',
+    area: 'core',
+    unit: 'reps',
+    step: 1,
+    tips: [
+      'Oberkörper leicht zurücklehnen, Rücken gerade',
+      'Schultern mitdrehen, nicht nur die Arme',
+      'Langsam von Seite zu Seite, jede Seite zählt einzeln',
+    ],
+  },
+  {
+    id: 'unterarmstuetz',
+    name: 'Unterarmstütz',
+    area: 'core',
+    unit: 'sec',
+    step: 5,
+    tips: [
+      'Ellenbogen unter den Schultern',
+      'Kopf, Rücken und Beine bilden eine Linie',
+      'Bauch und Po fest, ruhig weiteratmen',
+    ],
+  },
+  {
+    id: 'seitstuetz',
+    name: 'Seitstütz',
+    area: 'core',
+    unit: 'sec',
+    step: 5,
+    tips: [
+      'Ellenbogen unter der Schulter',
+      'Hüfte oben halten, der Körper bildet eine Linie',
+      'Beide Seiten gleich lang halten',
+    ],
+  },
+  {
+    id: 'hackenschmidt',
+    name: 'Hackenschmidt-Kniebeugen',
+    area: 'legs',
+    unit: 'kg',
+    step: 5,
+    tips: [
+      'Rücken und Becken bleiben am Polster',
+      'Füße schulterbreit, ganze Sohle belasten',
+      'Knie zeigen in Richtung der Fußspitzen',
+    ],
+  },
+  {
+    id: 'bulgarische-kniebeugen',
+    name: 'Bulgarische Kniebeugen',
+    area: 'legs',
+    unit: 'kg',
+    step: 1,
+    tips: [
+      'Hinteren Fuß auf die Bank legen',
+      'Vorderer Fuß so weit vorn, dass die Ferse am Boden bleibt',
+      'Senkrecht nach unten, Oberkörper leicht nach vorn',
+    ],
+  },
+  {
+    id: 'rumaenisches-kreuzheben',
+    name: 'Rumänisches Kreuzheben',
+    area: 'legs',
+    unit: 'kg',
+    step: 2.5,
+    tips: [
+      'Knie leicht gebeugt lassen, Hüfte nach hinten schieben',
+      'Stange nah an den Beinen führen, Rücken gerade',
+      'Nur so tief, wie der Rücken gerade bleibt',
     ],
   },
 ]
