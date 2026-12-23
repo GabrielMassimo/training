@@ -359,11 +359,11 @@ const more: CatalogItem[] = [
     name: 'Trizepsdrücken über Kopf',
     area: 'arms',
     unit: 'kg',
-    step: 1,
+    step: 2.5,
     tips: [
-      'Ellenbogen zeigen nach vorn und bleiben ruhig',
-      'Hantel hinter dem Kopf senken',
-      'Bauch anspannen, kein Hohlkreuz',
+      'Rücken zum Kabelturm, Schrittstellung, Bauch fest',
+      'Oberarme bleiben neben dem Kopf stehen',
+      'Seil hinter dem Kopf senken, Arme nach oben strecken',
     ],
   },
   {
