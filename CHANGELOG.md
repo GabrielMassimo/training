@@ -7,6 +7,8 @@ Alle spürbaren Änderungen an der App, die neuesten oben.
 - Atmen: „Beenden" fragt jetzt kurz nach, weil es die Punkte für den Baum nur für eine ganze Übung gibt. Solange die Frage offen ist, hält die Übung an, danach geht sie an derselben Stelle weiter. Vor dem ersten Atemzug schließt sie wie bisher gleich.
 - Atmen: Beim Halten steht die große Welle nicht mehr einfach da. Ihr Schaum rollt fortlaufend über den Kamm nach vorn und fällt, und davor laufen kleinere Wellen eine nach der anderen durch.
 - Startseite: Jede Zeile hat links eine kleine Zeichnung, an der man sie sofort erkennt: Schrägbank, Beinpresse, eine Dehnung, ein ruhig atmender Mensch und die Waage. Die Fotos sind geblieben, das von der zweiten Einheit sitzt jetzt rechts.
+- Übung hinzufügen: Die Körperbereiche liegen jetzt nebeneinander. Du wischst von der Brust zum Rücken, zu den Schultern und so weiter, oder tippst oben auf den Namen. Jeder Bereich beginnt oben, statt dass man durch eine lange Liste scrollt.
+- Übung hinzufügen: Früher entfernte Übungen stehen jetzt an ihrem Platz im Bereich, mit „Früher dabei“ und dem letzten Gewicht. „Eigene Übung“ steht oben rechts, selbst angelegte Übungen haben einen eigenen Bereich ganz rechts.
 
 ## 2026-12-24, nachmittags
 

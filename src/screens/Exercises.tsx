@@ -15,14 +15,16 @@ import { Dialog } from '../Dialog'
 import { ExerciseFigure } from '../ExerciseFigure'
 import { formatAmount } from '../format'
 import { mainMuscles } from '../muscles'
+import { Pages, type PageItem } from '../Pages'
 import { arrowStep, useReorder } from '../useReorder'
 
 /** Was im Bereich "Übungen" geöffnet ist. null = die Übersicht. */
 export type ExercisesDetail =
   | null
   | { kind: 'edit'; id: string }
-  | { kind: 'add'; workout: WorkoutId }
-  | { kind: 'new'; workout: WorkoutId }
+  /** page: welcher Körperbereich beim Hinzufügen offen ist. Fehlt er, ist es der erste. */
+  | { kind: 'add'; workout: WorkoutId; page?: string }
+  | { kind: 'new'; workout: WorkoutId; page?: string }
 
 interface Props {
   detail: ExercisesDetail
@@ -43,7 +45,7 @@ export function Exercises({ detail, onSelect }: Props) {
       <ExerciseForm
         workout={detail.workout}
         backLabel="Hinzufügen"
-        onBack={() => onSelect({ kind: 'add', workout: detail.workout })}
+        onBack={() => onSelect({ kind: 'add', workout: detail.workout, page: detail.page })}
         onSaved={home}
       />
     )
@@ -55,7 +57,8 @@ export function Exercises({ detail, onSelect }: Props) {
         all={all}
         workout={detail.workout}
         onBack={home}
-        onNew={() => onSelect({ kind: 'new', workout: detail.workout })}
+        start={detail.page}
+        onNew={(page) => onSelect({ kind: 'new', workout: detail.workout, page })}
       />
     )
   }
@@ -250,110 +253,99 @@ function RemoveDialog({
 interface AddProps {
   all: Exercise[]
   workout: WorkoutId
+  start?: string
   onBack: () => void
-  onNew: () => void
+  onNew: (page: string) => void
 }
 
-/** Grundrepertoire zum Aufnehmen ins Workout, dazu früher entfernte Übungen und die eigene Übung. */
-function AddExercise({ all, workout, onBack, onNew }: AddProps) {
+/** Alle Übungen des Repertoires. Was sonst an Übungen da ist, hat der Nutzer selbst angelegt. */
+const KNOWN = new Set(CATALOG.map((item) => item.id))
+
+/**
+ * Übung ins Workout aufnehmen: Die Körperbereiche liegen nebeneinander, man wischt von einem zum
+ * nächsten. Früher entfernte Übungen stehen an ihrem Platz im Bereich, eigene auf einer Seite für sich.
+ */
+function AddExercise({ all, workout, start, onBack, onNew }: AddProps) {
   const byId = new Map(all.map((e) => [e.id, e]))
-  const removed = all
-    .filter((e) => !isActive(e))
+  const own = all
+    .filter((e) => !KNOWN.has(e.id))
     .sort((a, b) => a.name.localeCompare(b.name, 'de'))
-  // Entfernte Übungen stehen oben unter "Früher dabei" und nicht noch einmal im Repertoire.
-  const gone = new Set(removed.map((e) => e.id))
-  const groups = AREA_ORDER[workout]
-    .map((area) => ({
-      area,
-      items: CATALOG.filter((item) => item.area === area && !gone.has(item.id)),
-    }))
-    .filter((group) => group.items.length > 0)
+
+  const row = (id: string, name: string, about: string, add: () => void) => {
+    const existing = byId.get(id)
+    const active = existing !== undefined && isActive(existing)
+    const shown = existing?.name ?? name
+    return (
+      <li key={id} className="wn-xrow">
+        <div className="wn-xrow__main">
+          <ExerciseFigure id={id} size={40} placeholder />
+          <span className="wn-copy">
+            <span className="wn-name wn-name--plain">{shown}</span>
+            <span className="wn-detail">
+              {active
+                ? `Schon dabei · ${WORKOUT_NAMES[existing.workout]}`
+                : existing
+                  ? `Früher dabei · ${lastValue(existing)}`
+                  : about}
+            </span>
+          </span>
+        </div>
+        {!active && (
+          <button
+            type="button"
+            className="wn-icon"
+            onClick={() => (existing ? restoreExercise(id, workout) : add())}
+            aria-label={existing ? `${shown} wieder aufnehmen` : `${shown} hinzufügen`}
+          >
+            <Plus size={26} strokeWidth={1.5} aria-hidden="true" />
+          </button>
+        )}
+      </li>
+    )
+  }
+
+  const pages: PageItem[] = AREA_ORDER[workout].map((area) => ({
+    id: area,
+    name: AREA_NAMES[area],
+    content: (
+      <ul className="wn-list">
+        {CATALOG.filter((item) => item.area === area).map((item) => {
+          const how = { kg: '', reps: ' · nach Wiederholungen', sec: ' · nach Zeit' }[item.unit]
+          return row(item.id, item.name, mainMuscles(item.id) + how, () => addFromCatalog(item, workout))
+        })}
+      </ul>
+    ),
+  }))
+  if (own.length > 0) {
+    pages.push({
+      id: 'own',
+      name: 'Eigene',
+      content: <ul className="wn-list">{own.map((e) => row(e.id, e.name, '', () => {}))}</ul>,
+    })
+  }
+
+  const [chosen, setOpen] = useState(start)
+  const open = pages.find((page) => page.id === chosen)?.id ?? pages[0].id
 
   return (
-    <main className="wn wn-page">
-      <button type="button" className="wn-back" onClick={onBack}>
-        <ChevronLeft size={24} strokeWidth={1.5} aria-hidden="true" />
-        Übungen
-      </button>
+    <main className="wn wn-page wn-pick">
+      <div className="wn-pick__top">
+        <button type="button" className="wn-back" onClick={onBack}>
+          <ChevronLeft size={24} strokeWidth={1.5} aria-hidden="true" />
+          Übungen
+        </button>
+        <button type="button" className="wn-pick__own" onClick={() => onNew(open)} aria-label="Eigene Übung anlegen">
+          Eigene Übung
+          <Plus size={22} strokeWidth={1.5} aria-hidden="true" />
+        </button>
+      </div>
 
       <header className="wn-page-head">
         <p className="wn-detail">{WORKOUT_NAMES[workout]}</p>
         <h1 className="wn-title wn-title--detail">Übung hinzufügen</h1>
       </header>
 
-      <button type="button" className="wn-xown" onClick={onNew} aria-label="Eigene Übung anlegen">
-        <span className="wn-label">Eigene Übung</span>
-        <Plus size={26} strokeWidth={1.5} aria-hidden="true" />
-      </button>
-
-      {removed.length > 0 && (
-        <section className="wn-group">
-          <h2 className="wn-label">Früher dabei</h2>
-          <ul className="wn-list">
-            {removed.map((exercise) => (
-              <li key={exercise.id} className="wn-xrow">
-                <div className="wn-xrow__main">
-                  <ExerciseFigure id={exercise.id} size={40} placeholder />
-                  <span className="wn-copy">
-                    <span className="wn-name wn-name--plain">{exercise.name}</span>
-                    <span className="wn-detail">{lastValue(exercise)}</span>
-                  </span>
-                </div>
-                <button
-                  type="button"
-                  className="wn-icon"
-                  onClick={() => restoreExercise(exercise.id, workout)}
-                  aria-label={`${exercise.name} wieder aufnehmen`}
-                >
-                  <Plus size={26} strokeWidth={1.5} aria-hidden="true" />
-                </button>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-
-      {groups.map(({ area, items }) => (
-        <section key={area} className="wn-group">
-          <h2 className="wn-label">{AREA_NAMES[area]}</h2>
-          <ul className="wn-list">
-            {items.map((item) => {
-              const existing = byId.get(item.id)
-              return (
-                <li key={item.id} className="wn-xrow">
-                  <div className="wn-xrow__main">
-                    <ExerciseFigure id={item.id} size={40} placeholder />
-                    <span className="wn-copy">
-                      <span className="wn-name wn-name--plain">{item.name}</span>
-                      {existing ? (
-                        <span className="wn-detail">
-                          Schon dabei · {WORKOUT_NAMES[existing.workout]}
-                        </span>
-                      ) : (
-                        <span className="wn-detail">
-                          {mainMuscles(item.id)}
-                          {item.unit === 'reps' && ' · nach Wiederholungen'}
-                          {item.unit === 'sec' && ' · nach Zeit'}
-                        </span>
-                      )}
-                    </span>
-                  </div>
-                  {!existing && (
-                    <button
-                      type="button"
-                      className="wn-icon"
-                      onClick={() => addFromCatalog(item, workout)}
-                      aria-label={`${item.name} hinzufügen`}
-                    >
-                      <Plus size={26} strokeWidth={1.5} aria-hidden="true" />
-                    </button>
-                  )}
-                </li>
-              )
-            })}
-          </ul>
-        </section>
-      ))}
+      <Pages label="Körperbereiche" pages={pages} open={open} onOpen={setOpen} />
     </main>
   )
 }

@@ -3901,12 +3901,117 @@ body:has(.wn.is-night) {
   font-size: 1.06rem;
 }
 
-/* „Eigene Übung" über dem Repertoire */
-.wn .wn-xown {
-  width: 100%;
-  min-height: 56px;
-  padding-right: 9px;
+/*
+ * Übung hinzufügen: Kopf und Körperbereiche bleiben stehen, darunter scrollt jeder Bereich für sich.
+ * Reicht die Höhe dafür nicht (große Schrift, Querformat), scrollt zusätzlich die Seite.
+ */
+.wn-page.wn-pick {
+  height: 100dvh;
+  padding-bottom: 0;
+}
+
+.wn-pick .wn-page-head {
+  margin-bottom: 8px;
+}
+
+.wn-pick__top {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  column-gap: 12px;
+  margin: -10px 0 14px;
+}
+
+.wn .wn-pick__top .wn-back {
+  margin: 0 0 0 -7px;
+}
+
+.wn .wn-pick__own {
+  gap: 7px;
+  /* Das Plus steht über denen der Liste. */
+  margin-right: 11px;
+  font-size: 1.06rem;
+}
+
+/* Seiten nebeneinander zum Wischen, darüber ihre Namen (src/Pages.tsx) */
+.wn-pages {
+  flex: 1 0 280px;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  margin-inline: calc(var(--wn-gap) * -1);
+}
+
+.wn-pages__tabs,
+.wn-pages__row {
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+
+.wn-pages__tabs::-webkit-scrollbar,
+.wn-pages__row::-webkit-scrollbar {
+  display: none;
+}
+
+.wn-pages__tabs {
+  position: relative;
+  flex: none;
+  display: flex;
+  /* So eng, dass bei 402 px Breite rechts der Anfang des nächsten Namens zu sehen ist: Dort geht es weiter. */
+  gap: 14px;
+  padding-inline: var(--wn-gap);
   border-bottom: 1px solid var(--wn-stroke);
+}
+
+.wn .wn-pages__tabs button {
+  flex: none;
+  min-height: 48px;
+  color: var(--wn-muted);
+  font-family: var(--wn-serif);
+  font-size: 1.375rem;
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+  transition: color 0.2s ease-out;
+}
+
+.wn .wn-pages__tabs button[aria-selected='true'] {
+  color: var(--wn-espresso);
+}
+
+.wn .wn-pages__tabs button:focus-visible {
+  outline-offset: -3px;
+}
+
+/* Der Strich ist 1 px breit und wird auf die Breite des Namens gezogen. */
+.wn-pages__mark {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 1px;
+  height: 3px;
+  background: var(--wn-espresso);
+  transform-origin: 0 50%;
+  pointer-events: none;
+}
+
+.wn-pages__row {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  overflow-y: hidden;
+  scroll-snap-type: x mandatory;
+}
+
+.wn-pages__page {
+  flex: 0 0 100%;
+  min-width: 0;
+  padding: 0 var(--wn-gap) calc(var(--tabbar-h) + var(--wn-bottom) + 28px);
+  overflow-y: auto;
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
 }
 
 /* Formular einer Übung */
@@ -4093,6 +4198,10 @@ body:has(.wn.is-night) {
 
 /* Sehr schmale Displays: engerer Rand, etwas kleinere Schrift */
 @media (max-width: 354px) {
+  .wn-pick {
+    --wn-gap: 14px;
+  }
+
   .wn-page,
   .wn-workout,
   .wn-summary,
