@@ -4,6 +4,7 @@ import { startOfDay } from './format'
 import { Hills } from './Hills'
 import { DrawnCheck } from './motion'
 import { breathedToday } from './queries'
+import sign from './images/zeichen/atmen.webp'
 
 interface Props {
   onOpen: () => void
@@ -18,6 +19,7 @@ export function BreathRow({ onOpen }: Props) {
   return (
     <div className="wn-weight">
       <Hills place="breath" />
+      <img className="wn-sign" src={sign} alt="" />
       <div className="wn-copy">
         <h2 className="wn-label">Atmen</h2>
         <p className="wn-detail">
@@ -26,8 +28,8 @@ export function BreathRow({ onOpen }: Props) {
               <DrawnCheck className="wn-ok" size={17} strokeWidth={2} /> Heute geatmet
             </>
           ) : (
-            // Vor dem Punkt ein geschütztes Leerzeichen, wie in den anderen Zeilen
-            `${BREATHS.length} Übungen\u00a0· ${Math.min(...minutes)} bis ${Math.max(...minutes)} Minuten`
+            // Bricht die Angabe um, dann nur hinter dem Punkt
+            `${BREATHS.length}\u00a0Übungen\u00a0· ${Math.min(...minutes)}\u00a0bis\u00a0${Math.max(...minutes)} Minuten`
           )}
         </p>
       </div>

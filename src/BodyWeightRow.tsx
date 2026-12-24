@@ -7,6 +7,7 @@ import { loadBodyWeights, WEIGH_EVERY_DAYS } from './queries'
 import { daysSince, formatKg, formatLastTime, parseBodyKg } from './format'
 import { Hills } from './Hills'
 import { WeightInput } from './WeightInput'
+import sign from './images/zeichen/gewicht.webp'
 
 /** Schrittweite von Plus und Minus in kg */
 const STEP = 0.1
@@ -71,17 +72,17 @@ export function BodyWeightRow() {
     setOpen(false)
   }
 
-  // Vor dem Punkt steht ein geschütztes Leerzeichen: Bricht die Angabe um, beginnt die zweite
-  // Zeile nicht mit dem Punkt.
-  const lastText = last ? `${formatKg(last.weight)} kg\u00a0· ${formatLastTime(last.measuredAt, now)}` : null
+  // Mit geschützten Leerzeichen bricht die Angabe nur hinter dem Punkt um.
+  const lastText = last ? `${formatKg(last.weight)}\u00a0kg\u00a0· ${formatLastTime(last.measuredAt, now).replaceAll(' ', '\u00a0')}` : null
 
   return (
     <div className="wn-weight">
       <Hills place="weight" />
+      <img className="wn-sign" src={sign} alt="" />
       <div className="wn-copy">
-        <h2 className="wn-label">Körpergewicht</h2>
+        <h2 className="wn-label">Körper&shy;gewicht</h2>
         <p className="wn-detail">{lastText ?? 'Noch nicht eingetragen'}</p>
-        {due && last && <p className="wn-detail">Wieder Zeit zum Wiegen</p>}
+        {due && last && <p className="wn-detail">Zeit zum Wiegen</p>}
       </div>
       <button
         type="button"

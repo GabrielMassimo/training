@@ -994,20 +994,35 @@
 .wn .wn-other {
   width: 100%;
   padding: 15px 0 13px;
-  gap: clamp(10px, 4.6cqi, 19px);
+  gap: 12px;
   border-bottom: 1px solid var(--wn-stroke);
 }
 
 .wn-other img {
   display: block;
-  width: 34%;
-  max-width: 134px;
+  width: 27%;
+  max-width: 116px;
   aspect-ratio: 1.59;
   object-fit: cover;
   border-radius: var(--wn-radius);
   /* Solange das Foto lädt oder falls es ausfällt, steht dort eine ruhige Fläche. */
   background: var(--wn-track);
 }
+
+/*
+ * Die Zeichnung vor jeder Zeile zeigt, worum es geht: Übungsfigur, Dehnen, Atmen, Waage. Alle stehen in
+ * derselben Spalte und sind gleich breit.
+ */
+.wn-sign {
+  --figure-wide: 100%;
+  --figure-high: 100%;
+  flex: none;
+  display: block;
+  width: 76px;
+  height: 62px;
+  object-fit: contain;
+}
+
 
 .wn-copy {
   flex: 1;
@@ -1087,7 +1102,7 @@
   min-height: 61px;
   padding-block: 9px;
   flex-wrap: wrap;
-  column-gap: 10px;
+  column-gap: 12px;
 }
 
 /*
@@ -1200,14 +1215,28 @@
 .wn-next__name {
   position: relative;
   display: flex;
-  flex-wrap: wrap;
   align-items: flex-end;
-  align-content: flex-end;
-  justify-content: space-between;
-  column-gap: 12px;
+  gap: 13px;
   min-height: 110px;
-  padding: 0 16px 9px;
-  background: linear-gradient(transparent 20%, rgb(var(--wn-shade) / 0.72));
+  padding: 12px 16px 12px 12px;
+  background: linear-gradient(90deg, rgb(var(--wn-shade) / 0.5), transparent 78%), linear-gradient(transparent 10%, rgb(var(--wn-shade) / 0.66));
+}
+
+/* Dieselbe Zeichnung wie vor den Zeilen darunter, auf einem Stück Papier, damit man sie vor dem Foto gut sieht */
+.wn-next__sign {
+  --figure-wide: 72px;
+  --figure-high: 60px;
+  flex: none;
+  display: block;
+  padding: 5px 4px;
+  background: var(--wn-cream);
+  border-radius: 8px;
+}
+
+.wn-next__copy {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
 }
 
 .wn-next__name b {
@@ -1299,6 +1328,38 @@
   padding-top: 44px;
 }
 
+/* Auf schmalen Displays oder mit großer Schrift braucht der Text den Platz, erst teilweise, dann ganz. */
+@container (max-width: 21.5rem) {
+  .wn-sign {
+    width: 56px;
+    height: 46px;
+  }
+
+  .wn-home .wn-other img {
+    width: 22%;
+  }
+
+  .wn-home .wn-weight {
+    column-gap: 8px;
+  }
+
+  .wn-home .wn-weight button {
+    padding-inline: 11px;
+  }
+
+  .wn-home .wn-weight button svg {
+    display: none;
+  }
+}
+
+@container (max-width: 18.5rem) {
+  .wn-weight .wn-sign,
+  .wn-next__sign,
+  .wn-home .wn-other img {
+    display: none;
+  }
+}
+
 /* Auf dem Dunst braucht das offene Segment eine Spur mehr Ton. */
 .wn-home .wn-track span:not(.is-on) {
   background: var(--wn-sage-open);
@@ -1324,10 +1385,6 @@
 
   .wn .wn-label {
     font-size: 1.315rem;
-  }
-
-  .wn-other img {
-    width: 28%;
   }
 
   .wn .wn-primary {

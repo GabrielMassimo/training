@@ -10,6 +10,7 @@ import { loadStreak } from '../streak'
 import { photoOf } from '../studio-photos'
 import { BodyWeightRow } from '../BodyWeightRow'
 import { BreathRow } from '../BreathRow'
+import { ExerciseFigure } from '../ExerciseFigure'
 import { Hills } from '../Hills'
 import type { Breath } from '../breathing'
 import type { StretchPlan } from '../stretching'
@@ -25,6 +26,9 @@ import { TreeView } from '../TreeView'
 /** So hoch über dem unteren Rand der Terrasse beginnt der helle Stein und nachts, wo er dunkel ist, die Seite */
 const STONE_HIGH = 139
 const FOOT_HIGH = 40
+
+/** Die Zeichnung zu jeder Einheit: eine Übung, die dafür steht */
+const SIGN: Record<WorkoutId, string> = { upper: 'schraegbankdruecken', lower: 'beinpresse' }
 
 const countText = (n: number) => (n === 1 ? '1 Übung' : `${n} Übungen`)
 
@@ -120,8 +124,13 @@ export function Home({
             {/* Das Foto ist nur Stimmung. Alle Angaben stehen als Text darüber. */}
             <img src={photoOf(next, daytime)} alt="" />
             <span className="wn-next__name">
-              <b>{WORKOUT_NAMES[next]}</b>
-              <span>{countText(counts[next])}</span>
+              <span className="wn-next__sign">
+                <ExerciseFigure id={SIGN[next]} size={62} wide={76} />
+              </span>
+              <span className="wn-next__copy">
+                <b>{WORKOUT_NAMES[next]}</b>
+                <span>{countText(counts[next])}</span>
+              </span>
             </span>
             <span className="wn-next__go">
               Training starten
@@ -147,11 +156,15 @@ export function Home({
             aria-label={`${WORKOUT_NAMES[other]} starten, ${countText(counts[other])}`}
           >
             <Hills place="other" />
-            <img src={photoOf(other, daytime)} alt="" />
+            <span className="wn-sign">
+              <ExerciseFigure id={SIGN[other]} size={62} wide={76} />
+            </span>
             <span className="wn-copy">
-              <span className="wn-label">{WORKOUT_NAMES[other]}</span>
+              {/* Wird es eng, trennt sich das Wort an der richtigen Stelle. */}
+              <span className="wn-label">{WORKOUT_NAMES[other].replace('körper', '\u00adkörper')}</span>
               <span>{countText(counts[other])}</span>
             </span>
+            <img src={photoOf(other, daytime)} alt="" />
             <svg
               width="16"
               height="22"

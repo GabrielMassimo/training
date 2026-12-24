@@ -4,6 +4,7 @@ import { Hills } from './Hills'
 import { DrawnCheck } from './motion'
 import { loadLastStretch, loadToday } from './queries'
 import { PLANS } from './stretching'
+import sign from './images/zeichen/dehnen.webp'
 
 interface Props {
   onOpen: () => void
@@ -39,6 +40,7 @@ export function StretchRow({ onOpen }: Props) {
   return (
     <div className="wn-weight">
       <Hills place="stretch" />
+      <img className="wn-sign" src={sign} alt="" />
       <div className="wn-copy">
         <h2 className="wn-label">Dehnen</h2>
         <p className="wn-detail">
