@@ -424,7 +424,11 @@ function Round({
   useEffect(() => {
     const hide = () => {
       if (document.visibilityState === 'hidden') pause()
-      else repaint()
+      else {
+        // Im Hintergrund kann das iPhone die Zeichenflächen geleert haben, ohne es zu melden.
+        wave.current?.refresh()
+        repaint()
+      }
     }
     document.addEventListener('visibilitychange', hide)
     return () => document.removeEventListener('visibilitychange', hide)

@@ -143,12 +143,17 @@ export function RestBar({ rest, onShift, onStop }: Props) {
       rang = true
       if (now - rest.endsAt > OVER_MS) stop.current()
     }
+    // Wer während der Pause in einer anderen App war, bekommt den Ton am Ende trotzdem.
+    const back = () => {
+      if (!document.hidden && Date.now() < rest.endsAt) unlockTone()
+      tick()
+    }
     tick()
     const id = window.setInterval(tick, 100)
-    document.addEventListener('visibilitychange', tick)
+    document.addEventListener('visibilitychange', back)
     return () => {
       window.clearInterval(id)
-      document.removeEventListener('visibilitychange', tick)
+      document.removeEventListener('visibilitychange', back)
     }
   }, [rest.startedAt, rest.endsAt])
 

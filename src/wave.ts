@@ -37,6 +37,8 @@ export interface Wave {
   draw: (state: WaveState) => void
   /** Zeichnet ab jetzt gröber, für langsame Geräte. false = gröber geht es nicht. */
   coarser: () => boolean
+  /** Druckt beim nächsten Bild alles neu, falls das Gerät die Zeichenflächen im Hintergrund geleert hat. */
+  refresh: () => void
 }
 
 type Point = [number, number]
@@ -487,9 +489,10 @@ export function createWave(canvas: HTMLCanvasElement, daytime: Daytime): Wave | 
   let before: HTMLCanvasElement | null = null, was = -1
 
   // Hat das Gerät die Zeichenfläche verworfen, sind auch die vorbereiteten Blätter leer. Dann alles neu drucken.
-  canvas.addEventListener('contextrestored', () => {
+  const refresh = () => {
     W = 0
-  })
+  }
+  canvas.addEventListener('contextrestored', refresh)
 
   function layout() {
     const w = canvas.clientWidth || canvas.width, h = canvas.clientHeight || canvas.height
@@ -1187,6 +1190,7 @@ export function createWave(canvas: HTMLCanvasElement, daytime: Daytime): Wave | 
       rough *= 0.75
       return true
     },
+    refresh,
   }
 }
 

@@ -40,9 +40,17 @@ export function ExerciseFigure({ id, size, wide = size, animated = false, placeh
     if (!figure || !canvas) return
     const draw = () => paint(figure.still, canvas, figure, wide, size, grade.current)
     draw()
-    // Braucht das iPhone Speicher, leert es Leinwände im Hintergrund. Danach wird neu gezeichnet.
+    // Braucht das Gerät Speicher, leert es Leinwände im Hintergrund. Danach wird neu gezeichnet. Safari meldet das
+    // nicht, deshalb auch jedes Mal, wenn die App wieder nach vorn kommt.
+    const back = () => {
+      if (!document.hidden) draw()
+    }
     canvas.addEventListener('contextrestored', draw)
-    return () => canvas.removeEventListener('contextrestored', draw)
+    document.addEventListener('visibilitychange', back)
+    return () => {
+      canvas.removeEventListener('contextrestored', draw)
+      document.removeEventListener('visibilitychange', back)
+    }
   }, [figure, size, wide])
 
   // Wer am iPhone „Bewegung reduzieren" eingeschaltet hat, sieht nur das Standbild.
