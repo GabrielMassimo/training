@@ -87,32 +87,48 @@
   --wn-tree-young-4: #c1d087;
   --wn-tree-young-5: #e1e7b4;
   /* Einzelne Blätter im Herbst */
-  --wn-tree-copper-1: #8a4b2a;
-  --wn-tree-copper-2: #b9743f;
-  --wn-tree-copper-3: #dba46b;
+  --wn-tree-copper-1: #85492c;
+  --wn-tree-copper-2: #ad6d42;
+  --wn-tree-copper-3: #d2a06d;
   /* Holz, junger Stängel und Kontur */
   --wn-tree-bark-1: #4b3122;
   --wn-tree-bark-2: #7d5d47;
   --wn-tree-bark-3: #b0927a;
+  /* Totes Holz am alten Baum, silbrig ausgebleicht */
+  --wn-tree-dead-1: #a39484;
+  --wn-tree-dead-2: #dccfbd;
   --wn-tree-stem: #8c9a5e;
   --wn-tree-line: #4f3527;
   /* Blüten, je Bestwert eine. Das Rosa gibt es nur hier. */
-  --wn-tree-bloom: #eccac0;
-  --wn-tree-bloom-deep: #c98579;
+  --wn-tree-bloom: #f1d0c7;
+  --wn-tree-bloom-deep: #cc8a80;
   --wn-tree-bloom-core: #f6e3b4;
   /* Schale, Brett, Moos und Erde */
   --wn-tree-pot-1: #2f1a10;
-  --wn-tree-pot-2: #55321f;
-  --wn-tree-pot-3: #8a6149;
-  --wn-tree-board-1: #6f4c33;
-  --wn-tree-board-2: #9c7655;
-  --wn-tree-moss-1: #67754a;
-  --wn-tree-moss-2: #959f6b;
-  --wn-tree-soil: #5b4131;
+  --wn-tree-pot-2: #5a3521;
+  --wn-tree-pot-3: #94694e;
+  /* Die Glasur, die mit den Jahren vom Rand herunterläuft, und die feine Naht aus Gold */
+  --wn-tree-glaze-1: #56645a;
+  --wn-tree-glaze-2: #8b9a88;
+  --wn-tree-glaze-3: #c3cbb6;
+  --wn-tree-gold: #d0ab62;
+  --wn-tree-board-1: #5a3a26;
+  --wn-tree-board-2: #8a6244;
+  --wn-tree-board-3: #ab8260;
+  --wn-tree-moss-1: #5c6c3f;
+  --wn-tree-moss-2: #889658;
+  --wn-tree-moss-3: #b7bf7e;
+  --wn-tree-soil: #6b4d3a;
   /* Schnee im Winter und der Schatten auf dem Tisch */
   --wn-tree-snow: #fffdf8;
-  --wn-tree-frost: #d9d8d2;
-  --wn-tree-shade: #d2c5b4;
+  --wn-tree-frost: #ccd8dc;
+  /* Schatten auf dem Schnee der Brüstung */
+  --wn-tree-snow-shade: #a3bccd;
+  --wn-tree-shade: #978469;
+  /* Die helle Kante, wenn die Sonne oder der Mond hinter dem Baum steht */
+  --wn-tree-rim: #fffaea;
+  /* Glühwürmchen in Sommernächten */
+  --wn-tree-spark: #e6eb8e;
 
   /*
    * Der Holzschnitt mit der Welle beim Atmen, gelesen von src/wave.ts (nur als #rrggbb): verblasstes
@@ -142,9 +158,9 @@
   --wn-print-fiber: #fff7e6;
   --wn-print-grain: #46280f;
   /* Himmel über der Terrasse am oberen Rand, zugleich der Ton der Statusleiste (src/StatusTone.tsx) */
-  --wn-sky-dawn: #d4b39d;
-  --wn-sky-day: #e4e0cf;
-  --wn-sky-night: #11171d;
+  --wn-sky-dawn: #b6aebf;
+  --wn-sky-day: #c2cfc5;
+  --wn-sky-night: #0f1822;
   /* Orange und heller Kern gehören allein der Flamme der Serie. */
   --wn-fire: #ff810e;
   --wn-core: #ffd35c;
@@ -170,12 +186,22 @@
 /* Morgens liegt alles in warmem Licht. */
 .wn-ter-part.is-dawn {
   --ter-sky: var(--wn-sky-dawn);
-  --ter-mist-far: #fff2dc;
-  --ter-mist-lake: #ffeeda;
-  --ter-foot-back: #cdc2a4;
-  --ter-foot-back-mist: #e3d6bd;
-  --ter-foot-front: #e2d0b5;
-  --ter-glow: #fff0d0;
+  --ter-haze: #fbe0c2;
+  --ter-lake: #a992a0;
+  --ter-stone: #e2cbb8;
+  --ter-face: #e6cfbe;
+  --ter-mist: #fff0d8;
+  --ter-smoke: #fff0de;
+  --ter-glint: #fff4d2;
+  --ter-air: #fff6e6;
+  --ter-petal: #ffe3d6;
+  --ter-leaf: #a5633f;
+  --ter-foot-1: #cbb39f;
+  --ter-foot-1-mist: #e2cdb9;
+  --ter-foot-2: #d3c4a6;
+  --ter-foot-2-mist: #eadcc6;
+  --ter-foot-3: #e4d2b8;
+  --ter-glow: 255 238 200;
 }
 
 .wn-ter-tree.is-dawn {
@@ -192,44 +218,74 @@
   --wn-tree-bark-1: #42271a;
   --wn-tree-bark-2: #7a5139;
   --wn-tree-bark-3: #c39a78;
+  --wn-tree-dead-1: #ab8b75;
+  --wn-tree-dead-2: #ead2b6;
   --wn-tree-stem: #86894a;
   --wn-tree-bloom: #f6d6c9;
   --wn-tree-bloom-deep: #c47f6f;
   --wn-tree-bloom-core: #ffe9b4;
-  --wn-tree-board-1: #66412a;
-  --wn-tree-board-2: #9f724f;
-  --wn-tree-moss-1: #6d6b3d;
-  --wn-tree-moss-2: #a29a5c;
-  --wn-tree-shade: #8b6c55;
+  --wn-tree-pot-1: #33190f;
+  --wn-tree-pot-2: #6a3a23;
+  --wn-tree-pot-3: #b57c55;
+  --wn-tree-glaze-1: #6a6353;
+  --wn-tree-glaze-2: #a39a7e;
+  --wn-tree-glaze-3: #e0d3ac;
+  --wn-tree-gold: #dca955;
+  --wn-tree-board-1: #5c3522;
+  --wn-tree-board-2: #966343;
+  --wn-tree-board-3: #c0895f;
+  --wn-tree-moss-1: #5f6334;
+  --wn-tree-moss-2: #948f4d;
+  --wn-tree-moss-3: #ccbf74;
+  --wn-tree-soil: #70482f;
+  --wn-tree-shade: #7d5a52;
   --wn-tree-snow: #fff4e4;
-  --wn-tree-frost: #dfc6b1;
+  --wn-tree-frost: #d6bfc4;
+  --wn-tree-snow-shade: #b08f9e;
+  --wn-tree-rim: #ffe9b6;
   --wn-cream: #f9e6cc;
 }
 
 /* Tagsüber gelten die Farben des Baums von oben. */
 .wn-ter-part.is-day {
   --ter-sky: var(--wn-sky-day);
-  --ter-mist-far: #fcf6ea;
-  --ter-mist-lake: #fdf8ee;
-  --ter-foot-back: #cdcdb0;
-  --ter-foot-back-mist: #e2dec8;
-  --ter-foot-front: #ddd0b7;
-  --ter-glow: #fffbf0;
-}
-
-.wn-ter-tree.is-day {
-  --wn-tree-shade: #978469;
+  --ter-haze: #f3eedd;
+  --ter-lake: #8aaaa2;
+  --ter-stone: #e6dac6;
+  --ter-face: #e4d7c2;
+  --ter-mist: #fdf8ec;
+  --ter-smoke: #fdf9f0;
+  --ter-glint: rgb(255 253 244 / 0.55);
+  --ter-air: #fffefa;
+  --ter-petal: #fbe3db;
+  --ter-leaf: #a9683f;
+  --ter-foot-1: #c3c8a9;
+  --ter-foot-1-mist: #dadac2;
+  --ter-foot-2: #d2cfb2;
+  --ter-foot-2-mist: #e8e2cf;
+  --ter-foot-3: #e0d3ba;
+  --ter-glow: 255 250 236;
 }
 
 /* Nachts ist alles kühler und dunkler, der Mond steht über dem See. */
 .wn-ter-part.is-night {
   --ter-sky: var(--wn-sky-night);
-  --ter-mist-far: #7f8c88;
-  --ter-mist-lake: #8b9791;
-  --ter-foot-back: #5e6b5c;
-  --ter-foot-back-mist: #8f9781;
-  --ter-foot-front: #c9c2aa;
-  --ter-glow: #d6dbc8;
+  --ter-haze: #556a6d;
+  --ter-lake: #1f313b;
+  --ter-stone: #4c5b5f;
+  --ter-face: #1d282d;
+  --ter-mist: #8fa1a0;
+  --ter-smoke: #a3b0ad;
+  --ter-glint: #f2ecd0;
+  --ter-air: #dfe6e2;
+  --ter-petal: #c9bdbb;
+  --ter-leaf: #7a5340;
+  --ter-foot-1: #2b3a3a;
+  --ter-foot-1-mist: #44544e;
+  --ter-foot-2: #4a5a50;
+  --ter-foot-2-mist: #808c77;
+  --ter-foot-3: #b9b79f;
+  --ter-glow: 214 221 206;
 }
 
 .wn-ter-tree.is-night {
@@ -249,19 +305,29 @@
   --wn-tree-bark-1: #2a1f1a;
   --wn-tree-bark-2: #665245;
   --wn-tree-bark-3: #a89887;
+  --wn-tree-dead-1: #7a817f;
+  --wn-tree-dead-2: #c0c6be;
   --wn-tree-stem: #8a9b70;
   --wn-tree-pot-1: #1a110d;
-  --wn-tree-pot-2: #3f2b20;
-  --wn-tree-pot-3: #7a6250;
-  --wn-tree-board-1: #3b2b20;
-  --wn-tree-board-2: #6c5542;
-  --wn-tree-moss-1: #3a4b3c;
-  --wn-tree-moss-2: #6c7c5e;
-  --wn-tree-soil: #2a211c;
+  --wn-tree-pot-2: #442f24;
+  --wn-tree-pot-3: #846c59;
+  --wn-tree-glaze-1: #33413f;
+  --wn-tree-glaze-2: #64766f;
+  --wn-tree-glaze-3: #a9b8a6;
+  --wn-tree-gold: #b5995f;
+  --wn-tree-board-1: #2c1f18;
+  --wn-tree-board-2: #5b4537;
+  --wn-tree-board-3: #7d6654;
+  --wn-tree-moss-1: #344637;
+  --wn-tree-moss-2: #60735a;
+  --wn-tree-moss-3: #92a37f;
+  --wn-tree-soil: #42342b;
   --wn-tree-line: #130e0c;
-  --wn-tree-shade: #161c1c;
-  --wn-tree-snow: #cfd6cf;
-  --wn-tree-frost: #8a9795;
+  --wn-tree-shade: #0d1416;
+  --wn-tree-snow: #d3dbd7;
+  --wn-tree-frost: #8498a0;
+  --wn-tree-snow-shade: #2c4350;
+  --wn-tree-rim: #e9eedc;
   --wn-tree-bloom: #e0bfb4;
   --wn-tree-bloom-deep: #a06e65;
   --wn-tree-bloom-core: #f0dfb2;
@@ -369,9 +435,12 @@
   z-index: 0;
   height: calc(clamp(360px, 55.7svh, 460px) + var(--wn-top));
   color: var(--wn-ink);
+  /* Das Licht blendet in 1,6 Sekunden über. In der Mitte sind beide Farben gleich gut zu lesen, dort schlägt die Schrift um. */
+  transition: color 0.08s linear 0.79s;
 }
 
-.wn-hero.is-night {
+/* Nacht ist es hier, sobald die Terrasse sie zeigt: Sie wartet, bis ihre Bilder geladen sind. */
+.wn-hero:has(> .wn-ter.is-night) {
   color: var(--wn-ivory);
 }
 
@@ -381,18 +450,23 @@
   padding: calc(12px + var(--wn-top)) calc(var(--wn-gap) + 4px) 0;
 }
 
-/* Stufe des Baums und was bis zur nächsten fehlt. Ein Tipp erklärt, wie er wächst. */
+/*
+ * Stufe des Baums und was bis zur nächsten fehlt. Ein Tipp erklärt, wie er wächst. Beides beginnt gleich unter der
+ * Kante der Brüstung: Braucht die Angabe zwei Zeilen, ist nach unten noch Platz.
+ */
 .wn .wn-hero__stage {
   position: absolute;
-  inset: auto 0 9px;
+  inset: calc(100% - 73px) 0 auto;
   width: max-content;
   max-width: 100%;
   margin-inline: auto;
   flex-direction: column;
-  justify-content: center;
+  justify-content: flex-start;
   gap: 1px;
   padding-inline: 14px;
+  line-height: 1.25;
   text-align: center;
+  text-wrap: balance;
 }
 
 .wn-hero__stage b {
@@ -403,119 +477,334 @@
 }
 
 /*
- * Die Terrasse (src/Terrace.tsx) füllt ihren Rahmen. Alle Maße gelten vom unteren Rand aus: Ist das Feld
- * niedriger, fehlt oben ein Stück Himmel.
+ * Die Terrasse (src/Terrace.tsx) füllt ihren Rahmen. Die Brüstung hat auf jedem Gerät dieselbe Größe und steht am
+ * unteren Rand, dort passt sie zum Brett des Baums. Die Ferne dahinter ist 440 × 410 Einheiten groß, `--ter-s` ist
+ * die Länge einer Einheit. Der Himmel füllt den Platz darüber: Seine oberste Zeile liegt immer am oberen Rand und
+ * hat genau den Ton der Statusleiste. Sonne und Mond stehen für sich und bleiben deshalb rund, frei von Datum und
+ * Flamme (`--ter-x`, `--ter-y`). Die Bilder reichen links und rechts etwas über den Rahmen hinaus. Ist er breit und
+ * niedrig, rutscht die Ferne um `--ter-down` hinter die Brüstung: Über dem Gipfel bleibt so immer Himmel für die Schrift.
  */
 .wn-ter,
 .wn-ter-part,
-.wn-ter-view {
+.wn-ter-view,
+.wn-ter-heaven {
   position: absolute;
   inset: 0;
 }
 
 .wn-ter {
   z-index: -1;
+  container-type: size;
+  --ter-s: max(100cqw / 436, (100cqh - 121px) / 410, 0.8px);
+  --ter-down: max(0px, var(--wn-top) + 182px + 192 * var(--ter-s) - 100cqh);
+  --ter-x: calc(50cqw + 146 * var(--ter-s));
+  /* Bei großer Schrift braucht die Stufe mehr Platz: Um so viel wird die Vorderseite des Steins höher. */
+  --ter-more: max(0px, 4.3rem - 78px);
 }
 
-.wn-ter-view {
-  overflow: hidden;
-  background: var(--ter-sky);
+/* Unter der Überschrift einer Seite gibt es oben nichts freizuhalten. */
+.wn-band .wn-ter {
+  --wn-top: 0px;
 }
 
 .wn-ter-part {
   pointer-events: none;
 }
 
+.wn-ter-part::before {
+  content: '';
+  position: absolute;
+  inset: 100% 0 auto;
+  height: var(--ter-more);
+  background: var(--ter-face);
+}
+
+.wn-ter-part.is-dawn {
+  --ter-y: max(var(--wn-top) + 82px, 100cqh - 121px - 192 * var(--ter-s) + var(--ter-down));
+}
+
+.wn-ter-part.is-night {
+  /* Auf schmalen Geräten steht die Zahl der Serie näher am Mond, dort hängt er etwas tiefer. */
+  --ter-y: calc(var(--wn-top) + 86px + max(0px, (402px - 100cqw) * 0.12) + (100cqh - var(--wn-top) - 360px) * 0.25);
+}
+
 .wn-ter-part.is-next {
   animation: fade-in 1.6s ease-in-out backwards;
 }
 
+/* Bis die Bilder da sind, oder falls eines ausfällt: Himmel, Dunst, See und Stein als ruhige Flächen */
+.wn-ter-view {
+  overflow: hidden;
+  background: linear-gradient(
+    to top,
+    var(--ter-face) 74px,
+    var(--ter-stone) 78px 138px,
+    var(--ter-lake) 139px,
+    var(--ter-haze) 220px,
+    var(--ter-sky) 82%
+  );
+}
+
+.wn-ter-view > * {
+  transition: opacity 0.5s ease-in-out;
+}
+
+.wn-ter:not(.is-loaded) .wn-ter-view > * {
+  opacity: 0;
+}
+
 .wn-ter img,
-.wn-ter svg,
-.wn-ter-mist,
+.wn-ter i,
+.wn-ter-far,
+.wn-ter-foot,
 .wn-ter-grain {
   position: absolute;
   display: block;
 }
 
-/* Auf breiteren und schmaleren Geräten wird das Bild beschnitten, nicht gestreckt: Sonne und Mond bleiben rund. */
-.wn-ter-far,
-.wn-ter-layer {
-  left: 0;
-  bottom: 112px;
-  width: 100%;
-  height: max(340px, 100% - 112px);
-  overflow: visible;
+.wn-ter-sky {
+  top: 0;
+  left: calc(50% - 220 * var(--ter-s));
+  width: calc(440 * var(--ter-s));
+  height: calc(100% - 121px - 120 * var(--ter-s) + var(--ter-down));
+}
+
+.wn-ter-disc {
+  top: calc(var(--ter-y) - 100px);
+  left: calc(var(--ter-x) - 100px);
+  width: 200px;
+  height: 200px;
+}
+
+/* Beim Wechsel gehen erst das alte Gestirn und sein Schein, dann kommt das neue. Sonst stünde die Sonne im Mond. */
+.wn-ter-disc,
+.wn-ter-glow {
+  transition: opacity 0.7s ease-in-out;
+}
+
+.is-past .wn-ter-disc,
+.is-past .wn-ter-glow {
+  opacity: 0;
+}
+
+.is-next .wn-ter-disc,
+.is-next .wn-ter-glow {
+  animation: fade-in 0.9s ease-in-out 0.7s backwards;
 }
 
 .wn-ter-far {
-  object-fit: cover;
-  object-position: 50% 100%;
+  bottom: calc(121px - var(--ter-down));
+  left: calc(50% - 220 * var(--ter-s));
+  width: calc(440 * var(--ter-s));
+  height: calc(410 * var(--ter-s));
+}
+
+.wn-ter-far img {
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  height: calc(214 * var(--ter-s));
 }
 
 .wn-ter-stone {
-  left: 0;
   bottom: 0;
-  width: 100%;
-  height: 166px;
+  left: calc(50% - 240px);
+  width: 480px;
+  height: 140px;
 }
 
-/* Der Dunst ist nur eine Maske, die Farbe kommt von hier. Bewegt wird er mit transform. */
+.wn-ter-stone.is-on {
+  height: 150px;
+}
+
+.wn-ter-star {
+  top: calc(var(--wn-top) + var(--y));
+  border-radius: 50%;
+  background:
+    radial-gradient(closest-side, var(--wn-ivory) 16%, transparent 48%),
+    radial-gradient(closest-side, rgb(var(--ter-glow) / 0.28), transparent);
+  opacity: 0.8;
+}
+
+/* Glanz, Rauch und Dunst sind nur Masken, die Farbe kommt von hier. */
+.wn-ter-glint {
+  top: calc(334 * var(--ter-s));
+  left: calc(301 * var(--ter-s));
+  width: calc(130 * var(--ter-s));
+  height: calc(60 * var(--ter-s));
+  background: var(--ter-glint);
+  -webkit-mask: url('./images/terrasse/glanz-1.webp') 0 0 / 100% 100% no-repeat;
+  mask: url('./images/terrasse/glanz-1.webp') 0 0 / 100% 100% no-repeat;
+  opacity: 0.4;
+}
+
+/* Tagsüber steht die Sonne links vorn, nicht über dem See: Dort glitzert es nur schwach, rechts vom Haus. */
+.is-day .wn-ter-glint {
+  left: calc(98 * var(--ter-s));
+}
+
+.wn-ter-glint.is-two {
+  -webkit-mask-image: url('./images/terrasse/glanz-2.webp');
+  mask-image: url('./images/terrasse/glanz-2.webp');
+}
+
+.wn-ter-smoke {
+  top: calc(283 * var(--ter-s));
+  left: calc(96.4 * var(--ter-s));
+  width: calc(20 * var(--ter-s));
+  height: calc(34 * var(--ter-s));
+  background: var(--ter-smoke);
+  -webkit-mask: url('./images/terrasse/rauch.webp') 0 0 / 100% 100% no-repeat;
+  mask: url('./images/terrasse/rauch.webp') 0 0 / 100% 100% no-repeat;
+  transform-origin: 50% 100%;
+  opacity: 0.45;
+}
+
+.wn-ter-smoke.is-late {
+  opacity: 0;
+}
+
 .wn-ter-mist {
   left: -30%;
   width: 160%;
-  -webkit-mask: url('./images/terrasse/dunst.webp') center / 100% 100% no-repeat;
-  mask: url('./images/terrasse/dunst.webp') center / 100% 100% no-repeat;
+  background: var(--ter-mist);
+  -webkit-mask: url('./images/terrasse/dunst.webp') 0 0 / 100% 100% no-repeat;
+  mask: url('./images/terrasse/dunst.webp') 0 0 / 100% 100% no-repeat;
 }
 
 .wn-ter-mist.is-far {
-  bottom: 194px;
-  height: 62px;
-  background: var(--ter-mist-far);
-  opacity: 0.55;
+  top: calc(256 * var(--ter-s));
+  height: calc(56 * var(--ter-s));
+  opacity: 0.34;
 }
 
 .wn-ter-mist.is-lake {
-  bottom: 156px;
-  height: 46px;
-  background: var(--ter-mist-lake);
-  opacity: 0.5;
+  top: calc(304 * var(--ter-s));
+  height: calc(44 * var(--ter-s));
+  opacity: 0.42;
+}
+
+/* Flocken: ein Muster, das sich nach unten wiederholt. Hinten sind sie kleiner und langsamer. Neben Datum und Zahl fällt keine. */
+.wn-ter-air {
+  position: absolute;
+  inset: calc(52px + var(--wn-top)) 0 0;
+  overflow: hidden;
+}
+
+.wn-ter-snow {
+  --high: 460px;
+  inset: calc(var(--high) * -1) 0 0;
+  background:
+    radial-gradient(circle at 16% 60px, var(--ter-air) 1.1px, transparent 2.6px),
+    radial-gradient(circle at 71% 176px, var(--ter-air) 1.3px, transparent 3px),
+    radial-gradient(circle at 38% 292px, var(--ter-air) 0.9px, transparent 2.3px),
+    radial-gradient(circle at 90% 398px, var(--ter-air) 1.1px, transparent 2.7px);
+  background-size: 100% var(--high);
+  opacity: 0.85;
+}
+
+.wn-ter-snow.is-far {
+  --high: 330px;
+  background:
+    radial-gradient(circle at 7% 24px, var(--ter-air) 0.6px, transparent 1.6px),
+    radial-gradient(circle at 53% 88px, var(--ter-air) 0.7px, transparent 1.7px),
+    radial-gradient(circle at 82% 131px, var(--ter-air) 0.6px, transparent 1.5px),
+    radial-gradient(circle at 27% 207px, var(--ter-air) 0.8px, transparent 1.8px),
+    radial-gradient(circle at 64% 284px, var(--ter-air) 0.6px, transparent 1.6px);
+  background-size: 100% var(--high);
+  opacity: 0.7;
+}
+
+/* Ein Blatt oder Blütenblatt, das ab und zu vorbeisegelt */
+.wn-ter-drift {
+  top: 0;
+  width: 10px;
+  height: calc(100% - 112px);
+  opacity: 0;
+}
+
+.wn-ter-drift svg {
+  display: block;
+}
+
+.wn-ter-drift .is-fruehling {
+  fill: var(--ter-petal);
+}
+
+.wn-ter-drift .is-herbst {
+  fill: var(--ter-leaf);
 }
 
 .wn-ter-grain {
   inset: 0;
   background: url('./images/terrasse/korn.png') 0 0 / 96px 96px;
-  -webkit-mask: linear-gradient(#000 calc(100% - 72px), transparent calc(100% - 12px));
-  mask: linear-gradient(#000 calc(100% - 72px), transparent calc(100% - 12px));
 }
 
 .wn-ter-foot {
+  bottom: calc(-58px - var(--ter-more));
   left: 0;
-  bottom: -52px;
   width: 100%;
-  height: 92px;
+  height: 100px;
 }
 
-.wn-ter-foot .is-back {
-  fill: var(--ter-foot-back-mist);
+.wn-ter-foot .is-1 {
+  fill: var(--ter-foot-1-mist);
 }
 
-.wn-ter-foot .is-front {
+.wn-ter-foot .is-2 {
+  fill: var(--ter-foot-2-mist);
+}
+
+.wn-ter-foot .is-3 {
   fill: var(--wn-cream);
 }
 
-.wn-ter-foot .is-back stop {
-  stop-color: var(--ter-foot-back);
+.wn-ter-foot .is-1 stop {
+  stop-color: var(--ter-foot-1);
 }
 
-.wn-ter-foot .is-front stop {
-  stop-color: var(--ter-foot-front);
+.wn-ter-foot .is-2 stop {
+  stop-color: var(--ter-foot-2);
+}
+
+.wn-ter-foot .is-3 stop {
+  stop-color: var(--ter-foot-3);
 }
 
 /* Das Feld des Baums. Die Unterkante seines Bretts liegt bei rund 0,9 der Höhe, das trifft die Brüstung. */
 .wn-ter-tree {
   position: absolute;
-  inset: calc(30px + var(--wn-top)) 0 50px;
+  inset: calc(24px + var(--wn-top)) 0 59px;
+}
+
+/* Der Schein von Sonne oder Mond legt sich als Hauch auch vor den Baum. Der Mond selbst bleibt frei. */
+.wn-ter-glow {
+  inset: 0;
+}
+
+.is-dawn > .wn-ter-glow {
+  background: radial-gradient(
+    circle 220px at var(--ter-x) var(--ter-y),
+    rgb(var(--ter-glow) / 0.24),
+    rgb(var(--ter-glow) / 0.15) 20%,
+    rgb(var(--ter-glow) / 0.08) 42%,
+    rgb(var(--ter-glow) / 0.02) 72%,
+    transparent
+  );
+}
+
+.is-day > .wn-ter-glow {
+  background: radial-gradient(circle 300px at 0 40px, rgb(var(--ter-glow) / 0.14), rgb(var(--ter-glow) / 0.05) 50%, transparent);
+}
+
+.is-night > .wn-ter-glow {
+  background: radial-gradient(
+    circle 170px at var(--ter-x) var(--ter-y),
+    transparent 26px,
+    rgb(var(--ter-glow) / 0.1) 29px,
+    rgb(var(--ter-glow) / 0.04) 45%,
+    transparent
+  );
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -529,6 +818,71 @@
 
   .wn-ter-mist.is-lake {
     animation: mist-drift 70s ease-in-out -30s infinite alternate-reverse;
+  }
+
+  .wn-ter-glint {
+    animation: lake-glint 5.2s ease-in-out infinite alternate;
+  }
+
+  .wn-ter-glint.is-two {
+    animation: lake-glint 5.2s ease-in-out infinite alternate-reverse;
+  }
+
+  .wn-ter-smoke {
+    animation: smoke-rise 9s linear infinite;
+  }
+
+  .wn-ter-smoke.is-late {
+    animation-delay: -4.5s;
+  }
+
+  .wn-ter-snow {
+    animation:
+      snow-fall 34s linear infinite,
+      snow-sway 9s ease-in-out infinite alternate;
+  }
+
+  .wn-ter-snow.is-far {
+    animation:
+      snow-fall 41s linear infinite,
+      snow-sway 13s ease-in-out -5s infinite alternate-reverse;
+  }
+
+  .wn-ter-drift {
+    animation: leaf-fall 34s linear infinite;
+  }
+
+  .wn-ter-drift svg {
+    animation: leaf-turn 3.4s ease-in-out infinite alternate;
+  }
+
+  /* Beim Scrollen bleibt die Ferne etwas zurück, der Himmel am meisten. Das macht der Browser ohne Code, sonst scrollt alles gemeinsam. */
+  @supports (animation-timeline: scroll()) {
+    .wn-home .wn-ter-heaven,
+    .wn-home .wn-ter-far {
+      animation: far-behind linear both;
+      animation-timeline: scroll(root block);
+      animation-range: 0 480px;
+    }
+
+    .wn-home .wn-ter-heaven {
+      --lag: 96px;
+    }
+
+    .wn-home .wn-ter-far {
+      --lag: 44px;
+    }
+
+    /* Unter dem Blatt des Workouts scrollt nicht die Startseite. */
+    .underlay .wn-ter-heaven,
+    .underlay .wn-ter-far {
+      animation: none;
+    }
+  }
+
+  /* Solange man die Terrasse nicht sieht, steht alles still. */
+  .wn-ter[data-away] * {
+    animation-play-state: paused;
   }
 }
 
@@ -814,7 +1168,8 @@
  */
 .wn-home .wn-main {
   isolation: isolate;
-  padding-top: 14px;
+  /* Bei großer Schrift ragt die Angabe unter dem Baum über die Terrasse hinaus. */
+  padding-top: max(14px, calc(4.3rem - 64px));
 }
 
 /* Die nächste Einheit: Foto mit Name, darunter die Hauptaktion. Beides ist eine einzige Schaltfläche. */
@@ -827,6 +1182,10 @@
   /* Fällt das Foto aus, steht der Text auf Espresso. */
   background: var(--wn-espresso);
   color: var(--wn-ivory);
+}
+
+.wn .wn-next:focus-visible {
+  outline-color: var(--wn-ink);
 }
 
 .wn-next img {
@@ -857,6 +1216,21 @@
   font-weight: 400;
   line-height: 1;
   letter-spacing: -0.02em;
+}
+
+/* Sehr niedrige Displays: „Training starten“ soll über der Leiste liegen. */
+@media (max-height: 600px) {
+  .wn .wn-hero {
+    height: calc(340px + var(--wn-top));
+  }
+
+  .wn-next img {
+    height: 70px;
+  }
+
+  .wn-next__name {
+    min-height: 70px;
+  }
 }
 
 .wn-next__go {
@@ -948,10 +1322,6 @@
     --wn-gap: 14px;
   }
 
-  .wn .wn-hero {
-    padding-inline: 14px;
-  }
-
   .wn .wn-label {
     font-size: 1.315rem;
   }
@@ -970,11 +1340,6 @@
 }
 
 @media (max-height: 700px) {
-  .wn .wn-hero {
-    min-height: calc(clamp(215px, 42svh, 294px) + 6px);
-    gap: 35px;
-  }
-
   /* Flachere Hügel und weniger Abstand, damit mehr auf den Bildschirm passt */
   .wn-main .wn-hills {
     height: 112px;
@@ -1051,7 +1416,7 @@ html:has(.wn-dialog[open]) {
 .wn-dialog h2 {
   margin: 10px 0 18px;
   font-family: var(--wn-serif);
-  font-size: 2.65rem;
+  font-size: min(2.65rem, 13vw);
   font-weight: 400;
   line-height: 1;
   letter-spacing: -0.03em;
@@ -1697,6 +2062,31 @@ html:has(.wn-dialog[open]) {
 
 .wn-band.is-night {
   color: var(--wn-ivory);
+}
+
+/* Der Fuß der Terrasse läuft unter das, was folgt. */
+.wn-band ~ * {
+  position: relative;
+}
+
+/* Hier ist die Stufe kein Knopf wie auf der Startseite, die Anordnung kommt also nicht von selbst. */
+.wn-band .wn-hero__stage {
+  display: flex;
+  align-items: center;
+}
+
+/* Der Fokusrahmen liegt innen, zwischen Datum und Stufe. Außen liefe er durch die Schrift. */
+.wn-tree canvas:focus-visible {
+  outline: none;
+}
+
+.wn-tree:has(canvas:focus-visible)::after {
+  content: '';
+  position: absolute;
+  inset: 36px 12px 17px;
+  border: 3px solid currentColor;
+  border-radius: var(--wn-radius);
+  pointer-events: none;
 }
 
 /* Füllt seinen Rahmen. Der Rahmen gibt die Höhe vor. */
@@ -3060,7 +3450,8 @@ html:has(.wn-rest) {
 }
 
 /* Ansage für Vorlese-Funktionen, auf dem Bildschirm nicht zu sehen */
-.wn-st-live {
+/* Nur für Vorlesehilfen */
+.wn-unseen {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -3207,6 +3598,15 @@ html:has(.wn-rest) {
   --wn-print-fiber: #ffebcd;
   --wn-print-grain: #000000;
   color-scheme: dark;
+}
+
+/* Nach einer Atemübung läuft der Fuß der Terrasse ins Dunkle aus statt in die helle Seite. */
+.wn.is-night .wn-ter-part.is-night {
+  --ter-foot-1: #26302e;
+  --ter-foot-1-mist: #2f3632;
+  --ter-foot-2: #2e2c24;
+  --ter-foot-2-mist: #33291f;
+  --ter-foot-3: #2e2016;
 }
 
 /* In breiten Fenstern und beim Überziehen am Rand ist auch die Fläche dahinter dunkel. */

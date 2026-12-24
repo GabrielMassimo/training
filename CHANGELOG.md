@@ -8,10 +8,16 @@ Der Baum wird zum Mittelpunkt der App. Der Stand davor ist unter `stand-2026-12-
 
 ### Startseite: Dein Baum am See
 
-- Oben steht jetzt dein Baum auf einer Terrasse am See, statt des Studiofotos. Morgens geht dort die Sonne auf, abends steht der Mond über dem Wasser. Im Winter liegt Schnee, im Herbst färbt sich das Ufer.
-- Das Foto der nächsten Einheit ist kleiner geworden und sitzt direkt über „Training starten".
-- Unter dem Baum steht, wie weit er ist und wie viele Punkte bis zur nächsten Stufe fehlen. Ein Tipp darauf zeigt, woher deine Punkte kommen.
+- Oben steht jetzt dein Baum auf einer Terrasse am See, statt des Studiofotos. Morgens geht dort die Sonne auf, abends steht der Mond über dem Wasser. Auch die Jahreszeit ist zu sehen: Im Winter liegt Schnee, im Frühling blühen am Ufer Bäume, im Herbst färbt sich der Wald.
+- Das Foto der nächsten Einheit ist kleiner geworden und sitzt direkt über „Training starten". Es ist wieder ein ruhiges Bild.
+- Unter dem Baum steht, wie weit er ist und wie viele Punkte bis zur nächsten Stufe fehlen. Ein Tipp darauf zeigt, woher deine Punkte kommen. Im Fenster der Flamme geht es nur noch um die Serie.
 - Im Verlauf steht der Baum nicht mehr, dort beginnt es gleich mit dem Kalender.
+
+### Der Bonsai ist neu gezeichnet
+
+- Holz, Rinde, Laub und Blüten sind ganz neu, nach dem Vorbild der Bonsais auf japanischen Ausstellungen.
+- Das Licht kommt jetzt von dort, wo Sonne oder Mond stehen, und der Baum wirft einen Schatten.
+- Der Schnee liegt als dicke, weiche Decke auf Schale und Brett und ist gleich als Schnee zu erkennen.
 
 ### Alles lässt den Baum wachsen
 
@@ -19,6 +25,11 @@ Der Baum wird zum Mittelpunkt der App. Der Stand davor ist unter `stand-2026-12-
 - Dehnen bringt 5 Punkte, eine Atemübung 3, beides höchstens einmal am Tag. Deine bisherigen Dehnrunden zählen mit.
 - Nach einer Dehnrunde und nach einer Atemübung siehst du jetzt auch zu, wie er wächst.
 - Atemübungen werden dafür ab jetzt festgehalten. Auf der Startseite steht „Heute geatmet", und die Sicherung nimmt sie mit.
+
+### Behoben
+
+- Blieb die App über Nacht offen, standen am nächsten Tag manchmal noch das alte Datum und „Heute gedehnt" da.
+- Der Name im Fenster (zum Beispiel „Körpergewicht") bricht bei großer Schrift nicht mehr mitten im Wort um.
 
 ## 2026-12-24
 

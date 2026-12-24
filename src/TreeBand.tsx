@@ -1,6 +1,6 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import type { Daytime } from './breathing'
-import { formatCount } from './format'
+import { formatCount, formatPoints } from './format'
 import { loadPoints, stageOf } from './points'
 import { TreeView } from './TreeView'
 
@@ -17,7 +17,7 @@ export function TreeBand({ daytime, gained }: Props) {
   if (!gained || !points) return <div className="wn-band" />
   const stage = stageOf(points.total)
   const rest = stage.missing
-    ? `${gained.points > 0 ? 'noch' : 'Noch'} ${formatCount(stage.missing)} Punkte bis ${stage.upTo}`
+    ? `${gained.points > 0 ? `noch ${formatCount(stage.missing)}` : `Noch ${formatPoints(stage.missing)}`} bis ${stage.upTo}`
     : null
 
   return (

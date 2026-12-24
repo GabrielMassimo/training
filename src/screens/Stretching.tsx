@@ -359,7 +359,7 @@ export function Stretching({ plan, onClose }: Props) {
         <p className="wn-detail wn-st-after">{afterText}</p>
 
         {/* Für Vorlese-Funktionen: sagt bei jedem Wechsel an, was jetzt kommt. */}
-        <p className="wn-st-live" role="status">
+        <p className="wn-unseen" role="status">
           {step.stretch.name}
           {step.side ? `, ${step.side}` : ''}. {prep ? 'Bereit machen.' : `${step.seconds} Sekunden dehnen.`}
         </p>

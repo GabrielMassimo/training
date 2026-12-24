@@ -1,7 +1,6 @@
-// Rechnet aus den zwei Studiofotos der Startseite alles, was das lebendige Bild braucht:
+// Rechnet aus den zwei Studiofotos der Startseite ihre Fassungen für andere Tageszeiten:
 //   src/images/<foto>-morgen.webp   dasselbe Studio im ersten Licht
 //   src/images/<foto>-nacht.webp    dasselbe Studio am Abend, beleuchtet von der Lichtleiste
-//   src/images/<foto>-maske.webp    wo sich etwas bewegen darf (gelesen von src/studio.ts)
 // Aufruf: node scripts/make-studio.mjs            rechnet alles neu (knapp zwei Minuten)
 //         node scripts/make-studio.mjs --nach=<Ordner>   legt alles zum Ausprobieren in einen anderen Ordner
 //
@@ -1150,60 +1149,6 @@ async function save(file, planes, { grain, quality, limit }) {
   if (option) await image.png().toFile(TO + file.replace('.webp', '.png'))
 }
 
-// ---------------------------------------------------------------- Die Maske für src/studio.ts
-
-/**
- * Vier graue Bilder auf einem Blatt, 1280 × 992 Bildpunkte. Dieselben Maße stehen in src/studio.ts:
- *   links              Scheiben, 512 × 936, volle Größe
- *   Mitte oben         Olivenbaum, 448 × 512, volle Größe, ab Zeile 112 des Fotos
- *   rechts oben        wo die Sonnenflecken wandern dürfen, 314 × 240, ein Viertel, ab Zeile 294
- *   Mitte unten        wie viel heller die Sonne macht, 627 × 480, die Hälfte, ab Zeile 294
- */
-const SHEET = { width: 1280, height: 992 }
-/** So viel Licht entspricht Weiß auf dem Blatt (im Logarithmus). */
-const MOST_SUN = 3.2
-
-async function sheet(file, parts, space, panes) {
-  const { lift, pads, metal, thing, wall, edge, niche, floor } = parts
-  const raw = Buffer.alloc(SHEET.width * SHEET.height)
-  const put = (values, [left, top], [width, height], [fromX, fromY], step) => {
-    for (let y = 0; y < height; y++) {
-      for (let x = 0; x < width; x++) {
-        let sum = 0
-        let n = 0
-        for (let b = 0; b < step; b++) {
-          for (let a = 0; a < step; a++) {
-            const px = fromX + x * step + a
-            const py = fromY + y * step + b
-            if (px >= N || py >= N) continue
-            sum += values[py * N + px]
-            n++
-          }
-        }
-        raw[(top + y) * SHEET.width + left + x] = Math.round(clamp(n ? sum / n : 0) * 255)
-      }
-    }
-  }
-  // An den Rändern der Geräte und an den Ecken der Wand bleiben die Flecken stehen, sonst liefe Licht
-  // auf das Metall über.
-  const roams = new Float32Array(SIZE)
-  for (const part of [wall.whole, edge.whole, niche.whole, floor.whole].map((m) => m.map((v, i) => v * (1 - thing[i]))).concat([pads.map((v, i) => v * (1 - metal[i]))])) {
-    const inner = soft(box(part, 6).map((v) => (v > 0.995 ? 1 : 0)), 2)
-    for (let i = 0; i < SIZE; i++) roams[i] = Math.max(roams[i], inner[i])
-  }
-  put(panes.map((v, i) => v * (1 - thing[i])), [0, 0], [512, 936], [0, 0], 1)
-  put(space.leaves, [512, 0], [448, 512], [0, 112], 1)
-  put(roams, [960, 0], [314, 240], [0, 294], 4)
-  // Direkt unter der Lichtleiste ist es immer hell, das ist keine Sonne.
-  const sun = soft(lift, 0.8).map((v, i) => (v / MOST_SUN) * ramp(302, 338, Math.floor(i / N)))
-  put(sun, [512, 512], [627, 480], [0, 294], 2)
-  const image = sharp(raw, { raw: { width: SHEET.width, height: SHEET.height, channels: 1 } })
-  const packed = await image.clone().webp({ quality: 74, effort: 6 }).toBuffer()
-  writeFileSync(TO + file, packed)
-  console.log(`${file}: ${(packed.length / 1000).toFixed(0)} kB`)
-  if (option) await image.png().toFile(TO + file.replace('.webp', '.png'))
-}
-
 // ---------------------------------------------------------------- Ablauf
 
 const photos = await Promise.all(['oberkoerper', 'unterkoerper'].map(load))
@@ -1213,5 +1158,4 @@ for (const [k, photo] of photos.entries()) {
   const space = await roomOf(photo, parts, trees[k], panes)
   await save(`${photo.name}-morgen.webp`, morning(photo, parts, space), { grain: 0.012, quality: 86, limit: 195_000 })
   await save(`${photo.name}-nacht.webp`, await evening(photo, parts, space), { grain: 0.011, quality: 88, limit: 195_000 })
-  await sheet(`${photo.name}-maske.webp`, parts, space, panes)
 }

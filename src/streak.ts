@@ -11,7 +11,7 @@ import { WEEK_GOAL } from './queries'
 export const STREAK_MIN = 2
 /** Punkte für jedes Training */
 export const POINTS_TRAINING = 10
-/** Dazu für jede Woche, die die Serie schon dauert */
+/** Dazu für jede Woche, die die Serie vor dieser Woche schon gedauert hat */
 export const POINTS_PER_WEEK = 2
 /** Mehr als das gibt es für die Länge der Serie nicht dazu */
 export const POINTS_WEEKS_MAX = 20

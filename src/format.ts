@@ -74,6 +74,9 @@ const whole = new Intl.NumberFormat('de-DE', { maximumFractionDigits: 0 })
 /** Ganze Zahl mit Tausenderpunkt: "1.240" */
 export const formatCount = (n: number) => whole.format(n)
 
+/** "1 Punkt", "1.250 Punkte" */
+export const formatPoints = (n: number) => (n === 1 ? '1 Punkt' : `${formatCount(n)} Punkte`)
+
 const oneDecimal = new Intl.NumberFormat('de-DE', { maximumFractionDigits: 1 })
 
 /** Zahl mit höchstens einer Nachkommastelle: "2,3" */

@@ -36,7 +36,6 @@ function statusOf(streak: Streak): string {
   return `Diese Woche ${missing}, dann beginnt deine Serie.`
 }
 
-/** Die Flamme als Zeichnung. Ihr Orange gehört allein der Serie. */
 /** Die Flamme der Serie. Ihr Orange kommt sonst nirgends in der App vor. */
 export function Flame() {
   return (
@@ -61,8 +60,8 @@ interface Props {
 
 /**
  * Flamme mit der Zahl der Trainings in Folge, oben rechts im Bildkopf des Startbildschirms.
- * Ein Tipp öffnet das Fenster mit allem zur Serie: Wochen in Folge, Punkte,
- * die Regeln und der Schalter für den Urlaub.
+ * Ein Tipp öffnet das Fenster mit allem zur Serie: Wochen in Folge, die Regeln
+ * und der Schalter für den Urlaub.
  */
 export function StreakFlame({ streak, weekCount }: Props) {
   const [open, setOpen] = useState(false)
@@ -119,8 +118,8 @@ export function StreakFlame({ streak, weekCount }: Props) {
               Trainings.
             </li>
             <li>
-              Je länger sie dauert, desto schneller wächst dein Baum: Für jede Woche bringt ein Training{' '}
-              {POINTS_PER_WEEK} Punkte mehr (höchstens {POINTS_WEEKS_MAX}).
+              Je länger sie dauert, desto schneller wächst dein Baum: Für jede Woche, die sie vorher schon
+              gedauert hat, bringt ein Training {POINTS_PER_WEEK} Punkte mehr (höchstens {POINTS_WEEKS_MAX}).
             </li>
           </ul>
 

@@ -28,16 +28,16 @@ export const LIMBS: Limb[] = [
   { from: 0, at: 0.56, turn: 174, reach: 0.46, rise: 4, birth: 2, share: 1.2 },
   { from: 0, at: 0.37, turn: 8, reach: 0.47, rise: 1, birth: 3, share: 1.35 },
   { from: 0, at: 0.76, turn: -14, reach: 0.36, rise: 10, birth: 4, share: 0.95 },
-  { from: 0, at: 0.48, turn: -112, reach: 0.34, rise: 8, birth: 5, share: 0.8 },
-  { from: 0, at: 0.7, turn: 152, reach: 0.33, rise: 12, birth: 6, share: 0.8 },
-  { from: 0, at: 0.88, turn: 202, reach: 0.22, rise: 20, birth: 7, share: 0.7 },
-  { from: 0, at: 0.64, turn: 46, reach: 0.27, rise: 9, birth: 8, share: 0.7 },
-  { from: 0, at: 0.83, turn: 96, reach: 0.17, rise: 18, birth: 10, share: 0.6 },
+  { from: 0, at: 0.48, turn: -112, reach: 0.34, rise: 8, birth: 15, share: 0.8 },
+  { from: 0, at: 0.7, turn: 152, reach: 0.33, rise: 12, birth: 10, share: 0.8 },
+  { from: 0, at: 0.88, turn: 202, reach: 0.22, rise: 20, birth: 17, share: 0.7 },
+  { from: 0, at: 0.64, turn: 46, reach: 0.27, rise: 9, birth: 23, share: 0.7 },
+  { from: 0, at: 0.83, turn: 96, reach: 0.17, rise: 18, birth: 28, share: 0.6 },
   { from: 2, at: 0.42, turn: -46, reach: 0.25, rise: 8, birth: 13, share: 0.95 },
-  { from: 1, at: 0.45, turn: 122, reach: 0.2, rise: 3, birth: 16, share: 0.85 },
-  { from: 0, at: 0.93, turn: 30, reach: 0.16, rise: 28, birth: 19, share: 0.6 },
-  { from: 2, at: 0.5, turn: 58, reach: 0.21, rise: 1, birth: 23, share: 0.95 },
-  { from: 1, at: 0.62, turn: 224, reach: 0.23, rise: 8, birth: 28, share: 0.8 },
+  { from: 1, at: 0.45, turn: 122, reach: 0.2, rise: 3, birth: 19, share: 0.85 },
+  { from: 0, at: 0.93, turn: 30, reach: 0.16, rise: 28, birth: 21, share: 0.6 },
+  { from: 2, at: 0.5, turn: 58, reach: 0.21, rise: 1, birth: 25, share: 0.95 },
+  { from: 1, at: 0.62, turn: 224, reach: 0.23, rise: 8, birth: 31, share: 0.8 },
   { from: 0, at: 0.42, turn: 190, reach: 0.44, rise: -3, birth: 34, share: 1.05 },
   { from: 3, at: 0.5, turn: 38, reach: 0.18, rise: 9, birth: 41, share: 0.7 },
   { from: 4, at: 0.5, turn: -58, reach: 0.23, rise: 8, birth: 49, share: 0.7 },
@@ -94,35 +94,3 @@ export const SHOOTS: Shoot[] = (() => {
     return { limb, slot: count[limb]++ }
   })
 })()
-
-export interface BlossomSpot {
-  /** An welchem Trieb sie sitzt */
-  shoot: number
-  /** Nach welcher Seite sie zeigt, in Grad (90 = nach vorn) */
-  turn: number
-  /** Wie weit oben auf dem Büschel sie sitzt, 0 = an der Seite, 1 = oben */
-  lift: number
-}
-
-/** Je Blüte der beste von 36 Vorschlägen, einmal ausgerechnet: gut zu sehen, zu zweit oder zu dritt beisammen */
-const CHOSEN =
-  '0801zd2vfdph13y1qj6j2dbu9ob4b635vlka8fkmx7j2ib7uchj7oy34ouau9iaiuf2zd6dhufhhp68nj8ih52fb7u8fi5o7f8i9' +
-  'cp1ed08u803gxlq69paue8nfih1ufho552xjgj883meihu98o2o7fv8tl1l8bhudsguc2f541kl90dboqlf2c133nt6nmwmdy25b' +
-  '6p1m2y6spwcojgf543o48vmqaos5cakw9i97vv22bph2uy908ferncuxkha7fvjd5shuj7f9jbqnc209w09oaephyltlbug6g23i' +
-  'wau4eiasdaes9553zd8j1ox9o9du925p8rp68mw7db69oia7dbaokfeu5uhu6ogolhabu22th6oh6ots6ul3gai00ou2bn9o2bpo'
-
-/**
- * Ein Vorschlag für den Platz einer Blüte. Sie sitzt an einem Trieb, den es schon gibt, wenn sie dazukommt,
- * deshalb wechselt sie ihren Platz nicht. Die ersten Triebe bekommen je eine, danach treffen die hohen
- * Nummern einen Trieb, der schon eine Blüte trägt. Nach vielen Trainings sind es mehr Triebe als Blüten,
- * dann dürfen sie auch weiter außen sitzen.
- */
-export function blossomAt(i: number, choice: number, earlier: BlossomSpot[]): BlossomSpot {
-  const near = earlier[i - 1 - (choice % 6)]
-  const most = Math.min(MOST_SHOOTS, i + 1 + 0.9 * Math.max(0, i - 30))
-  const shoot = i < 5 ? i + 1 : choice >= 18 && near ? near.shoot : 1 + Math.floor(dice(i, 72 + choice * 8) * most)
-  return { shoot, turn: 90 + (dice(i, 73 + choice * 8) - 0.5) * 170, lift: dice(i, 74 + choice * 8) }
-}
-
-export const BLOSSOMS: BlossomSpot[] = []
-for (let i = 0; i < MOST_BLOSSOMS; i++) BLOSSOMS.push(blossomAt(i, parseInt(CHOSEN[i] ?? '0', 36), BLOSSOMS))

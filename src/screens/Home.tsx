@@ -3,7 +3,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { db, isActive, WORKOUT_NAMES, type WorkoutId } from '../db'
 import { BackupRow } from '../BackupRow'
 import { formatHeadDate, formatMinutes, formatShortDate, isoDay, startOfWeek } from '../format'
-import { useDaytime } from '../daytime'
+import { useDaytime, useToday } from '../daytime'
 import { loadPoints } from '../points'
 import { WEEK_GOAL } from '../queries'
 import { loadStreak } from '../streak'
@@ -22,8 +22,9 @@ import { DrawnCheck } from '../motion'
 import { TreeInfo } from '../TreeInfo'
 import { TreeView } from '../TreeView'
 
-/** So hoch liegen die Hügel am Fuß der Terrasse */
-const HILLS_HIGH = 40
+/** So hoch über dem unteren Rand der Terrasse beginnt der helle Stein und nachts, wo er dunkel ist, die Seite */
+const STONE_HIGH = 139
+const FOOT_HIGH = 40
 
 const countText = (n: number) => (n === 1 ? '1 Übung' : `${n} Übungen`)
 
@@ -53,8 +54,9 @@ export function Home({
     const count = (w: WorkoutId) => all.filter((e) => e.workout === w).length
     return { upper: count('upper'), lower: count('lower') }
   }, [])
-  // Mit einer neuen Woche wird neu gerechnet, auch wenn sich an den Daten nichts geändert hat.
-  const week = startOfWeek(Date.now())
+  // Bleibt die App offen, zeichnet die Seite an jedem neuen Tag neu: Datum, Dehnen, Atmen und Woche stimmen dann.
+  // Mit einer neuen Woche wird auch die Serie neu gerechnet.
+  const week = startOfWeek(useToday())
   const streak = useLiveQuery(() => loadStreak(), [week])
   const points = useLiveQuery(() => loadPoints(), [])
   // Morgens, tagsüber und abends liegt die Terrasse in einem anderen Licht, das Studio auf den Fotos auch.
@@ -66,11 +68,12 @@ export function Home({
   useEffect(() => {
     // Ausgeblendet hat sie keinen Platz auf dem Bildschirm, dann gibt es nichts zu messen.
     if (!hero || page) return
-    const check = () => setSkyOnTop(hero.getBoundingClientRect().bottom > HILLS_HIGH)
+    const edge = daytime === 'night' ? FOOT_HIGH : STONE_HIGH
+    const check = () => setSkyOnTop(hero.getBoundingClientRect().bottom > edge)
     check()
     window.addEventListener('scroll', check, { passive: true })
     return () => window.removeEventListener('scroll', check)
-  }, [hero, page])
+  }, [hero, page, daytime])
 
   // Hinter der Auswahl bleibt die Startseite fertig geladen, sie ist nur ausgeblendet. So steht sie
   // beim Zurückkommen sofort wieder da, an der Stelle, an der man war (siehe src/App.tsx).
@@ -95,6 +98,7 @@ export function Home({
     <>
       {chooser}
       <main className="wn wn-home" hidden={page !== null}>
+        <h1 className="wn-unseen">Start</h1>
         {skyOnTop && !page && <StatusTone color={`var(--wn-sky-${daytime})`} />}
         <header className={`wn-hero is-${daytime}`} ref={setHero}>
           <TreeView daytime={daytime} />

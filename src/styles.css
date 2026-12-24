@@ -219,7 +219,7 @@ button {
 /* Die Terrasse der Startseite: Sterne funkeln, der Dunst zieht langsam hin und her. */
 @keyframes star-glint {
   from {
-    opacity: 0.2;
+    opacity: 0.15;
   }
 }
 
@@ -229,6 +229,80 @@ button {
   }
   to {
     transform: translateX(8%);
+  }
+}
+
+@keyframes lake-glint {
+  from {
+    opacity: 0.08;
+    transform: translateX(-1.6%);
+  }
+  to {
+    opacity: 0.75;
+    transform: translateX(1.6%);
+  }
+}
+
+@keyframes smoke-rise {
+  from {
+    opacity: 0;
+    transform: translateY(16%) scale(0.72, 0.8);
+  }
+  45% {
+    opacity: 0.5;
+  }
+  to {
+    opacity: 0;
+    transform: translate(6%, -16%) scale(1.12, 1.1);
+  }
+}
+
+@keyframes snow-fall {
+  to {
+    transform: translateY(var(--high));
+  }
+}
+
+@keyframes snow-sway {
+  from {
+    translate: -9px;
+  }
+  to {
+    translate: 9px;
+  }
+}
+
+/* Den größeren Teil der Zeit ist nichts zu sehen. */
+@keyframes leaf-fall {
+  from {
+    opacity: 0;
+    transform: translate(0, -2%);
+  }
+  4% {
+    opacity: 1;
+  }
+  38% {
+    opacity: 1;
+  }
+  43%,
+  to {
+    opacity: 0;
+    transform: translate(-84px, 99%);
+  }
+}
+
+@keyframes leaf-turn {
+  from {
+    transform: translateX(-11px) rotate(-50deg);
+  }
+  to {
+    transform: translateX(11px) rotate(64deg);
+  }
+}
+
+@keyframes far-behind {
+  to {
+    transform: translateY(var(--lag));
   }
 }
 

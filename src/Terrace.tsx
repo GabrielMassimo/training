@@ -1,115 +1,163 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import type { Daytime } from './breathing'
 import { ridgeLine } from './Hills'
 
 /*
- * Die Terrasse am See, auf der der Baum steht. Hinten liegt ein vorgerechnetes Bild (Himmel, Berge, Ufer, See),
- * davor die steinerne Brüstung, beide aus scripts/make-terrace.mjs. Dazwischen wandert Dunst, nachts funkeln ein
- * paar Sterne. Den Fuß bilden zwei Hügelkämme in der Form der Startseite (src/Hills.tsx).
+ * Die Terrasse am See, auf der der Baum steht. Sie besteht aus vorgerechneten Bildern (scripts/make-terrace.mjs):
+ * hinten der Himmel, davor Sonne oder Mond, die Berge mit Ufer und See, vorn die steinerne Brüstung. Darauf liegen
+ * im Winter Schnee, im Herbst Laub und im Frühling Blüten. Den Fuß bilden drei Hügelkämme in der Form der
+ * Startseite (src/Hills.tsx).
  *
- * Alle Maße gelten vom unteren Rand aus: Ist das Feld niedriger, fehlt oben ein Stück Himmel, die Brüstung bleibt,
- * wo sie ist. Die Farben stehen in src/walnut.css.
+ * Was sich bewegt (Dunst, Glanz auf dem Wasser, Sterne, Rauch, Flocken und Blätter), bewegt sich nur mit `transform`
+ * und `opacity`. Maße, Farben und Abläufe stehen in src/walnut.css (`.wn-ter…`).
  */
 
-type Season = 'gruen' | 'herbst' | 'winter'
+type Season = 'fruehling' | 'gruen' | 'herbst' | 'winter'
 
 const PICTURES = import.meta.glob<string>('./images/terrasse/*.webp', { eager: true, import: 'default', query: '?url' })
-const pictureOf = (part: 'ferne' | 'stein', daytime: Daytime, season: Season) =>
-  PICTURES[`./images/terrasse/${part}-${daytime}-${season}.webp`]
+const picture = (name: string) => PICTURES[`./images/terrasse/${name}.webp`]
 
-/** Dieselben Monate wie beim Baum: Schnee von Dezember bis Februar, Kupfer im Oktober und November */
+/** Dieselben Monate wie beim Baum: Schnee von Dezember bis Februar, Blüten im März und April, Laub im Oktober und November */
 const seasonOf = (month: number): Season =>
-  month === 12 || month <= 2 ? 'winter' : month >= 10 ? 'herbst' : 'gruen'
+  month === 12 || month <= 2 ? 'winter' : month <= 4 ? 'fruehling' : month >= 10 ? 'herbst' : 'gruen'
 
-/** Größe des Bildes, für das alle Maße gelten */
-const WIDE = 402
-const FAR_HIGH = 340
+/** Was auf der Brüstung liegt */
+const ON_STONE = { fruehling: 'blueten', gruen: null, herbst: 'laub', winter: 'schnee' } as const
 
-/** Ein paar Sterne funkeln, die übrigen stehen im Bild: Ort in Punkten und Beginn in Sekunden */
-const STARS = [
-  [52, 92, 0],
-  [231, 84, -3],
-  [148, 72, -5],
-  [28, 138, -1.5],
-  [262, 106, -6],
-  [96, 122, -4],
-]
-
-/** Licht der Sonne oder des Mondes, das sich als Hauch auch vor den Baum legt: Mitte, Reichweite, Verlauf */
-const GLOW: Record<Daytime, { x: number; y: number; r: number; stops: [at: number, much: number][] }> = {
-  dawn: { x: 335, y: 167, r: 220, stops: [[0, 0.24], [0.2, 0.15], [0.4, 0.085], [0.7, 0.025], [1, 0]] },
-  day: { x: 0, y: 40, r: 300, stops: [[0, 0.14], [0.5, 0.05], [1, 0]] },
-  // Der Mond selbst bleibt frei, sonst würde er grau.
-  night: { x: 335, y: 122, r: 170, stops: [[0, 0], [0.147, 0], [0.165, 0.13], [0.45, 0.05], [1, 0]] },
+interface Light {
+  daytime: Daytime
+  season: Season
 }
 
-/** Die beiden Kämme am Fuß. Sie bleiben unter der Schrift. */
-const FOOT_HIGH = 92
+/** Die Bilder zu einem Licht, von hinten nach vorn */
+function picturesOf({ daytime, season }: Light) {
+  const on = ON_STONE[season]
+  return {
+    sky: picture(`himmel-${daytime}`),
+    disc: daytime === 'day' ? null : picture(`licht-${daytime}`),
+    land: picture(`land-${daytime}-${season}`),
+    stone: picture(`stein-${daytime}`),
+    onStone: on && picture(`${on}-${daytime}`),
+  }
+}
+
+/** Länger wartet das neue Licht nicht: Der Baum davor hat dann schon seine Farben. */
+const PATIENCE_MS = 3000
+
+/** Fertig, sobald alles geladen ist. Fehlt ein Bild, geht es ohne weiter: Dahinter liegt eine ruhige Fläche. */
+const loadAll = (light: Light) =>
+  Promise.race([
+    new Promise((ready) => window.setTimeout(ready, PATIENCE_MS)),
+    Promise.all(
+      Object.values(picturesOf(light)).map((src) => {
+        if (!src) return
+        const image = new Image()
+        image.src = src
+        return image.decode().catch(() => {})
+      }),
+    ),
+  ])
+
+/** Sterne, die funkeln, die übrigen stehen im Bild: Ort in Prozent der Breite und Punkten ab Datum, Größe, Beginn */
+const STARS = [
+  [13, 62, 5, 0],
+  [57.5, 24, 6, -3],
+  [37, 74, 4, -5],
+  [68, 78, 5, -1.5],
+  [24, 98, 4, -6],
+  [50, 112, 4, -4],
+]
+
+/** Was in der Luft ist, neben den Flocken im Winter: Ort in Prozent der Breite, Dauer und Beginn in Sekunden */
+const DRIFTING: Partial<Record<Season, { path: string; pieces: [x: number, lasts: number, from: number, size: number][] }>> = {
+  fruehling: {
+    path: 'M5 9.4C2.6 7.6 1 5.6 1.4 3.2 1.7 1.4 3.6.8 5 2 6.4.8 8.3 1.4 8.6 3.2 9 5.6 7.4 7.6 5 9.4Z',
+    pieces: [
+      [66, 27, -4, 6],
+      [92, 34, -19, 5],
+      [40, 41, -30, 5],
+    ],
+  },
+  herbst: { path: 'M.6 7.2C2 3.4 5 1.4 9.6 1 9 5 6.6 8.2 2.4 8.2L.5 9.6Z', pieces: [[84, 44, -9, 8]] },
+}
+
+/** Die drei Kämme am Fuß, von hinten nach vorn: Sie führen vom Stein in den Ton der Seite. */
+const FOOT_HIGH = 100
 const FOOT = [
-  { path: ridgeLine({ seed: 95, span: 2.8, top: 25, low: 39 }, FOOT_HIGH), top: 25, deep: 20 },
-  { path: ridgeLine({ seed: 83, span: 2.6, top: 34, low: 47 }, FOOT_HIGH), top: 34, deep: 34 },
+  { path: ridgeLine({ seed: 95, span: 2.8, top: 25, low: 38 }, FOOT_HIGH), top: 25, deep: 26 },
+  { path: ridgeLine({ seed: 340, span: 2.4, top: 33, low: 46 }, FOOT_HIGH), top: 33, deep: 28 },
+  { path: ridgeLine({ seed: 83, span: 2.6, top: 42, low: 53 }, FOOT_HIGH), top: 42, deep: 40 },
 ]
 const FADE = [0, 0.12, 0.28, 0.46, 0.66, 0.84, 1]
 
-/** Eine Zeichenfläche, die genauso beschnitten wird wie das Bild der Ferne */
-function Layer({ children }: { children: ReactNode }) {
+function Foot({ id }: { id: string }) {
   return (
-    <svg className="wn-ter-layer" viewBox={`0 0 ${WIDE} ${FAR_HIGH}`} preserveAspectRatio="xMidYMax slice">
-      {children}
+    <svg className="wn-ter-foot" viewBox={`0 0 402 ${FOOT_HIGH}`} preserveAspectRatio="none">
+      {FOOT.map(({ path, top, deep }, i) => (
+        <g key={top} className={`is-${i + 1}`}>
+          <linearGradient id={`ter-foot-${id}-${i}`} gradientUnits="userSpaceOnUse" x1="0" x2="0" y1={top} y2={top + deep}>
+            {FADE.map((t) => (
+              <stop key={t} offset={t} stopOpacity={(1 - t) ** 1.6} />
+            ))}
+          </linearGradient>
+          <path d={path} />
+          <path d={path} fill={`url(#ter-foot-${id}-${i})`} />
+        </g>
+      ))}
     </svg>
   )
 }
 
-function Behind({ daytime, season }: { daytime: Daytime; season: Season }) {
+const after = (seconds: number): CSSProperties => ({ animationDelay: `${seconds}s` })
+
+/** Fehlt ein Bild, zeigt der Browser sonst einen Rahmen. */
+const Picture = ({ src, name }: { src: string; name?: string }) => (
+  <img className={name} src={src} alt="" onError={(event) => (event.currentTarget.style.visibility = 'hidden')} />
+)
+
+function Behind({ light }: { light: Light }) {
+  const { daytime, season } = light
+  const { sky, disc, land, stone, onStone } = picturesOf(light)
+  const drifting = DRIFTING[season]
   return (
     <>
       <div className="wn-ter-view">
-        <img className="wn-ter-far" src={pictureOf('ferne', daytime, season)} alt="" />
-        {daytime === 'night' && (
-          <Layer>
-            <radialGradient id="ter-star">
-              <stop offset="0.3" stopColor="var(--wn-ivory)" />
-              <stop offset="1" stopColor="var(--wn-ivory)" stopOpacity="0" />
-            </radialGradient>
-            {STARS.map(([x, y, s]) => (
-              <circle key={x} className="wn-ter-star" cx={x} cy={y} r="1.5" fill="url(#ter-star)" style={{ animationDelay: `${s}s` }} />
+        <div className="wn-ter-heaven">
+          <Picture name="wn-ter-sky" src={sky} />
+          {daytime === 'night' &&
+            STARS.map(([x, y, size, from]) => (
+              <i key={x} className="wn-ter-star" style={{ left: `${x}%`, width: size, height: size, '--y': `${y}px`, ...after(from) } as CSSProperties} />
             ))}
-          </Layer>
+          {disc && <Picture name="wn-ter-disc" src={disc} />}
+        </div>
+        <div className="wn-ter-far">
+          <Picture src={land} />
+          <i className="wn-ter-glint is-one" />
+          <i className="wn-ter-glint is-two" />
+          <i className="wn-ter-smoke" />
+          <i className="wn-ter-smoke is-late" />
+          <i className="wn-ter-mist is-far" />
+          <i className="wn-ter-mist is-lake" />
+        </div>
+        {season === 'winter' && (
+          <div className="wn-ter-air">
+            <i className="wn-ter-snow is-far" />
+            <i className="wn-ter-snow" />
+          </div>
         )}
-        <div className="wn-ter-mist is-far" />
-        <div className="wn-ter-mist is-lake" />
-        <img className="wn-ter-stone" src={pictureOf('stein', daytime, season)} alt="" />
+        <Picture name="wn-ter-stone" src={stone} />
+        {onStone && <Picture name="wn-ter-stone is-on" src={onStone} />}
         <div className="wn-ter-grain" />
       </div>
-      <svg className="wn-ter-foot" viewBox={`0 0 ${WIDE} ${FOOT_HIGH}`} preserveAspectRatio="none">
-        {FOOT.map(({ path, top, deep }, i) => (
-          <g key={top} className={i === 0 ? 'is-back' : 'is-front'}>
-            <linearGradient id={`ter-foot-${daytime}-${i}`} gradientUnits="userSpaceOnUse" x1="0" x2="0" y1={top} y2={top + deep}>
-              {FADE.map((t) => (
-                <stop key={t} offset={t} stopOpacity={(1 - t) ** 1.7} />
-              ))}
-            </linearGradient>
-            <path d={path} />
-            <path d={path} fill={`url(#ter-foot-${daytime}-${i})`} />
-          </g>
-        ))}
-      </svg>
+      {drifting?.pieces.map(([x, lasts, from, size]) => (
+        <i key={x} className="wn-ter-drift" style={{ left: `${x}%`, animationDuration: `${lasts}s`, ...after(from) }}>
+          <svg viewBox="0 0 10 10" width={size} height={size}>
+            <path className={`is-${season}`} d={drifting.path} />
+          </svg>
+        </i>
+      ))}
+      <Foot id={`${daytime}-${season}`} />
     </>
-  )
-}
-
-/** Vor dem Baum liegt nur das Licht: Er steht auf der Terrasse, der Dunst bleibt draußen über dem See. */
-function Glow({ daytime }: { daytime: Daytime }) {
-  const { x, y, r, stops } = GLOW[daytime]
-  return (
-    <Layer>
-      <radialGradient id={`ter-glow-${daytime}`} gradientUnits="userSpaceOnUse" cx={x} cy={y} r={r}>
-        {stops.map(([at, much]) => (
-          <stop key={at} offset={at} style={{ stopColor: 'var(--ter-glow)' }} stopOpacity={much} />
-        ))}
-      </radialGradient>
-      <circle cx={x} cy={y} r={r} fill={`url(#ter-glow-${daytime})`} />
-    </Layer>
   )
 }
 
@@ -124,29 +172,63 @@ interface Props {
   children?: ReactNode
 }
 
-/** Füllt seinen Rahmen. Wechselt die Tageszeit, blendet das neue Licht weich über das alte. */
+/**
+ * Füllt seinen Rahmen. Wechselt die Tageszeit, lädt das neue Licht erst fertig und blendet dann weich über das alte.
+ * Alles, was sich bewegt, hält an, solange die Terrasse nicht zu sehen ist.
+ */
 export function Terrace({ daytime, month = new Date().getMonth() + 1, children }: Props) {
   const season = seasonOf(month)
-  const [before, setBefore] = useState(daytime)
+  const [shown, setShown] = useState<Light[]>([{ daytime, season }])
+  const [loaded, setLoaded] = useState(false)
+  const root = useRef<HTMLDivElement>(null)
+
   useEffect(() => {
-    if (before === daytime) return
-    const timer = window.setTimeout(() => setBefore(daytime), BLEND_MS)
-    return () => window.clearTimeout(timer)
-  }, [before, daytime])
-  const shown = before === daytime ? [daytime] : [before, daytime]
+    let timer = 0
+    let current = true
+    const next = { daytime, season }
+    void loadAll(next).then(() => {
+      if (!current) return
+      setLoaded(true)
+      setShown((now) => {
+        const top = now[now.length - 1]
+        return top.daytime === daytime && top.season === season ? now : [...now, next]
+      })
+      timer = window.setTimeout(() => setShown((now) => now.slice(-1)), BLEND_MS)
+    })
+    return () => {
+      current = false
+      window.clearTimeout(timer)
+    }
+  }, [daytime, season])
+
+  useEffect(() => {
+    const element = root.current
+    if (!element) return
+    const watch = new IntersectionObserver(([entry]) => element.toggleAttribute('data-away', !entry.isIntersecting))
+    watch.observe(element)
+    return () => watch.disconnect()
+  }, [])
+
+  const parts = shown.map((light, i) => ({
+    light,
+    key: `${light.daytime}-${light.season}`,
+    name: `wn-ter-part is-${light.daytime}${i > 0 ? ' is-next' : ''}${i < shown.length - 1 ? ' is-past' : ''}`,
+  }))
 
   return (
-    <div className="wn-ter">
-      {shown.map((time, i) => (
-        <div key={`${time}-${season}`} className={`wn-ter-part is-${time}${i > 0 ? ' is-next' : ''}`} aria-hidden="true">
-          <Behind daytime={time} season={season} />
+    // Die Nacht steht auch hier außen: Danach richtet sich die Farbe der Schrift (src/walnut.css, `.wn-hero`).
+    <div className={`wn-ter${loaded ? ' is-loaded' : ''}${shown[shown.length - 1].daytime === 'night' ? ' is-night' : ''}`} ref={root}>
+      {parts.map(({ light, key, name }) => (
+        <div key={key} className={name} aria-hidden="true">
+          <Behind light={light} />
         </div>
       ))}
       <div className={`wn-ter-tree is-${daytime}`}>{children}</div>
+      {/* Vor dem Baum liegt nur ein Hauch Licht: Er steht auf der Terrasse, der Dunst bleibt draußen über dem See. */}
       <div className="wn-ter-part wn-ter-front" aria-hidden="true">
-        {shown.map((time, i) => (
-          <div key={time} className={`wn-ter-part is-${time}${i > 0 ? ' is-next' : ''}`}>
-            <Glow daytime={time} />
+        {parts.map(({ key, name }) => (
+          <div key={key} className={name}>
+            <i className="wn-ter-glow" />
           </div>
         ))}
       </div>

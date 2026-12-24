@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Dialog } from './Dialog'
-import { formatCount } from './format'
+import { formatCount, formatPoints } from './format'
 import { POINTS_BREATH, POINTS_PER_SHOOT, POINTS_STRETCH, stageOf, type Points } from './points'
 import { WEEK_GOAL } from './queries'
 import { POINTS_GOAL, POINTS_PER_WEEK, POINTS_TRAINING, POINTS_WEEKS_MAX } from './streak'
@@ -12,7 +12,7 @@ import { POINTS_GOAL, POINTS_PER_WEEK, POINTS_TRAINING, POINTS_WEEKS_MAX } from 
 export function TreeInfo({ points }: { points: Points }) {
   const [open, setOpen] = useState(false)
   const stage = stageOf(points.total)
-  const missing = stage.missing ? `Noch ${formatCount(stage.missing)} Punkte bis ${stage.upTo}` : 'Er wächst weiter'
+  const missing = stage.missing ? `Noch ${formatPoints(stage.missing)} bis ${stage.upTo}` : 'Er wächst weiter'
 
   return (
     <>
@@ -50,8 +50,8 @@ export function TreeInfo({ points }: { points: Points }) {
               {POINTS_PER_SHOOT} Punkte sind ein neuer Trieb. Ein Training mit neuem Bestwert bringt dazu eine Blüte.
             </li>
             <li>
-              Jedes Training bringt {POINTS_TRAINING} Punkte, dazu {POINTS_PER_WEEK} für jede Woche deiner Serie
-              (höchstens {POINTS_WEEKS_MAX}). Das Wochenziel von {WEEK_GOAL} Trainings bringt {POINTS_GOAL} extra.
+              Jedes Training bringt {POINTS_TRAINING} Punkte, dazu {POINTS_PER_WEEK} für jede Woche, die deine Serie
+              vorher schon gedauert hat (höchstens {POINTS_WEEKS_MAX}). Das Wochenziel von {WEEK_GOAL} Trainings bringt {POINTS_GOAL} extra.
             </li>
             <li>
               Dehnen bringt {POINTS_STRETCH} Punkte, eine Atemübung {POINTS_BREATH}, beides einmal am Tag.

@@ -159,7 +159,7 @@ function paint(
   grade: number,
 ) {
   // willReadFrequently heißt hier: Der Prozessor zeichnet, nicht die Grafikeinheit. Für so kleine Bilder ist das
-  // schneller. Vor allem fielen in Edge sonst manchmal alle Figuren auf einmal aus, und mit ihnen Baum und Foto.
+  // schneller. Vor allem fielen in Edge sonst manchmal alle Figuren auf einmal aus, und mit ihnen der Baum.
   const ctx = canvas.getContext('2d', { willReadFrequently: true })
   if (!ctx) return
   // Auf schmalen Displays macht das CSS die Figur kleiner. Gezeichnet wird in der Größe, in der sie

@@ -231,6 +231,8 @@ Format: quadratisch, mindestens 1254 × 1254 Pixel, fotorealistisch, ohne Rahmen
 
 ## Neues Bild für die Startseite (Dezember 2026)
 
+Seit dem 24.12.2026 überholt: Oben auf der Startseite steht der Baum, vom Foto ist nur noch ein flacher Streifen zu sehen. Vor dem Benutzen neu schreiben.
+
 Das heutige Foto wirkt zu sehr nach Fitnessstudio. Gesucht ist ein Mittelding: ein stiller Raum mit Blick in die Natur und nur einem einzigen Gerät. Schick beide Prompts in derselben Unterhaltung, damit die Bilder zusammenpassen. Lade die Ergebnisse ohne Text und ohne Rahmen hier hoch.
 
 ### Oberkörper

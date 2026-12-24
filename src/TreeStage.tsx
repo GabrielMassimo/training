@@ -34,23 +34,25 @@ const LEAN_OUT = 2600
 const ASIDE = 70
 /** Ein Finger dreht erst, wenn er so viele Punkte zur Seite gewischt hat. Bis dahin könnte er auch die Seite scrollen wollen. */
 const SIDEWAYS = 6
+/** So lange wechselt das Licht, wenn sich die Tageszeit ändert. So lange blendet auch das Bild der Terrasse (src/Terrace.tsx). */
+const DUSK_MS = 1600
 /** So lange bleibt ein Blatt in der Luft. */
 const FALL_MS = 7000
 
 /** Die Jahreszeit im Baum, je Monat von Januar bis Dezember */
 const SEASONS: Season[] = [
-  { snow: 1, fresh: 0, copper: 0 },
-  { snow: 0.7, fresh: 0, copper: 0 },
-  { snow: 0, fresh: 0.7, copper: 0 },
-  { snow: 0, fresh: 1, copper: 0 },
-  { snow: 0, fresh: 0.7, copper: 0 },
-  { snow: 0, fresh: 0.15, copper: 0 },
-  { snow: 0, fresh: 0, copper: 0 },
-  { snow: 0, fresh: 0, copper: 0 },
-  { snow: 0, fresh: 0, copper: 0.09 },
-  { snow: 0, fresh: 0, copper: 0.24 },
-  { snow: 0, fresh: 0, copper: 0.36 },
-  { snow: 0.85, fresh: 0, copper: 0 },
+  { snow: 1, fresh: 0, copper: 0, sparks: 0 },
+  { snow: 0.7, fresh: 0, copper: 0, sparks: 0 },
+  { snow: 0, fresh: 0.7, copper: 0, sparks: 0 },
+  { snow: 0, fresh: 1, copper: 0, sparks: 0 },
+  { snow: 0, fresh: 0.7, copper: 0, sparks: 0 },
+  { snow: 0, fresh: 0.15, copper: 0, sparks: 0.6 },
+  { snow: 0, fresh: 0, copper: 0, sparks: 1 },
+  { snow: 0, fresh: 0, copper: 0, sparks: 0.7 },
+  { snow: 0, fresh: 0, copper: 0.18, sparks: 0 },
+  { snow: 0, fresh: 0, copper: 0.55, sparks: 0 },
+  { snow: 0, fresh: 0, copper: 0.85, sparks: 0 },
+  { snow: 0.85, fresh: 0, copper: 0, sparks: 0 },
 ]
 
 const ease = (from: number, to: number, x: number) => {
@@ -120,7 +122,7 @@ export interface TreeStageProps {
 }
 
 function describe(shoots: number, blooms: number) {
-  if (shoots === 0) return 'Dein Baum: noch ein Keim. Mit dem ersten Training beginnt er zu wachsen.'
+  if (shoots === 0) return 'Dein Baum: noch ein Keim. Er wächst mit Training, Dehnen und Atmen.'
   const bloom = blooms === 0 ? '' : blooms === 1 ? ' mit einer Blüte' : ` mit ${blooms} Blüten`
   return `Dein Baum: ${stageName(shoots)}${bloom}. Mit den Pfeiltasten drehen.`
 }
@@ -148,6 +150,8 @@ export function TreeStage({ shoots, blooms, from, startDelay = 0, daytime = 'day
     dirty: true,
     /** Neuer Stand, der noch in die Szene muss */
     tree: null as Tree | null,
+    /** So viele Millisekunden wechselt das Licht schon. */
+    dusk: DUSK_MS,
     /** So viele Millisekunden wächst der Baum schon. Negativ = Pause davor, null = ausgewachsen */
     growing: null as number | null,
   })
@@ -156,6 +160,8 @@ export function TreeStage({ shoots, blooms, from, startDelay = 0, daytime = 'day
   const scene = useRef<Scene | null>(null)
   const seasonNow = useRef(season)
   seasonNow.current = season
+  const daytimeNow = useRef(daytime)
+  daytimeNow.current = daytime
 
   useEffect(() => {
     const n = now.current
@@ -173,9 +179,11 @@ export function TreeStage({ shoots, blooms, from, startDelay = 0, daytime = 'day
   }, [season])
 
   useEffect(() => {
-    scene.current?.recolor()
+    if (!scene.current) return
+    scene.current.relight(daytime)
+    now.current.dusk = still ? DUSK_MS : 0
     now.current.dirty = true
-  }, [daytime])
+  }, [daytime, still])
 
   useEffect(() => {
     const element = canvas.current
@@ -222,7 +230,8 @@ export function TreeStage({ shoots, blooms, from, startDelay = 0, daytime = 'day
       const { leafSpot, bloomSpot } = of.form
       const petal = of.blooms > 0 && dice(fallen, 91) < 0.4
       const spots = petal ? bloomSpot : leafSpot
-      const at = Math.floor(dice(fallen, 92) * (spots.length / 4)) * 4
+      // Hinter den Blüten stehen noch die Knospen, von denen fällt nichts.
+      const at = Math.floor(dice(fallen, 92) * (petal ? of.blooms : spots.length / 4)) * 4
       if (spots[at + 3] < 0.01) return
       falling.push({
         kind: petal ? 'petal' : 'leaf',
@@ -268,13 +277,14 @@ export function TreeStage({ shoots, blooms, from, startDelay = 0, daytime = 'day
         n.spin *= Math.exp(-passed / 380)
         n.dirty = true
       }
-      const busy = n.held || Math.abs(n.spin) > 0.002 || n.growing !== null
+      const busy = n.held || Math.abs(n.spin) > 0.002 || n.growing !== null || n.dusk < DUSK_MS
       if (still && !n.dirty) return
       if (!busy && !n.dirty && time - drawnAt < CALM_MS) return
       const step = drawnAt === 0 ? 0 : Math.min(time - drawnAt, 100)
       drawnAt = time
       n.dirty = false
       if (!still) seconds += step / 1000
+      n.dusk = Math.min(DUSK_MS, n.dusk + step)
       if (!n.turned && !still) n.sway += step
 
       // Das Wachsen
@@ -313,7 +323,7 @@ export function TreeStage({ shoots, blooms, from, startDelay = 0, daytime = 'day
               falling.push({
                 kind: 'petal',
                 from: tree.bloom.map((v, k) => v + (dice(i, 95 + k) - 0.5) * 0.05) as Vec,
-                size: tree.form.bloomSpot[tree.form.bloomSpot.length - 1] * (0.6 + 0.35 * dice(i, 98)),
+                size: tree.form.bloomSpot[tree.blooms * 4 - 1] * (0.6 + 0.35 * dice(i, 98)),
                 seed: dice(i, 99),
                 since: -i * 230,
                 far: (i % 2 === 0 ? 1 : -1) * (0.08 + 0.3 * dice(i, 100)),
@@ -344,6 +354,7 @@ export function TreeStage({ shoots, blooms, from, startDelay = 0, daytime = 'day
         leaves,
         blooms: opened,
         shine,
+        dusk: ease(0, DUSK_MS, n.dusk),
         weight,
         loose: falling.filter((f) => f.since > 0).map((f) => flightOf(f, 0.02)),
       })
@@ -368,6 +379,8 @@ export function TreeStage({ shoots, blooms, from, startDelay = 0, daytime = 'day
       opening = false
       if (!made) throw new Error('Kein WebGL 2')
       made.season(seasonNow.current)
+      made.relight(daytimeNow.current)
+      now.current.dusk = DUSK_MS
       scene.current = made
       if (!now.current.tree && tree) now.current.tree = tree
       count = spent = grade = 0
