@@ -15,16 +15,16 @@ export const wait = (ms: number) =>
 
 /**
  * Eine laufende Uhr. DM Sans hat verschieden breite Ziffern, deshalb bekommt jede denselben Platz (`.wn-digit`).
- * Sonst rückten Minuten und Doppelpunkt jede Sekunde hin und her.
+ * Sonst rückten Minuten und Doppelpunkt jede Sekunde hin und her. Nur die Stunde steht dicht, sie wechselt selten.
  */
 export const Digits = ({ text }: { text: string }) =>
   [...text].map((sign, i) =>
-    sign >= '0' && sign <= '9' ? (
+    sign >= '0' && sign <= '9' && !(i === 0 && /^\d:\d\d:/.test(text)) ? (
       <span key={i} className="wn-digit">
         {sign}
       </span>
     ) : (
-      <span key={i} className="wn-colon">
+      <span key={i} className={sign === ':' ? 'wn-colon' : undefined}>
         {sign}
       </span>
     ),
