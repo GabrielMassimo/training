@@ -1,11 +1,11 @@
 // Weitere Übungen: Trizeps über Kopf, Rumpf, Kniebeugen am Gerät und an der Bank, Hüfte.
 // Wie eine Übung aufgebaut ist, steht in src/figures.ts.
 
-import { ANKLE, BACK, FORE, STAND, TORSO, UPPER, onTrunk, person } from './body'
+import { ANKLE, BACK, FORE, STAND, TORSO, UPPER, onTrunk, person, type Pose } from './body'
 import { barbell, block, cable, drum, dumbbell, foot, ground, pad, pulley, rod, stack, tower } from './gear'
 import { LAYER, type Scene } from './scene'
 import type { Exercise } from './exercise'
-import { FORWARD, RIGHT, UP, across, at, cos, cross, from, mirror, mix, sin, sub, times, toward, unit, type V3 } from './space'
+import { FORWARD, RIGHT, UP, across, at, cos, cross, from, length, mirror, mix, sin, sub, times, toward, unit, type V3 } from './space'
 
 const ZERO: V3 = [0, 0, 0]
 
@@ -25,6 +25,24 @@ function rope(s: Scene, hand: V3, knot: V3) {
     // Der Knubbel am Ende, damit die Hand nicht abrutscht
     drum(s, layer, from(h, [past, 5]), past, 2.5, 3)
   })
+}
+
+/** Der Knoten eines Zugseils: long weit von der Mitte zwischen den Händen, auf dem Weg zur Rolle */
+function knotOf(hand: V3, roll: V3, long: number): V3 {
+  const middle: V3 = [hand[0], hand[1], 0]
+  return from(middle, [unit(sub(roll, middle)), long])
+}
+
+/** Stelle neben dem Kopf. front, up und side zählen ab der Kopfmitte, sie liegt wie in body.ts. */
+function besideHead(trunk: Omit<Pose, 'arms' | 'legs'>, front: number, up: number, side: number): V3 {
+  const nod = trunk.nod ?? 0
+  const neck = nod * 0.55 + 8
+  return onTrunk(
+    trunk,
+    51.5 + 10 * cos(neck) + (7 + up) * cos(nod) - (2.2 + front) * sin(nod),
+    -1.2 + 10 * sin(neck) + (7 + up) * sin(nod) + (2.2 + front) * cos(nod),
+    side,
+  )
 }
 
 /** Kabelturm im Rücken der Figur, die Rolle oben. x: Platz der Säule */
@@ -83,6 +101,16 @@ function crease(s: Scene, { hip, knee }: { hip: V3; knee: V3 }, back: V3, r = 9)
   s.on(LAYER.hips - 1, () => pen.form([[pen.ball(from(hip, [u, 1], [across(back, u), 1]), r), pen.ball(from(hip, [u, 9], [across(back, u), 0.6]), r)]], { tone: 'shorts' }))
 }
 
+/**
+ * Atmen im Stütz: Die Hüfte hebt sich etwas, der Rücken gibt so weit nach, dass die Schultern
+ * stehen bleiben. Sonst höbe sich der Ellenbogen mit vom Boden. angle: Neigung des
+ * Körpers, reach: Weg vom Fuß zur Hüfte
+ */
+const heave = (s: Scene, angle: number, reach: number) => {
+  const up = 0.5 * s.breath
+  return { legs: angle + up, back: angle - (up * reach) / TORSO }
+}
+
 /** Bank quer hinter der Figur. x: Mitte, top: Höhe der Liegefläche */
 function benchAcross(s: Scene, x: number, top: number, half = 32) {
   block(s, LAYER.back, [x, top - 4, 0], [[14, 0, 0], [0, 4, 0], [0, 0, half]], 2, 'pad')
@@ -106,46 +134,52 @@ export const NEW_B: Record<string, Exercise> = {
       const shoulder = onTrunk(trunk, TORSO + 4, 2, 15.5)
       const upper = unit(from(toward(64), [RIGHT, 0.1]))
       const elbow = from(shoulder, [upper, UPPER])
-      const hand = from(elbow, [unit(from(toward(mix(184, 60, t)), [RIGHT, -0.32])), FORE])
+      const handAt = (n: number) => from(elbow, [unit(from(toward(mix(184, 60, n)), [RIGHT, -0.32])), FORE])
+      const hand = handAt(t)
       const { legs } = person(s, {
         ...trunk,
         nod: 2,
         arms: { hand, elbow: upper, grip: UP },
         legs: [
-          { ankle: [-48, 15, 11], toe: toward(-34) },
+          { ankle: [-48, 17.5, 11], toe: toward(-34) },
           { ankle: [26, ANKLE, -11], toe: FORWARD },
         ],
       })
       crease(s, legs[0], [-1, 0, 0])
       ground(s, -20, 72, 24)
       const roll: V3 = [-60, 162, 0]
-      const knot = from([hand[0], hand[1], 0], [unit(sub(roll, hand)), 13])
+      const knot = knotOf(hand, roll, 13)
       rope(s, hand, knot)
-      towerBehind(s, -86, { high: 170, roll, to: knot, lift: 44 * t })
+      // Das Gewicht steigt genau um das Stück Seil, das die Hände herausziehen.
+      const lift = length(sub(roll, knot)) - length(sub(roll, knotOf(handAt(0), roll, 13)))
+      towerBehind(s, -86, { high: 170, roll, to: knot, lift })
     },
   },
 
-  // Kniend vor dem Kabelturm, das Seil neben dem Kopf. Der Oberkörper rollt sich ein.
+  // Kniend vor dem Kabelturm, die Fäuste neben den Schläfen. Der Oberkörper rollt sich ein. Das Seil
+  // läuft rechts und links am Kopf vorbei und trifft sich erst dahinter, sonst ginge es hindurch.
   'crunches-kabel': {
     view: [18, 12],
     still: 0.8,
     draw: (s, t) => {
       const hip: V3 = [-14, 48, 0]
-      const bend = mix(4, 78, t)
-      const trunk = { hip, lean: mix(74, 34, t), bend, bendFrom: 4, nod: mix(4, 22, t) }
-      const hand = onTrunk(trunk, 61, 9, 12)
+      const trunkAt = (n: number) => ({ hip, lean: mix(74, 34, n), bend: mix(4, 78, n), bendFrom: 4, nod: mix(4, 22, n) })
+      const handAt = (n: number) => besideHead(trunkAt(n), 3, 1, 13.5)
+      const trunk = trunkAt(t)
+      const hand = handAt(t)
       const { legs } = person(s, {
         ...trunk,
         lap: true,
         arms: { hand, elbow: [0.5, -1, 0.35], grip: UP },
-        legs: { ankle: [-42, 9, 9], knee: [1, -0.6, 0], toe: toward(186) },
+        legs: { ankle: [-42, 5.5, 9], knee: [1, -0.6, 0], toe: toward(195) },
       })
       crease(s, legs[0], [-1, 0, 0])
       ground(s, 10, 66, 24)
       const roll: V3 = [34, 146, 0]
-      const knot = from([hand[0], hand[1], 0], [unit(sub(roll, hand)), 17])
+      const knot = knotOf(hand, roll, 25)
       rope(s, hand, knot)
-      tower(s, 56, { high: 152, from: roll, to: knot, lift: 40 * t, picked: 4 })
+      const lift = length(sub(roll, knot)) - length(sub(roll, knotOf(handAt(0), roll, 25)))
+      tower(s, 60, { high: 152, from: roll, to: knot, lift, picked: 4 })
     },
   },
 
@@ -157,25 +191,40 @@ export const NEW_B: Record<string, Exercise> = {
     draw: (s, t) => {
       const way = mix(-1, 1, t)
       const trunk = { hip: [0, 11, 0] as V3, lean: 116, bend: 18, twist: 46 * way, nod: 20, lap: true }
-      // Der Ball läuft im Bogen vor der Brust her und kommt neben der Hüfte an.
+      // Der Ball läuft im Bogen vor der Brust her, über die Oberschenkel hinweg, und kommt neben der
+      // Hüfte an.
       const swing = 80 * way
-      const ball: V3 = [-16 + 40 * cos(swing), mix(30, 54, cos(swing)), 42 * sin(swing)]
+      const ball: V3 = [-16 + 30 * cos(swing), mix(34, 58, cos(swing)), 41 * sin(swing)]
       // Die rechte Hand bleibt vor dem Ball, die linke dahinter. Dafür drehen sich die Hände etwas
       // weniger als der Ball wandert, sonst tauschten sie unterwegs sichtbar den Platz.
       const hold = mix(-80, 40, t)
       const side: V3 = [-sin(hold), 0, cos(hold)]
-      const before = LAYER.torso + 3
-      const behind = LAYER.torso + 0.5
+      // Auf der linken Seite liegen Ball und Hände hinter beiden Beinen, auf der rechten davor. Getauscht
+      // wird in der Mitte: Dort schwebt der Ball über den Knien, nichts überdeckt sich.
+      const farThigh = LAYER.torso + 6
+      const chest = LAYER.torso + 0.4
+      const deep = t < 0.5 ? chest : LAYER.nearLeg + 1
       person(s, {
         ...trunk,
         arms: [
-          { hand: from(ball, [side, 9.5]), elbow: [-0.3, -1, 0.5], grip: UP, bright: true, layer: before },
-          { hand: from(ball, [side, -9.5]), elbow: [-0.3, -1, -0.5], grip: UP, bright: true, layer: way > -0.5 ? behind : LAYER.farArm },
+          { hand: from(ball, [side, 9.5]), elbow: [-0.3, -1, 0.5], grip: UP, bright: true, layer: deep + 0.4 },
+          {
+            hand: from(ball, [side, -9.5]),
+            elbow: [mix(0.8, -0.3, t), -1, mix(-0.9, -0.5, t)],
+            grip: UP,
+            bright: true,
+            // Ganz links steckt der Ellenbogen hinter dem Bauch.
+            layer: t < 0.25 ? LAYER.farArm : chest,
+            sleeve: chest,
+          },
         ],
-        legs: { ankle: [54, ANKLE, 9], knee: [0.3, 1, 0], toe: FORWARD },
+        legs: [
+          { ankle: [54, ANKLE, 9], knee: [0.3, 1, 0], toe: FORWARD },
+          { ankle: [54, ANKLE, -9], knee: [0.3, 1, 0], toe: FORWARD, layer: farThigh },
+        ],
       })
       ground(s, 8, 54, 30)
-      medicineBall(s, behind + LAYER.hand + 0.5, ball)
+      medicineBall(s, deep + LAYER.hand + 0.2, ball)
     },
   },
 
@@ -186,11 +235,11 @@ export const NEW_B: Record<string, Exercise> = {
     pace: 'hold',
     draw: (s) => {
       const ankle: V3 = [-124, 21, 0]
-      const angle = 6 + 0.5 * s.breath
+      const { legs: angle, back } = heave(s, 6, 84.5)
       const hip = at(ankle, angle, 84.5)
       person(s, {
         hip,
-        lean: angle,
+        lean: back,
         bend: 6 - 2 * s.breath,
         nod: -8,
         arms: { hand: [38, 5, 13], elbow: [-0.6, -1, 0.1], grip: UP },
@@ -206,13 +255,12 @@ export const NEW_B: Record<string, Exercise> = {
     still: 1,
     pace: 'hold',
     draw: (s) => {
-      const tilt = 18 + 0.5 * s.breath
-      const up = toward(tilt)
-      const over = toward(tilt + 90)
+      const tilt = heave(s, 18, 84.6)
+      const up = toward(tilt.back)
+      const over = toward(18 + 90)
       const base: V3 = [-84, 9.5, 0]
-      const hip = from(base, [up, 84.6])
+      const hip = from(base, [toward(tilt.legs), 84.6])
       const chest = from(hip, [up, TORSO])
-      const low = from(chest, [over, -17.5])
       const high = from(chest, [over, 17.5])
       const fingers = unit([-0.1, 1, -0.06])
       const { arms } = person(s, {
@@ -221,7 +269,7 @@ export const NEW_B: Record<string, Exercise> = {
         axes: { forward: RIGHT, up },
         arms: [
           { hand: from(high, [UP, 54], [FORWARD, 2]), elbow: [-0.2, 0, -1], palm: fingers },
-          { hand: [low[0] + 4, 5, 30], elbow: [0, -1, -0.4], grip: UP },
+          { hand: [50.6, 5, 30], elbow: [0, -1, -0.4], grip: UP },
         ],
         legs: [
           { ankle: from(base, [over, 5]), toe: RIGHT },
@@ -254,7 +302,7 @@ export const NEW_B: Record<string, Exercise> = {
       ground(s, 0, 74, 28)
       const back = toward(way + 90)
       // Gestell: schräge Schienen, hinten abgestützt, vorn die Fußplatte
-      const low = at(top, way, -82)
+      const low = at(top, way, -94.5)
       const high = at(top, way, 78)
       sides((side) => {
         const rail: [V3, number][] = [[back, BACK + 11], [RIGHT, side * 19]]
@@ -268,13 +316,19 @@ export const NEW_B: Record<string, Exercise> = {
       const plate = from([ankle[0], ankle[1], 0], [toward(106), -10], [toward(16), 8])
       rod(s, LAYER.back - 1, from(plate, [toward(16), 14]), [52, 3, 0], 2.2)
       block(s, LAYER.back, plate, [from(ZERO, [toward(16), 21]), from(ZERO, [toward(106), 1.6]), [0, 0, 27]], 1, 'steel')
-      // Rückenpolster, Schulterpolster, Griffe und Scheiben fahren mit.
+      // Rückenpolster, Schulterpolster, Griffe und Scheiben fahren mit. Zwei Querrohre tragen sie auf den
+      // Schienen.
+      for (const up of [2, 50]) {
+        const middle = from(hip, [toward(way), up], [back, BACK + 9])
+        rod(s, LAYER.back + 0.5, from(middle, [RIGHT, -21]), from(middle, [RIGHT, 21]), 2)
+      }
       pad(s, LAYER.back + 1, from(hip, [toward(way), 26], [back, BACK + 3.5]), from(ZERO, [toward(way), 34]), toward(way - 90), 15)
       sides((side) => {
         const near = side > 0
         const cushion = onTrunk(trunk, 57, 1, side * 16)
         const grip = near ? hand : mirror(hand)
-        pad(s, near ? LAYER.front : LAYER.torso + 1, cushion, from(ZERO, [toward(way - 90), 9]), toward(way + 180), 6, 3)
+        // Das linke Polster liegt vom Betrachter aus hinter Kinn und Hals.
+        pad(s, near ? LAYER.front : LAYER.behind - 1, cushion, from(ZERO, [toward(way - 90), 9]), toward(way + 180), 6, 3)
         rod(s, (near ? LAYER.nearArm : LAYER.farArm) + LAYER.held, from(grip, [toward(way), 9]), from(grip, [toward(way), -8]), 1.7, 'iron')
         rod(s, near ? LAYER.front - 1 : LAYER.farArm, from(cushion, [toward(way - 90), 8]), from(grip, [toward(way), 9]), 1.7)
         drum(s, near ? LAYER.behind : LAYER.back - 1, from(hip, [toward(way), 30], [back, BACK + 13], [RIGHT, side * 29]), RIGHT, 16, 6, 'iron', [0.7, 0.22])
@@ -317,9 +371,11 @@ export const NEW_B: Record<string, Exercise> = {
       const hip: V3 = [mix(-1, -27, t), mix(STAND - 1, 84, t), 0]
       const lean = mix(89, 17, t)
       const trunk = { hip, lean, bend: mix(0, -6, t) }
-      const top = onTrunk(trunk, TORSO, 0)
-      const x = mix(11, 8, t)
-      const reach = Math.sqrt(59.5 ** 2 - (top[0] - x) ** 2 - 9 ** 2)
+      // Vorgebeugt zieht die Stange die Schultern etwas nach vorn, so weit wie in body.ts.
+      const top = onTrunk(trunk, TORSO, mix(0.5, 2.3, t))
+      // Die Stange streift am Bein entlang, ohne hineinzuschneiden. Die Arme hängen lang.
+      const x = mix(13.5, 9, t)
+      const reach = Math.sqrt((UPPER + FORE - 0.2) ** 2 - (top[0] - x) ** 2 - 9.5 ** 2)
       const bar: V3 = [x, top[1] - reach, 0]
       person(s, {
         ...trunk,

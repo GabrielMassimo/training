@@ -120,19 +120,23 @@ export function barbell(
       ])
     }
   }
+  // Von hinten nach vorn: So schaut kein Stück der Stange durch eine Scheibe.
+  const sleeve = (on: number, side: number) =>
+    rod(scene, on, from(center, [RIGHT, side * (inner + 1 + plates.length * 5.5)]), from(center, [RIGHT, side * half]), 2.2)
+  sleeve(farLayer, -nearSide)
   disc(-nearSide)
-  rod(scene, Math.min(layer, farLayer), from(center, [RIGHT, -half]), from(center, [RIGHT, half]), 1.5, 'steel')
+  rod(scene, Math.min(layer, farLayer), from(center, [RIGHT, -nearSide * (inner + 4)]), from(center, [RIGHT, nearSide * (inner + 1)]), 1.5, 'steel')
   disc(nearSide)
-  rod(scene, layer, from(center, [RIGHT, nearSide * (inner + 1 + plates.length * 5.5)]), from(center, [RIGHT, nearSide * half]), 2.2)
+  sleeve(layer, nearSide)
 }
 
-/** Kurzhantel in der Faust */
+/** Kurzhantel in der Faust. layer: Arm + LAYER.held, das vordere Ende liegt von selbst über der Hand. */
 export function dumbbell(scene: Scene, layer: number, center: V3, axis: V3 = RIGHT, r = 7) {
   const n = unit(axis)
   const near = scene.pen.faces(n) >= 0 ? 1 : -1
   drum(scene, layer, from(center, [n, -near * 10.5]), n, r, 9, 'iron', [0.55])
   rod(scene, layer, from(center, [n, -8]), from(center, [n, 8]), 1.6)
-  drum(scene, layer, from(center, [n, near * 10.5]), n, r, 9, 'iron', [0.55])
+  drum(scene, layer + LAYER.hand - LAYER.held + 1, from(center, [n, near * 10.5]), n, r, 9, 'iron', [0.55])
 }
 
 /** Seil von Punkt zu Punkt */
@@ -162,6 +166,8 @@ export function stack(scene: Scene, layer: number, foot: V3, lift: number, { tal
     const y = 8 + h * (i + 0.5) + up
     block(scene, layer, from(foot, [UP, y]), [[wide, 0, 0], [0, h / 2 - 0.35, 0], [0, 0, deep]], 0.3, 'iron', 0.35)
   }
+  // Daran hängt der gehobene Teil
+  cable(scene, layer, from(foot, [UP, 8 + h * plates + lift]), from(foot, [UP, tall]))
 }
 
 /** Standfuß: Querrohr am Boden */
@@ -207,7 +213,8 @@ export function tower(
   foot(scene, layer, x, 22)
   foot(scene, layer, x + 24, 22)
   rod(scene, layer, [x, 3, 0], [x + 24, 3, 0], 2.2)
-  stack(scene, layer, [x + 13, 0, 0], lift, { tall: high - 6, picked })
+  // Weit genug hinter der Säule, sonst schaut dort seine hintere Kante hervor.
+  stack(scene, layer, [x + 16.5, 0, 0], lift, { tall: high - 2, picked })
   rod(scene, layer, [x, 3, 0], [x, high, 0], 2.6)
   rod(scene, layer, [x - 1, high, 0], [x + 24, high, 0], 2.6)
   if (roll[1] > high - 14) rod(scene, layer, [roll[0] + 4, high, 0], [x, high, 0], 2.4)

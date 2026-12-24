@@ -1,11 +1,12 @@
 // Die Übungen für den Oberkörper: Brust, Rücken, Schultern, Arme, Rumpf.
 // Wie eine Übung aufgebaut ist, steht in src/figures.ts.
 
-import { BACK, FORE, SEAT, STAND, TORSO, UPPER, onTrunk, person } from './body'
+import { BACK, FORE, SEAT, STAND, TORSO, UPPER, onTrunk, person, type Pose } from './body'
 import {
   barbell,
   bench,
   block,
+  cable,
   drum,
   dumbbell,
   foot,
@@ -19,7 +20,7 @@ import {
 } from './gear'
 import { LAYER, type Scene } from './scene'
 import type { Exercise } from './exercise'
-import { FORWARD, RIGHT, UP, at, cos, from, mirror, mix, mix3, sin, sub, toward, type V3 } from './space'
+import { FORWARD, RIGHT, UP, at, cos, from, length, mirror, mix, mix3, sin, sub, toward, type V3 } from './space'
 
 /** Beide Seiten nacheinander: erst rechts, dann links */
 const sides = (draw: (side: 1 | -1) => void) => {
@@ -27,8 +28,20 @@ const sides = (draw: (side: 1 | -1) => void) => {
   draw(-1)
 }
 
+/** So weit ist das Seil aus der Rolle gezogen, wenn sein Ende von start nach now gewandert ist. */
+const pulled = (roll: V3, start: V3, now: V3) => length(sub(now, roll)) - length(sub(start, roll))
+
 /** Stand mit etwas gebeugten Knien, Füße hüftbreit */
 const standing = { ankle: [0, 8, 12] as V3, knee: [1, 0, 0.12] as V3, toe: [1, 0, 0.22] as V3 }
+
+/**
+ * Beide Beine einzeln, das abgewandte auf einer eigenen Ebene: Es steht hinter Sitz oder Bank und nicht
+ * davor. Nur für Blicke, die die rechte Seite zeigen.
+ */
+const legsAround = (leg: { ankle: V3; knee: V3; toe?: V3 }, layer: number = LAYER.back - 1): Pose['legs'] => [
+  leg,
+  { ankle: mirror(leg.ankle), knee: mirror(leg.knee), toe: leg.toe && mirror(leg.toe), layer },
+]
 
 /** Sitz mit Rückenlehne. hip: Hüfte, lean: Neigung der Lehne */
 function chair(s: Scene, hip: V3, lean: number, { high = 64, layer = LAYER.back as number } = {}) {
@@ -40,37 +53,73 @@ function chair(s: Scene, hip: V3, lean: number, { high = 64, layer = LAYER.back 
   pad(s, layer, mix3(low, top, 0.5), [(top[0] - low[0]) / 2, (top[1] - low[1]) / 2, 0], toward(lean - 90), 15)
 }
 
-/** Butterfly in beide Richtungen. wide: Winkel der Arme, 0 = nach vorn gestreckt, 90 = zur Seite */
-function fly(s: Scene, wide: number, reverse: boolean) {
+/**
+ * Ein Hebel auf jeder Seite des Körpers, starr und drehbar um eine feste waagerechte Achse. points:
+ * der rechte Hebel, der erste Punkt ist die Achse. post: Von dort trägt eine Stütze die Achse, ein
+ * Querrohr unter dem Sitz verbindet beide.
+ */
+function levers(s: Scene, points: V3[], { post, layer = LAYER.front }: { post?: V3; layer?: number } = {}) {
+  if (post) rod(s, LAYER.back - 1, mirror(post), post, 2.2)
+  sides((side) => {
+    const on = (p: V3): V3 => (side > 0 ? p : mirror(p))
+    const near = side * s.pen.faces(RIGHT) > 0
+    const depth = near ? layer : LAYER.farArm - 2
+    if (post) rod(s, near ? LAYER.front : LAYER.back - 1, on(post), on(points[0]), 2.2)
+    pipe(s, depth, points.map(on), 1.9)
+    drum(s, depth, on(points[0]), RIGHT, 4, 6, 'steel', [0.4])
+  })
+}
+
+/**
+ * Butterfly in beide Richtungen. swing: Winkel der Hebel, 0 = gerade nach vorn, 90 = zur Seite.
+ * Jeder Hebel dreht sich um eine feste senkrechte Achse unter der Schulter. So bleibt er gleich lang,
+ * und der Ellenbogen behält fast denselben Winkel.
+ */
+function fly(s: Scene, swing: number, reverse: boolean) {
   const hip: V3 = [0, 56, 0]
   const lean = reverse ? 88 : 97
-  const reach = reverse ? 57 : 54
-  const hand: V3 = [(reverse ? 4 : -4) + reach * cos(wide), 101, 15 + reach * sin(wide)]
+  const axle: V3 = [reverse ? 7 : 1, 78, 23.5]
+  const reach = 52.5
+  const hand: V3 = [axle[0] + reach * cos(swing), 103, axle[2] + reach * sin(swing)]
+  // Der Ellenbogen zeigt mit geschlossenen Armen nach außen, mit offenen nach hinten.
+  const arm = { hand, elbow: [-sin(swing), -0.35, cos(swing)] as V3, grip: UP }
+  // Von vorn liegen beide Arme vor dem Rumpf, der abgewandte hinter dem näheren.
+  const farArm = reverse ? LAYER.farArm : LAYER.front + 3
   person(s, {
     hip,
     lean,
     bend: reverse ? -4 : 0,
     nod: 4,
-    arms: { hand, elbow: reverse ? [-0.5, -0.35, 0.9] : [-0.8, -0.45, 0.8], grip: UP },
-    legs: { ankle: reverse ? [20, 8, 19] : [36, 8, 14], knee: [1, 0, 0.3] },
+    arms: [arm, { ...arm, hand: mirror(hand), elbow: mirror(arm.elbow), layer: farArm }],
+    legs: reverse
+      ? legsAround({ ankle: [20, 8, 22], knee: [1, 0, 0.4], toe: [1, 0, 0.25] })
+      : { ankle: [36, 8, 14], knee: [1, 0, 0.3], toe: [1, 0, 0.25] },
   })
   ground(s, 8, 44, 26)
   if (reverse) {
     seat(s, LAYER.back, -18, 18, hip[1] - SEAT)
+    rod(s, LAYER.back, [12, 2.4, 0], [34, 2.4, 0], 2.2)
     rod(s, LAYER.back, [34, 2, 0], [34, 96, 0], 2.6)
-    foot(s, LAYER.back, 34, 22)
-    pad(s, LAYER.behind - 14, [20, 88, 0], [0, 21, 0], [-1, 0, 0], 12)
+    foot(s, LAYER.back, 34, 13)
+    pad(s, LAYER.farLeg - 2, [20, 88, 0], [0, 21, 0], [-1, 0, 0], 12)
   } else chair(s, hip, lean)
-  // Hebel: aus der Säule nach außen, dann hinauf zum Griff
+  // Auf jeder Seite des Sitzes eine Säule mit der Achse. Daran schwenkt der Hebel mit dem Griff.
+  foot(s, LAYER.back, axle[0], axle[2])
   sides((side) => {
-    const h: V3 = side > 0 ? hand : mirror(hand)
-    const root: V3 = [reverse ? 30 : -24, 79, side * 8]
+    const on = (p: V3): V3 => (side > 0 ? p : mirror(p))
     const near = side * s.pen.faces(RIGHT) > 0
-    const layer = !reverse && near ? LAYER.front : LAYER.farArm - 2
-    const turn: V3 = [root[0], 79, side * 27]
-    pipe(s, reverse ? layer : LAYER.back - 1, [root, turn], 1.8)
-    pipe(s, layer, [turn, [h[0], 79, h[2]], [h[0], 90, h[2]]], 1.8)
-    rod(s, (near || !reverse ? LAYER.nearArm : LAYER.farArm) + LAYER.held, [h[0], 90, h[2]], [h[0], 111, h[2]], 1.7, 'iron')
+    const h = on(hand)
+    const post = !near ? LAYER.back - 1 : reverse ? LAYER.front : LAYER.behind
+    const layer = near ? LAYER.front : reverse ? LAYER.farArm - 2 : LAYER.front - 1
+    const out: V3 = [cos(swing), 0, side * sin(swing)]
+    const head = () => drum(s, layer, on(axle), UP, 3.3, 9, 'steel')
+    rod(s, post, on([axle[0], 2.4, axle[2]]), on(axle), 2.4)
+    // Der Hebel setzt außen am Kopf der Säule an. Zeigt er zum Betrachter, liegt er davor, sonst dahinter.
+    const toEye = s.pen.faces(out) > 0
+    if (toEye) head()
+    pipe(s, layer, [from(on(axle), [out, 4.4]), [h[0], axle[1], h[2]], [h[0], 92, h[2]]], 1.8)
+    if (!toEye) head()
+    rod(s, (near ? LAYER.nearArm : farArm) + LAYER.held, [h[0], 91, h[2]], [h[0], 113, h[2]], 1.7, 'iron')
   })
 }
 
@@ -79,7 +128,8 @@ function curl(s: Scene, t: number, side: number) {
   const hip: V3 = [0, STAND - 1, 0]
   const lean = mix(89, 92, t)
   const elbow = from(onTrunk({ hip, lean }, TORSO - UPPER + 1, mix(0, 3, t)), [RIGHT, side])
-  const angle = mix(-80, 58, t)
+  // Quer gehaltene Hanteln enden etwas tiefer, sonst stößt die Scheibe an die Schulter.
+  const angle = mix(-80, side > 20 ? 48 : 58, t)
   const hand = at(elbow, angle, FORE)
   person(s, {
     hip,
@@ -121,7 +171,9 @@ export const UPPER_BODY: Record<string, Exercise> = {
       const sole = from(ankle, [toward(225), 9.5], [toward(-45), 6])
       block(s, LAYER.farLeg - 2, sole, [from([0, 0, 0], [toward(-45), 14]), from([0, 0, 0], [toward(45), 1.4]), [0, 0, 20]], 1, 'steel')
       rod(s, LAYER.back, sole, [sole[0] + 14, 4, 0], 2.2)
-      roller(s, LAYER.farLeg + 1, from(ankle, [toward(45), 7], [toward(135), 8]), 19, 4.4)
+      const roll = from(ankle, [toward(45), 7], [toward(135), 8])
+      rod(s, LAYER.farLeg + 1, from(sole, [toward(135), 13]), roll, 1.6)
+      roller(s, LAYER.nearLeg + 1, roll, 19, 4.4)
     },
   },
 
@@ -143,11 +195,9 @@ export const UPPER_BODY: Record<string, Exercise> = {
       rod(s, LAYER.back, [0, 4, 0], [58, 4, 0], 2.4)
       block(s, LAYER.back, [50, 15, 0], [from([0, 0, 0], [toward(16), 15]), from([0, 0, 0], [toward(106), 1.4]), [0, 0, 19]], 1, 'steel')
       rod(s, LAYER.back, [52, 14, 0], [56, 4, 0], 2.2)
+      // Die Achse liegt neben der Hüfte. So bleibt die Rolle immer an derselben Stelle des Rückens.
       const back = onTrunk(trunk, 38, -16.5)
-      sides((side) => {
-        const near = side * s.pen.faces(RIGHT) > 0
-        pipe(s, near ? LAYER.front : LAYER.back, [[-4, 50, side * 23], from(back, [RIGHT, side * 23])], 1.8)
-      })
+      levers(s, [[3, 58, 24], from(back, [RIGHT, 24])], { post: [1, 36, 24] })
       roller(s, LAYER.front + 1, back, 22, 5.5)
     },
   },
@@ -157,43 +207,51 @@ export const UPPER_BODY: Record<string, Exercise> = {
     still: 0.85,
     draw: (s, t) => {
       const hip: V3 = [0, 44, 0]
-      const grip = mix3([57, 68, 0], [17, 66, 0], t)
+      const grip = mix3([66, 68, 0], [17, 66, 0], t)
+      const hook = from(grip, [FORWARD, 9])
+      const arm = { hand: from(grip, [RIGHT, 6]), elbow: [-0.6, -0.8, 0.25] as V3, grip: UP }
+      // Seil, Griff und der abgewandte Unterarm laufen über dem abgewandten Bein.
+      const over = LAYER.farLeg + 1
       person(s, {
         hip,
         lap: true,
         lean: mix(74, 97, t),
         bend: mix(22, -10, t),
         nod: mix(-4, 0, t),
-        arms: { hand: from(grip, [RIGHT, 6]), elbow: [-0.6, -0.8, 0.25], grip: UP },
+        arms: [arm, { ...arm, hand: mirror(arm.hand), elbow: mirror(arm.elbow), layer: over }],
         legs: { ankle: [74, 40, 11], knee: UP, toe: toward(82) },
       })
       ground(s, 40, 72, 24)
       bench(s, LAYER.back, -22, 34, hip[1] - SEAT)
       block(s, LAYER.farLeg - 2, [84, 40, 0], [[1.6, 0, 0], [0, 17, 0], [0, 0, 21]], 1, 'steel')
       rod(s, LAYER.back, [84, 30, 0], [100, 6, 0], 2.2)
-      tower(s, 106, { high: 118, from: [98, 66, 0], to: from(grip, [FORWARD, 9]), lift: 40 * t, picked: 5 })
-      pipe(s, LAYER.farArm + LAYER.held, [from(grip, [RIGHT, -6], [UP, 5]), from(grip, [FORWARD, 9]), from(grip, [RIGHT, -6], [UP, -5])], 1.2, 'iron')
-      pipe(s, LAYER.nearArm + LAYER.held, [from(grip, [RIGHT, 6], [UP, 5]), from(grip, [FORWARD, 9]), from(grip, [RIGHT, 6], [UP, -5])], 1.2, 'iron')
+      const roll: V3 = [98, 66, 0]
+      tower(s, 106, { high: 118, from: roll, to: roll, lift: 49 * t, picked: 5 })
+      cable(s, over, hook, roll)
+      pipe(s, over + LAYER.held, [from(grip, [RIGHT, -6], [UP, 5]), hook, from(grip, [RIGHT, -6], [UP, -5])], 1.2, 'iron')
+      pipe(s, LAYER.nearArm + LAYER.held, [from(grip, [RIGHT, 6], [UP, 5]), hook, from(grip, [RIGHT, 6], [UP, -5])], 1.2, 'iron')
     },
   },
 
-  'reverse-butterfly': { view: [-58, 9], still: 0.85, draw: (s, t) => fly(s, mix(10, 98, t), true) },
+  'reverse-butterfly': { view: [-58, 9], still: 0.85, draw: (s, t) => fly(s, mix(-10, 95, t), true) },
 
-  butterfly: { view: [62, 9], still: 0.6, draw: (s, t) => fly(s, mix(84, 8, t), false) },
+  butterfly: { view: [62, 9], still: 0.6, draw: (s, t) => fly(s, mix(80, -20, t), false) },
 
+  // Die Stange liegt immer vor Brust und Gesicht. Deshalb liegen beide Arme vor dem Rumpf, auch der
+  // abgewandte: Sonst verschwände die Stange zwischen den Händen hinter dem Körper.
   schraegbankdruecken: {
     view: [58, 13],
     still: 0.75,
     draw: (s, t) => {
       const hip: V3 = [0, 54, 0]
       const lean = 142
-      const bar = mix3([-20, 94, 0], [-34, 141, 0], t)
+      const trunk = { hip, lean, bend: -8 }
+      // Unten knapp über der oberen Brust, oben über den Schultern
+      const bar = mix3(onTrunk(trunk, 34, 17.5), [-35, 142, 0], t)
       person(s, {
-        hip,
-        lean,
+        ...trunk,
         lap: true,
-        bend: -8,
-        arms: { hand: [bar[0], bar[1], 37], elbow: [0.5, -1, 0.75] },
+        arms: { hand: [bar[0], bar[1], 37], elbow: [0.5, -1, 0.75], bright: true, layer: LAYER.nearArm },
         legs: { ankle: [45, 8, 19], knee: [1, 0.3, 0.25], toe: [1, 0, 0.2] },
       })
       ground(s, -4, 66, 24)
@@ -205,8 +263,9 @@ export const UPPER_BODY: Record<string, Exercise> = {
       rod(s, LAYER.back, [-46, 4, 0], [26, 4, 0], 2.6)
       foot(s, LAYER.back, -45, 18)
       foot(s, LAYER.back, 25, 18)
-      pad(s, LAYER.back, middle, from([0, 0, 0], [toward(lean), 36]), toward(lean - 90), 14)
-      barbell(s, LAYER.nearArm + LAYER.held, bar, { farLayer: LAYER.farArm + LAYER.held, plates: [19] })
+      // Die Lehne reicht bis hinter den Kopf.
+      pad(s, LAYER.back, from(middle, [toward(lean), 6]), from([0, 0, 0], [toward(lean), 42]), toward(lean - 90), 14)
+      barbell(s, LAYER.nearArm + LAYER.held, bar, { plates: [19] })
     },
   },
 
@@ -238,39 +297,46 @@ export const UPPER_BODY: Record<string, Exercise> = {
       const hip: V3 = [-4, STAND - 2, 0]
       const lean = 81
       const elbow = from(onTrunk({ hip, lean }, TORSO - UPPER + 2, 3), [RIGHT, 20])
-      const angle = mix(38, -72, t)
-      const h = at(elbow, angle, FORE)
-      const hand: V3 = [h[0], h[1], 12]
-      const grip: V3 = [h[0], h[1], 0]
-      person(s, { hip, lean, nod: 8, arms: { hand, elbow: [-1, -0.4, 0.3] }, legs: standing })
+      const gripAt = (n: number): V3 => {
+        const h = at(elbow, mix(38, -72, n), FORE)
+        return [h[0], h[1], 0]
+      }
+      const grip = gripAt(t)
+      const roll: V3 = [36, 186, 0]
+      person(s, { hip, lean, nod: 8, arms: { hand: from(grip, [RIGHT, 12]), elbow: [-1, -0.4, 0.3] }, legs: standing })
       ground(s, 14, 50, 24)
-      rod(s, LAYER.farArm + LAYER.held, [h[0], h[1], -18], [h[0], h[1], 18], 1.5, 'iron')
-      tower(s, 58, { high: 192, from: [36, 186, 0], to: grip, lift: 44 * t, picked: 3 })
+      rod(s, LAYER.farArm + LAYER.held, from(grip, [RIGHT, -20]), from(grip, [RIGHT, 14]), 1.5, 'iron')
+      // Das Ende der Stange schaut neben der Faust heraus.
+      rod(s, LAYER.nearArm + LAYER.hand + 1, from(grip, [RIGHT, 17]), from(grip, [RIGHT, 20]), 1.5, 'iron')
+      tower(s, 58, { high: 192, from: roll, to: grip, lift: pulled(roll, gripAt(0), grip), picked: 3 })
     },
   },
 
+  // Die Hebel drehen sich unten am Boden. So laufen die Griffe fast waagerecht nach vorn.
   brustpresse: {
     view: [42, 9],
     still: 0.75,
     draw: (s, t) => {
       const hip: V3 = [0, 56, 0]
       const lean = 98
-      const hand: V3 = [mix(18, 52, t), mix(92, 96, t), mix(30, 21, t)]
+      const axle: V3 = [31, 7, 31]
+      const hand = at([axle[0], axle[1], 23], mix(99, 75, t), 87)
       person(s, {
         hip,
         lean,
         nod: 4,
         arms: { hand, elbow: [-0.5, -0.8, 0.8] },
-        legs: { ankle: [38, 8, 14], knee: [1, 0, 0.2] },
+        legs: { ankle: [38, 8, 14], knee: [1, 0, 0.2], toe: [1, 0, 0.2] },
       })
       ground(s, 10, 50, 24)
       chair(s, hip, lean)
+      rod(s, LAYER.back, [4, 2.4, 0], [axle[0], 2.4, 0], 2.2)
+      rod(s, LAYER.back, mirror(axle), axle, 2.2)
+      // Der nähere Hebel läuft außen an Hand und Unterarm vorbei.
+      levers(s, [axle, [hand[0], hand[1], axle[2]], [hand[0], hand[1], 28]], { layer: LAYER.nearArm + LAYER.hand + 1 })
       sides((side) => {
-        const near = side > 0
-        const h: V3 = [hand[0], hand[1], hand[2] * side]
-        pipe(s, LAYER.back - 1, [[-24, 68, side * 8], [-24, 68, side * 31]], 1.9)
-        pipe(s, near ? LAYER.front : LAYER.farArm - 2, [[-24, 68, side * 31], [h[0] - 9, 74, side * 31], [h[0], h[1], h[2] + side * 7]], 1.9)
-        rod(s, (near ? LAYER.nearArm : LAYER.farArm) + LAYER.held, from(h, [RIGHT, side * 7]), from(h, [RIGHT, -side * 7]), 1.7, 'iron')
+        const layer = (side > 0 ? LAYER.nearArm : LAYER.farArm) + LAYER.held
+        rod(s, layer, [hand[0], hand[1], side * 30], [hand[0], hand[1], side * 16], 1.7, 'iron')
       })
     },
   },
@@ -287,14 +353,14 @@ export const UPPER_BODY: Record<string, Exercise> = {
         bend: mix(6, -12, t),
         nod: mix(-14, 0, t),
         arms: { hand: [bar[0], bar[1], 37], elbow: [-0.35, -1, 0.35] },
-        legs: { ankle: [36, 8, 13] },
+        legs: legsAround({ ankle: [33, 8, 13], knee: FORWARD, toe: FORWARD }, LAYER.farArm - 4),
       })
       ground(s, 14, 52, 22)
       seat(s, LAYER.farArm - 3, -20, 22, hip[1] - SEAT)
       pipe(s, LAYER.farArm + LAYER.held, [[bar[0], bar[1] - 5, -56], [bar[0], bar[1], -44], [bar[0], bar[1], 44], [bar[0], bar[1] - 5, 56]], 1.4, 'iron')
       roller(s, LAYER.behind, [25, 70.5, 0], 21, 4.6)
-      rod(s, LAYER.back, [25, 71, 0], [54, 71, 0], 2)
       tower(s, 56, { high: 188, from: [15, 182, 0], to: bar, lift: 58 * t, picked: 4 })
+      rod(s, LAYER.back, [25, 71, 0], [54, 71, 0], 2)
     },
   },
 
@@ -305,17 +371,21 @@ export const UPPER_BODY: Record<string, Exercise> = {
     draw: (s, t) => {
       const hip: V3 = [0, 55, 0]
       const bar = mix3([-36, 72, 0], [-45, 114, 0], t)
+      const grip = 38
       person(s, {
         hip,
         lean: 180,
         lap: true,
         bend: -12,
-        arms: { hand: [bar[0], bar[1], 38], elbow: [0.6, -1, 0.7] },
-        legs: { ankle: [42, 8, 20], knee: [1, 0.4, 0.25], toe: [1, 0, 0.2] },
+        arms: { hand: [bar[0], bar[1], grip], elbow: [0.6, -1, 0.7] },
+        legs: legsAround({ ankle: [42, 8, 20], knee: [1, 0.4, 0.25], toe: [1, 0, 0.2] }),
       })
       ground(s, -14, 76, 24)
       bench(s, LAYER.back, -82, 18, hip[1] - BACK)
       barbell(s, LAYER.nearArm + LAYER.held, bar, { farLayer: LAYER.farArm + LAYER.held })
+      // Der abgewandte Arm liegt hinter dem Rumpf, die Stange aber davor. Deshalb liegt sie ab der
+      // Innenseite der abgewandten Faust noch einmal über Brust und Kopf.
+      rod(s, LAYER.front, from(bar, [RIGHT, 6 - grip]), from(bar, [RIGHT, 62]), 1.5, 'steel', 0.88)
     },
   },
 
@@ -325,7 +395,7 @@ export const UPPER_BODY: Record<string, Exercise> = {
     lowerFirst: true,
     draw: (s, t) => {
       const ankle: V3 = [-122, 21, 0]
-      const high = mix(58, 25, t)
+      const high = mix(60, 25, t)
       const angle = (Math.asin((high - ankle[1]) / 131) * 180) / Math.PI
       const hip = at(ankle, angle, 84.5)
       person(s, {
@@ -345,7 +415,7 @@ export const UPPER_BODY: Record<string, Exercise> = {
     lowerFirst: true,
     draw: (s, t) => {
       const lean = mix(80, 62, t)
-      const shoulder: V3 = [mix(2, 14, t), mix(155, 121, t), 0]
+      const shoulder: V3 = [mix(2, 14, t), mix(158, 121, t), 0]
       const hip = at(shoulder, lean + 180, TORSO)
       const knee = at(hip, mix(-80, -72, t), 43)
       const ankle = at(knee, mix(214, 204, t), 42)
@@ -371,7 +441,7 @@ export const UPPER_BODY: Record<string, Exercise> = {
     view: [-64, 4],
     still: 0.8,
     draw: (s, t) => {
-      const shoulder: V3 = [mix(-1, -9, t), mix(153, 193, t), 0]
+      const shoulder: V3 = [mix(-1, -9, t), mix(148.5, 193, t), 0]
       const lean = mix(89, 101, t)
       const hip = at(shoulder, lean + 180, TORSO)
       const knee = at(hip, mix(-84, -74, t), 43)
@@ -396,7 +466,7 @@ export const UPPER_BODY: Record<string, Exercise> = {
     draw: (s, t) => {
       const hip: V3 = [0, 91, 0]
       const lean = mix(8, 13, t)
-      const hand = mix3([50, 42, 21], [20, 83, 22], t)
+      const hand = mix3([50, 38, 22], [20, 83, 22], t)
       person(s, {
         hip,
         lean,
@@ -404,7 +474,7 @@ export const UPPER_BODY: Record<string, Exercise> = {
         nod: -8,
         arms: [
           { hand, elbow: [-0.6, 1, 0.25], grip: FORWARD },
-          { hand: [52, 49, -15], elbow: [-1, 0, -0.3], palm: FORWARD },
+          { hand: [52, 48.5, -7], elbow: [-1, 0, -0.3], palm: FORWARD },
         ],
         legs: [
           { ankle: [-10, 8, 17], toe: [1, 0, 0.15] },
@@ -421,7 +491,7 @@ export const UPPER_BODY: Record<string, Exercise> = {
     view: [60, 8],
     still: 0.45,
     draw: (s, t) => {
-      const hand = mix3([9, 152, 37], [3, 198, 23], t)
+      const hand = mix3([9, 152, 37], [3, 201, 23], t)
       person(s, {
         hip: [0, STAND - 1, 0],
         lean: mix(90, 92, t),
@@ -444,7 +514,7 @@ export const UPPER_BODY: Record<string, Exercise> = {
       person(s, {
         hip: [0, STAND - 1, 0],
         lean: 88,
-        arms: { hand, elbow: [-1, 0.3, 0.2], grip: FORWARD },
+        arms: { hand, elbow: [-1, -0.1, 0.2], grip: FORWARD },
         legs: standing,
       })
       ground(s, 4, 32, 28)
@@ -453,14 +523,22 @@ export const UPPER_BODY: Record<string, Exercise> = {
     },
   },
 
-  // Am Kabelzug, das Seil zum Gesicht
+  // Am Kabelzug, das Seil zum Gesicht. Beide Hälften des Seils behalten ihre Länge: Vorn liegen sie
+  // eng beieinander, am Gesicht gehen sie auseinander.
   'face-pulls': {
-    view: [-38, 8],
+    view: [-34, 8],
     still: 0.9,
     draw: (s, t) => {
       const hip: V3 = [-2, STAND - 2, 0]
-      const hand = mix3([55, 150, 7], [15, 160, 25], t)
-      const knot: V3 = [mix(66, 32, t), mix(151, 158, t), 0]
+      const handAt = (n: number) => mix3([56, 150, 6], [15, 160, 22], n)
+      const knotAt = (n: number): V3 => {
+        const h = handAt(n)
+        const y = mix(151, 158, n)
+        return [h[0] + Math.sqrt(34 * 34 - (h[1] - y) ** 2 - h[2] ** 2), y, 0]
+      }
+      const hand = handAt(t)
+      const knot = knotAt(t)
+      const roll: V3 = [111, 156, 0]
       person(s, {
         hip,
         lean: mix(90, 95, t),
@@ -469,13 +547,15 @@ export const UPPER_BODY: Record<string, Exercise> = {
         arms: { hand, elbow: [-0.4, 0.15, 1], grip: UP },
         legs: standing,
       })
-      ground(s, 24, 64, 24)
+      ground(s, 32, 74, 24)
       sides((side) => {
         const h = side > 0 ? hand : mirror(hand)
-        rod(s, (side > 0 ? LAYER.nearArm : LAYER.farArm) + LAYER.held, h, knot, 1.3, 'iron')
-        drum(s, (side > 0 ? LAYER.nearArm : LAYER.farArm) + LAYER.held, from(h, [[h[0] - knot[0], h[1] - knot[1], h[2]], 0.12]), [h[0] - knot[0], h[1] - knot[1], h[2]], 2.4, 3)
+        const layer = (side > 0 ? LAYER.nearArm : LAYER.farArm) + LAYER.held
+        const out = sub(h, knot)
+        rod(s, layer, h, knot, 1.3, 'iron')
+        drum(s, layer, from(h, [out, 0.13]), out, 2.4, 3)
       })
-      tower(s, 98, { high: 192, from: [90, 156, 0], to: knot, lift: 36 * t, picked: 3 })
+      tower(s, 119, { high: 192, from: roll, to: knot, lift: pulled(roll, knotAt(0), knot), picked: 3 })
     },
   },
 
@@ -484,12 +564,18 @@ export const UPPER_BODY: Record<string, Exercise> = {
     still: 0.9,
     draw: (s, t) => {
       const bend = mix(6, 62, t)
-      const trunk = { hip: [0, 11, 0] as V3, lean: 180 - bend / 2, bend, bendFrom: 12, nod: mix(4, 16, t), lap: true }
-      // Die Hände liegen flach am Hinterkopf, ohne zu ziehen.
-      const wrist = onTrunk(trunk, 59, 0, 13.5)
+      const nod = mix(4, 16, t)
+      const trunk = { hip: [0, 11, 0] as V3, lean: 180 - bend / 2, bend, bendFrom: 12, nod, lap: true }
+      // Eine Stelle neben dem Kopf, vom Nacken aus gemessen. Sie nickt mit.
+      const byHead = (up: number, front: number, side: number) =>
+        onTrunk(trunk, 51.5 + up * cos(nod) - front * sin(nod), up * sin(nod) + front * cos(nod), side)
+      // Die Hände liegen flach am Hinterkopf, ohne zu ziehen. Die Ellenbogen zeigen zur Seite und etwas
+      // über den Kopf hinaus, dazu leicht nach hinten: Sonst läge die Hand auf dem eigenen Ärmel.
+      const wrist = byHead(10.5, 0, 13)
+      const elbow = from(RIGHT, [toward(180 - bend), 0.5], [toward(90 - bend), mix(-0.42, -0.25, t)])
       person(s, {
         ...trunk,
-        arms: { hand: wrist, elbow: [0, 0.2, 1], palm: sub(onTrunk(trunk, 72, -5, 6), wrist) },
+        arms: { hand: wrist, elbow, palm: sub(byHead(24.5, -4.5, 6.5), wrist) },
         legs: { ankle: [44, 8, 11], knee: [0.3, 1, 0], toe: FORWARD },
       })
       ground(s, -10, 72, 24)
@@ -524,21 +610,28 @@ export const UPPER_BODY: Record<string, Exercise> = {
       const bend = mix(0, 66, t)
       const trunk = { hip, lean: 96 - bend / 2, bend, bendFrom: 6, nod: mix(4, 14, t) }
       const hand = onTrunk(trunk, 52, 13, 20)
+      // Die Hände wandern auf einem Kreis um diese Achse neben der Taille. Der Hebel dreht sich mit
+      // ihnen und führt außen an Arm und Schulter vorbei von oben zum Griff.
+      const axle: V3 = [-5, 79, 32]
+      const turn = (Math.atan2(hand[1] - axle[1], hand[0] - axle[0]) * 180) / Math.PI
+      const lever = (deg: number, far: number) => at(axle, turn + deg, far)
+      const grip = toward(turn + 28)
+      const arm = { hand, elbow: from([0, 0, 0.25], [toward(96 - bend), -0.9], [toward(6 - bend), 0.35]), grip }
       person(s, {
         ...trunk,
-        arms: { hand, elbow: [0.5, -0.9, 0.5], grip: toward(trunk.lean - bend / 2 + 90) },
+        // Die Ellenbogen bleiben am Rumpf und beugen sich mit ihm. Der nähere Unterarm liegt immer vor
+        // seinem Ärmel, sonst spränge der Stoff auf halbem Weg davor.
+        arms: [{ ...arm, sleeve: LAYER.nearArm - 1 }, { ...arm, hand: mirror(hand), elbow: mirror(arm.elbow), grip: mirror(grip) }],
         legs: { ankle: [36, 14, 12], toe: toward(-8) },
       })
       ground(s, 10, 50, 24)
       chair(s, hip, 97, { high: 56 })
       roller(s, LAYER.nearLeg + 3, [45, 22, 0], 20, 4.6)
       rod(s, LAYER.back, [16, 8, 0], [44, 20, 0], 2)
+      levers(s, [axle, lever(58, 25), lever(26, 46), from(hand, [grip, 8])], { post: [2, 36, 32], layer: LAYER.nearArm + 1 })
       sides((side) => {
-        const near = side > 0
-        const h: V3 = [hand[0], hand[1], hand[2] * side]
-        const top = onTrunk(trunk, 66, -6, side * 27)
-        pipe(s, near ? LAYER.front : LAYER.farArm - 2, [[-8, 72, side * 27], top, from(h, [RIGHT, side * 4])], 1.9)
-        rod(s, (near ? LAYER.nearArm : LAYER.farArm) + LAYER.held, from(h, [toward(trunk.lean - bend / 2), 7]), from(h, [toward(trunk.lean - bend / 2), -7]), 1.7, 'iron')
+        const h = side > 0 ? hand : mirror(hand)
+        rod(s, (side > 0 ? LAYER.nearArm : LAYER.farArm) + LAYER.held, from(h, [grip, 7]), from(h, [grip, -7]), 1.7, 'iron')
       })
     },
   },

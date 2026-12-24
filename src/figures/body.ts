@@ -496,9 +496,11 @@ export function person(scene: Scene, pose: Pose) {
         )
       })
 
-  scene.on(LAYER.hips, () => {
+  // Zeigt ein liegender oder vorgebeugter Rumpf vom Betrachter weg, sähe man sonst von unten in das T-Shirt.
+  const below = pose.lap && pen.faces(back.at(0).up) < 0
+  scene.on(below ? LAYER.torso + 0.25 : LAYER.hips, () => {
     // Hüfte und Hosenbeine sind ein Stück Stoff, deshalb eine gemeinsame Kontur.
-    const hips = trunk(-9, pose.lap ? HEM - 1 : SHORTS_TOP, 0)
+    const hips = trunk(-9, below ? HEM : SHORTS_TOP, 0)
     const inside = pen.form([hips, ...legs.filter((leg) => !leg.far).map((leg) => leg.shorts)], { tone: 'shorts' })
     pen.hatch(inside, hips, 16, pen.tones.shorts.line, CLOTH)
     shine(pen, glow, inside, bothSides(HIP_MUSCLES), frameOn(back), TRUNK, true)
