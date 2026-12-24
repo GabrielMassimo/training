@@ -6,6 +6,7 @@ import {
   type CSSProperties,
   type ReactNode,
 } from 'react'
+import { useLiveQuery } from 'dexie-react-hooks'
 import { ChevronLeft } from 'lucide-react'
 import { loadSea, SHORT_HOLD } from '../breathSound'
 import {
@@ -23,8 +24,11 @@ import {
 } from '../breathing'
 import { formatDecimal } from '../format'
 import { saveBreathRound } from '../actions'
+import { Dialog } from '../Dialog'
 import { DoneMark } from '../Enso'
 import { reducedMotion } from '../motion'
+import { POINTS_BREATH } from '../points'
+import { breathedToday } from '../queries'
 import { NIGHT_TONE, StatusTone } from '../StatusTone'
 import { unlockTone } from '../tone'
 import { TreeBand } from '../TreeBand'
@@ -182,6 +186,7 @@ export function BreathRound({ breath, onClose }: { breath: Breath; onClose: () =
           daytime={daytime}
           tones={tones}
           sound={sound}
+          onClose={onClose}
           onDone={() => {
             sound.finish()
             setDone(true)
@@ -193,9 +198,6 @@ export function BreathRound({ breath, onClose }: { breath: Breath; onClose: () =
         >
           <Switch name="Meer" label="Meeresrauschen" on={sea} onToggle={toggleSea} />
           <Switch name="Töne" label="Töne zum Mitatmen" on={tones} onToggle={toggleTones} />
-          <button type="button" className="wn-quiet" onClick={onClose}>
-            Beenden
-          </button>
         </Round>
       </main>
     )
@@ -268,6 +270,7 @@ function Round({
   tones,
   sound,
   onDone,
+  onClose,
   children,
 }: {
   breath: Breath
@@ -275,11 +278,17 @@ function Round({
   tones: boolean
   sound: ReturnType<typeof useBreathSound>
   onDone: () => void
-  /** Die Schaltflächen unter der Hauptaktion */
+  /** Schließt die Übung, bevor sie zu Ende ist */
+  onClose: () => void
+  /** Die Schalter unter der Hauptaktion, neben „Beenden" */
   children: ReactNode
 }) {
   const total = breathSeconds(breath)
   const [running, setRunning] = useState(true)
+  const [asking, setAsking] = useState(false)
+  const resumeAfterAsk = useRef(false)
+  // Punkte gibt es einmal am Tag. Danach steht in der Rückfrage nichts mehr davon.
+  const today = useLiveQuery(breathedToday, [])
   const [shown, setShown] = useState<Shown>({
     word: 'Gleich',
     count: String(BREATH_PREP_SECONDS),
@@ -434,11 +443,28 @@ function Round({
   }
 
   const resume = () => {
+    if (time.current.startedAt !== null) return
     // Der Tipp macht auch den Ton wieder bereit, falls er unterbrochen war.
     unlockTone()
     wave.current?.refresh()
     time.current = { startedAt: Date.now(), spent: time.current.spent }
     setRunning(true)
+  }
+
+  const askEnd = () => {
+    // Vor dem ersten Atemzug ist noch nichts verloren: gleich schließen, ohne Rückfrage.
+    if (spentMs() < BREATH_PREP_SECONDS * 1000) {
+      onClose()
+      return
+    }
+    resumeAfterAsk.current = time.current.startedAt !== null
+    pause()
+    setAsking(true)
+  }
+
+  const keepGoing = () => {
+    setAsking(false)
+    if (resumeAfterAsk.current) resume()
   }
 
   // Verschwindet die App vom Bildschirm (Sperre, Anruf, andere App), hält die Übung an.
@@ -486,8 +512,31 @@ function Round({
         <button type="button" className="wn-primary" onClick={running ? pause : resume}>
           {running ? 'Pausieren' : 'Weiter atmen'}
         </button>
-        <div className="wn-st-more">{children}</div>
+        <div className="wn-st-more">
+          {children}
+          <button type="button" className="wn-quiet" onClick={askEnd} aria-haspopup="dialog">
+            Beenden
+          </button>
+        </div>
       </footer>
+
+      {asking && (
+        <Dialog sheet night={daytime === 'night'} title="Übung beenden?" onClose={keepGoing}>
+          <p>
+            {today
+              ? 'Die Punkte für heute hast du schon.'
+              : `Die ${POINTS_BREATH} Punkte für deinen Baum gibt es nur, wenn du bis zum Ende atmest.`}
+          </p>
+          <div className="wn-dialog__actions">
+            <button type="button" className="wn-primary" onClick={keepGoing}>
+              Weiter atmen
+            </button>
+            <button type="button" className="wn-quiet" onClick={onClose}>
+              Übung beenden
+            </button>
+          </div>
+        </Dialog>
+      )}
     </>
   )
 }

@@ -14,6 +14,8 @@ interface Props {
    * „Workout beenden?". Sie hat kein Kreuz: Ihre Knöpfe sind die Antworten.
    */
   sheet?: boolean
+  /** true = dunkel, für Bildschirme, die nachts dunkel sind (Atemübungen) */
+  night?: boolean
   onClose: () => void
   children: ReactNode
 }
@@ -26,7 +28,7 @@ interface Props {
  * Das Fenster hängt direkt an der Seite und nicht an der Stelle, die es geöffnet hat.
  * So übernimmt es keine Schrift oder Farbe von dort, etwa die helle Schrift im Bildkopf.
  */
-export function Dialog({ title, eyebrow, top, sheet, onClose, children }: Props) {
+export function Dialog({ title, eyebrow, top, sheet, night, onClose, children }: Props) {
   const ref = useRef<HTMLDialogElement>(null)
   const opener = useRef<HTMLElement | null>(null)
   const id = useId()
@@ -63,7 +65,7 @@ export function Dialog({ title, eyebrow, top, sheet, onClose, children }: Props)
   return createPortal(
     <dialog
       ref={ref}
-      className={`wn wn-dialog${top ? ' wn-dialog--top' : ''}${sheet ? ' wn-dialog--sheet' : ''}`}
+      className={`wn wn-dialog${top ? ' wn-dialog--top' : ''}${sheet ? ' wn-dialog--sheet' : ''}${night ? ' is-night' : ''}`}
       aria-labelledby={id}
       onClose={onClose}
       onClick={outside}

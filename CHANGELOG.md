@@ -2,6 +2,10 @@
 
 Alle spürbaren Änderungen an der App, die neuesten oben.
 
+## 2026-12-24, abends
+
+- Atmen: „Beenden" fragt jetzt kurz nach, weil es die Punkte für den Baum nur für eine ganze Übung gibt. Solange die Frage offen ist, hält die Übung an, danach geht sie an derselben Stelle weiter. Vor dem ersten Atemzug schließt sie wie bisher gleich.
+
 ## 2026-12-24, nachmittags
 
 Der Baum wird zum Mittelpunkt der App. Der Stand davor ist unter `stand-2026-12-24` festgehalten.

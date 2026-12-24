@@ -3600,6 +3600,11 @@ html:has(.wn-rest) {
   color-scheme: dark;
 }
 
+/* Die Rückfrage vor dem Beenden ist nachts eine Spur heller als die Seite, sonst sähe man ihren Rand nicht. */
+.wn-dialog.is-night {
+  --wn-cream: #2b1a10;
+}
+
 /* Nach einer Atemübung läuft der Fuß der Terrasse ins Dunkle aus statt in die helle Seite. */
 .wn.is-night .wn-ter-part.is-night {
   --ter-foot-1: #26302e;
