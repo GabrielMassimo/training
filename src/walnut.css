@@ -1941,6 +1941,18 @@ html:has(.wn-dialog[open]) {
   font-size: 1rem;
 }
 
+/* Ziffern einer laufenden Uhr: jede gleich breit, siehe Digits in motion.tsx */
+.wn-digit {
+  display: inline-block;
+  width: 0.645em;
+  text-align: center;
+}
+
+/* Die 0 füllt ihren Platz ganz aus, der Doppelpunkt dahinter klebte sonst an ihr. */
+.wn-colon {
+  margin: 0 0.01em 0 0.05em;
+}
+
 .wn-wk-clock {
   font-size: 2.44rem;
   line-height: 1;
@@ -2266,13 +2278,13 @@ html:has(.wn-rest) {
 /* Lange Namen stehen kleiner, damit sie neben die Figur passen: „Hyperextensions" … */
 .wn-wk-move h2.is-long {
   font-size: 2.1rem;
-  font-size: clamp(1.7rem, 9.5cqi, 2.1rem);
+  font-size: clamp(1.7rem, 8.7cqi, 2.1rem);
 }
 
 /* … und noch längere wie „Schrägbankdrücken" */
 .wn-wk-move h2.is-xlong {
   font-size: 1.75rem;
-  font-size: clamp(1.45rem, 7.9cqi, 1.75rem);
+  font-size: clamp(1.45rem, 7.3cqi, 1.75rem);
 }
 
 .wn .wn-wk-move h2 button {

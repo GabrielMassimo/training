@@ -134,7 +134,12 @@ const MUSCLE_NAMES: Record<Muscle, string> = {
 
 /** "Trizeps und Brust": die Muskeln, um die es in einer Übung geht. Leer = eigene Übung */
 export function mainMuscles(id: string): string {
-  const names = (workOf(id)?.main ?? []).map((muscle) => MUSCLE_NAMES[muscle])
+  const all = (workOf(id)?.main ?? []).map((muscle) => MUSCLE_NAMES[muscle])
+  // „vordere und seitliche Schulter": Das gemeinsame Wort steht nur beim letzten.
+  const names = all.map((name, i) => {
+    const [first, last] = name.split(' ')
+    return last && all[i + 1]?.endsWith(` ${last}`) ? first : name
+  })
   const text = names.length > 1 ? `${names.slice(0, -1).join(', ')} und ${names[names.length - 1]}` : (names[0] ?? '')
   return text.charAt(0).toUpperCase() + text.slice(1)
 }

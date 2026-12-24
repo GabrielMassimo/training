@@ -1,4 +1,4 @@
-import { useEffect, useId, useState, type KeyboardEvent } from 'react'
+import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { ChevronLeft, Menu, Plus, Trash2 } from 'lucide-react'
 import { db, isActive, WORKOUT_NAMES, type Exercise, type Unit, type WorkoutId } from '../db'
@@ -429,6 +429,7 @@ function ExerciseForm({ exercise, workout: initialWorkout, backLabel, onBack, on
   const [tips, setTips] = useState<string[]>(() => [0, 1, 2].map((i) => exercise?.tips[i] ?? ''))
   const [setting, setSetting] = useState(exercise?.setting ?? '')
   const [nameMissing, setNameMissing] = useState(false)
+  const nameField = useRef<HTMLInputElement>(null)
   const [confirming, setConfirming] = useState(false)
 
   // "Fertig" auf der Tastatur schließt nur die Tastatur. Gespeichert wird mit dem Knopf.
@@ -441,6 +442,9 @@ function ExerciseForm({ exercise, workout: initialWorkout, backLabel, onBack, on
   const save = async () => {
     if (name.trim() === '') {
       setNameMissing(true)
+      // Der Knopf steht am Ende der Seite, das Feld am Anfang. Ohne das sähe man den Hinweis nicht.
+      nameField.current?.focus({ preventScroll: true })
+      nameField.current?.scrollIntoView({ block: 'center' })
       return
     }
     const draft = { name, workout, tips, setting }
@@ -473,6 +477,7 @@ function ExerciseForm({ exercise, workout: initialWorkout, backLabel, onBack, on
         <label className="wn-field">
           <span className="wn-label">Name</span>
           <input
+            ref={nameField}
             className="wn-input"
             value={name}
             maxLength={40}

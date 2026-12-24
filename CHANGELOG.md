@@ -61,6 +61,9 @@ Große Überarbeitung über Nacht. Der Stand davor ist unter `stand-2026-12-23` 
 - Einzelansichten schieben sich beim Öffnen von rechts herein und beim Schließen wieder zurück.
 - Atmen am Morgen: In Chrome und Edge konnte der Himmel hinter der Welle verschwinden. Das ist behoben.
 - Beim Verstellen eines Gewichts und beim Abhaken gibt es einen leisen Tick unter dem Finger, falls das iPhone das kann.
+- Ein versehentlicher Doppeltipp auf „Erledigt" hakt nicht mehr gleich die nächste Übung mit ab.
+- Die Stoppuhr und die Uhr beim Dehnen stehen ruhig, die Ziffern rücken nicht mehr hin und her.
+- Fehlt bei einer eigenen Übung der Name, springt die Seite jetzt zum leeren Feld.
 
 ## 2026-12-23
 

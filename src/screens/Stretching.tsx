@@ -6,6 +6,7 @@ import { StretchFigure } from '../StretchFigure'
 import { previewMs, type Clock } from '../body/motion'
 import { momentOf, motionOf, repeats, StretchStage } from '../StretchStage'
 import { formatClock, formatLongDate } from '../format'
+import { Digits } from '../motion'
 import { poseOf } from '../poses'
 import { stretchFigureFor } from '../stretchFigures'
 import { MIN_ROUND_SECONDS, type Step, type StretchPlan } from '../stretching'
@@ -247,8 +248,8 @@ export function Stretching({ plan, onClose }: Props) {
   const totalMs = steps.reduce((sum, one) => sum + stepMs(one), 0)
   const before = steps.slice(0, run.index).reduce((sum, one) => sum + stepMs(one), 0)
   const elapsed = before + (prep ? phaseMs(step, 'prep') : stepMs(step)) - leftMs
-  // Gerundet wie auf der Startseite („rund 8 Minuten"), am Ende bleibt es bei 1.
-  const restMinutes = Math.max(1, Math.round((totalMs - elapsed) / 60000))
+  // Aufgerundet wie in der Auswahl (`minutes`), am Ende bleibt es bei 1.
+  const restMinutes = Math.max(1, Math.ceil((totalMs - elapsed) / 60000))
 
   // Der Text hängt nur an der Uhr. So stimmt er auch, wenn die Figur noch lädt.
   const motion = motionOf(step)
@@ -313,8 +314,13 @@ export function Stretching({ plan, onClose }: Props) {
         <div className="wn-st-feel">
           <p>Dehnt: {step.stretch.feel}</p>
           {repeatable && (
-            <button type="button" className={canRepeat ? undefined : 'is-gone'} onClick={() => setAgain(again + 1)}>
-              Noch einmal zeigen
+            <button
+              type="button"
+              className={canRepeat ? undefined : 'is-gone'}
+              aria-label="Noch einmal zeigen"
+              onClick={() => setAgain(again + 1)}
+            >
+              Noch einmal
             </button>
           )}
         </div>
@@ -329,7 +335,7 @@ export function Stretching({ plan, onClose }: Props) {
           role="timer"
           aria-label={`Noch ${seconds} Sekunden`}
         >
-          {shortClock(seconds)}
+          <Digits text={shortClock(seconds)} />
         </p>
 
         {flat ? (

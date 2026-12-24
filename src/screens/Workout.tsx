@@ -21,7 +21,7 @@ import { tick } from '../haptic'
 import { mainMuscles } from '../muscles'
 import { RestBar, useRest } from '../RestBar'
 import { WeightInput } from '../WeightInput'
-import { DrawnCheck, Glide, useRoll } from '../motion'
+import { Digits, DrawnCheck, Glide, useRoll } from '../motion'
 
 /** Nach dem Abhaken rückt die nächste Übung an dieselbe Stelle. So lange gilt „Erledigt" dort noch nicht. */
 const DOUBLE_TAP_MS = 600
@@ -211,7 +211,7 @@ function Clock({ startedAt }: { startedAt: number }) {
   }, [])
   return (
     <p className="wn-wk-clock" role="timer" aria-label="Trainingsdauer">
-      {formatClock(now - startedAt)}
+      <Digits text={formatClock(now - startedAt)} />
     </p>
   )
 }
@@ -250,7 +250,7 @@ function ExerciseRow({
  * Der Name der offenen Übung steht neben der Figur. Ab so vielen Zeichen im längsten Wort
  * wird er kleiner gesetzt, damit das Wort nicht mitten durchbricht.
  */
-const LONG_NAME = 13
+const LONG_NAME = 11
 const VERY_LONG_NAME = 16
 
 /** Texte je nachdem, was eine Übung festhält */

@@ -14,6 +14,23 @@ export const wait = (ms: number) =>
   })
 
 /**
+ * Eine laufende Uhr. DM Sans hat verschieden breite Ziffern, deshalb bekommt jede denselben Platz (`.wn-digit`).
+ * Sonst rückten Minuten und Doppelpunkt jede Sekunde hin und her.
+ */
+export const Digits = ({ text }: { text: string }) =>
+  [...text].map((sign, i) =>
+    sign >= '0' && sign <= '9' ? (
+      <span key={i} className="wn-digit">
+        {sign}
+      </span>
+    ) : (
+      <span key={i} className="wn-colon">
+        {sign}
+      </span>
+    ),
+  )
+
+/**
  * Lässt eine Zahl ein kleines Stück hereinrollen, wenn sie sich ändert:
  * von unten, wenn sie größer wird, von oben, wenn sie kleiner wird.
  * Das Element braucht `display: inline-block`.

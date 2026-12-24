@@ -157,7 +157,7 @@ export interface StretchPlan {
   after?: WorkoutId
   stretches: Stretch[]
   steps: Step[]
-  /** Dauer mit Einrichten, auf volle Minuten gerundet */
+  /** Dauer mit Einrichten, auf volle Minuten aufgerundet */
   minutes: number
 }
 
@@ -169,7 +169,7 @@ function plan(id: string, name: string, when: string, names: string[], after?: W
   })
   const steps = stepsOf(stretches)
   const seconds = steps.reduce((sum, step) => sum + step.prep + step.seconds, 0)
-  return { id, name, when, after, stretches, steps, minutes: Math.round(seconds / 60) }
+  return { id, name, when, after, stretches, steps, minutes: Math.ceil(seconds / 60) }
 }
 
 /**

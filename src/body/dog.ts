@@ -143,7 +143,7 @@ export const dog: Motion = {
     { from: [`thigh${side}`, forSide(side, [0.125, 0.84, -0.06])], to: [`thigh${side}`, forSide(side, [0.11, 0.54, -0.045])], radius: 0.085, on: ON.shorts + ON.legs },
     { from: [`shin${side}`, forSide(side, [0.1, 0.45, -0.045])], to: [`shin${side}`, forSide(side, [0.094, 0.25, -0.04])], radius: 0.066, on: ON.legs },
   ]) as Motion['glows'],
-  view: { around: 101, above: 11, target: [0, 0.4, 0.015], wide: 1.84, high: 1.34 },
+  view: { around: 101, above: 11, target: [0, 0.45, 0.015], wide: 1.84, high: 1.52 },
   mat: { ...MAT, z: -0.02, long: 0.98 },
   shade: { middle: [0, 0.35, -0.05], half: 1.15 },
 }

@@ -152,7 +152,7 @@ export const child: Motion = {
     { from: ['pelvis', [0, 0.99, -0.14]], to: ['spine', [0, 1.15, -0.125]], radius: 0.135, on: ON.shirt },
     { from: ['spine', [0, 1.15, -0.125]], to: ['chest', [0, 1.34, -0.13]], radius: 0.135, on: ON.shirt },
   ],
-  view: { around: 62, above: 14, target: [0, 0.24, 0.08], wide: 1.62, high: 1.05 },
+  view: { around: 62, above: 14, target: [0, 0.27, 0.13], wide: 1.74, high: 1.1 },
   mat: { ...MAT, z: 0.1 },
   shade: { middle: [0, 0.3, 0.1], half: 1.05 },
 }
