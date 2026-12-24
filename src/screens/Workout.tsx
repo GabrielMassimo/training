@@ -23,8 +23,12 @@ import { RestBar, useRest } from '../RestBar'
 import { WeightInput } from '../WeightInput'
 import { Digits, DrawnCheck, Glide, useRoll } from '../motion'
 
-/** Nach dem Abhaken rückt die nächste Übung an dieselbe Stelle. So lange gilt „Erledigt" dort noch nicht. */
-const DOUBLE_TAP_MS = 600
+/**
+ * Nach dem Abhaken kann der Knopf der nächsten Übung unter dem Finger liegen. Ein zweiter Tipp so bald danach
+ * und so nah (in Punkten) gilt nicht für sie. Wer zügig mehrere Übungen abhakt, trifft weiter unten und wird nicht gebremst.
+ */
+const DOUBLE_TAP_MS = 450
+const DOUBLE_TAP_NEAR = 30
 
 interface Props {
   session: Session
@@ -43,8 +47,8 @@ export function Workout({ session, fresh, onFinish, onDiscard }: Props) {
   // Wo das Gewicht seit mehreren Trainings gleich ist. Ändert sich während des Trainings nicht.
   const plateaus = useLiveQuery(() => loadPlateaus(session.workout), [session.workout])
   const { rest, start, shift, stop, undo } = useRest(session.id)
-  /** Wann zuletzt eine Übung abgehakt wurde */
-  const doneAt = useRef(0)
+  /** Wann und auf welcher Höhe zuletzt eine Übung abgehakt wurde */
+  const doneAt = useRef({ time: 0, y: 0 })
   // Ab der ersten Pause bleibt der Platz ihrer Leiste frei, siehe .wn-rest-gap.
   const paused = useRef(false)
   if (rest) paused.current = true
@@ -131,11 +135,14 @@ export function Workout({ session, fresh, onFinish, onDiscard }: Props) {
                     onSet={(set) => start(ex.id, set)}
                     onUndo={(set) => undo(ex.id, set)}
                     onCollapse={() => setPicked(null)}
-                    onDone={() => {
-                      doneAt.current = Date.now()
+                    onDone={(y) => {
+                      doneAt.current = { time: Date.now(), y }
                       setPicked(undefined)
                     }}
-                    tooSoon={() => Date.now() - doneAt.current < DOUBLE_TAP_MS}
+                    tooSoon={(y) =>
+                      Date.now() - doneAt.current.time < DOUBLE_TAP_MS &&
+                      Math.abs(y - doneAt.current.y) < DOUBLE_TAP_NEAR
+                    }
                   />
                 </div>
               </li>
@@ -308,9 +315,10 @@ function ExerciseCard({
   /** Der Satz mit dieser Nummer ist zurückgenommen, dann braucht es auch seine Pause nicht mehr. */
   onUndo: (set: number) => void
   onCollapse: () => void
-  onDone: () => void
-  /** true = Eben erst wurde die Übung davor abgehakt, ein zweiter Tipp darauf gilt nicht für diese hier. */
-  tooSoon: () => boolean
+  /** Abgehakt, mit der Höhe des Tipps auf dem Bildschirm */
+  onDone: (y: number) => void
+  /** true = Eben erst wurde an dieser Stelle die Übung davor abgehakt, ein zweiter Tipp gilt nicht für diese hier. */
+  tooSoon: (y: number) => boolean
 }) {
   const [editing, setEditing] = useState(false)
   const weight = entry?.weight ?? exercise.weight
@@ -348,8 +356,8 @@ function ExerciseCard({
     setEditing(false)
   }
 
-  const toggleDone = async () => {
-    if (!done && tooSoon()) return
+  const toggleDone = async (y: number) => {
+    if (!done && tooSoon(y)) return
     tick()
     const saved = await setDone(session, exercise, !done)
     if (!saved) {
@@ -357,7 +365,7 @@ function ExerciseCard({
       setEditing(true)
       return
     }
-    if (!done) onDone()
+    if (!done) onDone(y)
   }
 
   const finishSet = () => {
@@ -500,7 +508,7 @@ function ExerciseCard({
         </div>
       )}
 
-      <button type="button" className={done ? 'wn-secondary' : 'wn-primary'} onClick={toggleDone}>
+      <button type="button" className={done ? 'wn-secondary' : 'wn-primary'} onClick={(e) => void toggleDone(e.clientY)}>
         {done
           ? 'Doch nicht erledigt'
           : weight !== null
