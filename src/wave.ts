@@ -319,10 +319,26 @@ function makeHand(seed: number, hooks: number, ink: number, back: number) {
   return hand
 }
 
+/**
+ * Der Schaum rollt: Alle Hände wandern den Kamm entlang zur Spitze, klappen dort um und verschwinden unter ihr, und
+ * hinten wachsen neue nach. So bauscht sich die Welle auch dann weiter auf, wenn sie beim Halten oben steht.
+ * ROLL = Weg je Sekunde (1 = der ganze Kamm).
+ */
+const ROLL = 0.105
+/** Der Fächer an der Spitze, Platz für Platz von oben nach unten: [u, w, Drehung, Größe, ab wann er wächst] */
+const FAN = [[0.5, 0.84, 0.14, 0, 0.5], [0.64, 0.86, 0.12, 0.17, 0.45], [0.76, 0.86, 0.1, 0.24, 0.4], [0.88, 0.9, 0, 0.28, 0.35], [0.98, 0.9, -0.45, 0.31, 0.3], [1, 0.4, -1.15, 0.3, 0.3], [0.93, 0.08, -1.75, 0.25, 0.3], [0.83, 0.04, -2.15, 0, 0.3]]
+const FAN_HANDS = FAN.length - 1
+/** Das Stück Kamm, auf dem die Hände im Schaum wandern: Anfang und Länge */
+const INNER = 0.2, INNER_SPAN = 0.78
+/** Rest einer Teilung, nie negativ */
+const wrap = (v: number, by: number) => v - Math.floor(v / by) * by
+
 /** Die Hände: u = Stelle am Kamm (0 links, 1 Spitze), w = 0 Unterkante bis 1 Rücken */
 interface Hand {
   /** rim = hängt über die hohle Seite, front = Spitze, inner = im Schaum, late = rollt erst beim Brechen auf */
   kind: 'rim' | 'front' | 'inner' | 'late'
+  /** Eigene Größe, unabhängig vom Platz. Bei front der Platz im Fächer. */
+  own: number
   u: number
   w: number
   turn: number
@@ -337,31 +353,24 @@ interface Hand {
 const HANDS: Hand[] = (() => {
   const r = random(5), list: Hand[] = [], a = new Float64Array(82), b = new Float64Array(82), p: Point = [0, 0], q: Point = [0, 0]
   sample(FULL.E, 0, a); sample(FULL.O, 0, b)
-  const add = (kind: Hand['kind'], u: number, w: number, turn: number, size: number, hooks: number, from: number) => {
+  const add = (kind: Hand['kind'], u: number, w: number, turn: number, size: number, hooks: number, from: number, own = 1) => {
     look(a, u, p); look(b, u, q)
-    list.push({ kind, u, w, turn, size, from, hooks, seed: list.length + 1, sway: r() * TAU, fx: mix(p[0], q[0], w), fy: mix(p[1], q[1], w) })
+    list.push({ kind, own, u, w, turn, size, from, hooks, seed: list.length + 1, sway: r() * TAU, fx: mix(p[0], q[0], w), fy: mix(p[1], q[1], w) })
   }
   // Unterkante: Finger hängen über die hohle Seite
   for (let i = 0; i < 12; i++) {
     const u = 0.13 + i * 0.07
-    add('rim', u, 0.03 + r() * 0.05, -1.25 - r() * 0.4, mix(0.15, 0.215, i / 11) * (0.88 + r() * 0.24), 2 + (i % 3), 0.2 + 0.3 * (1 - u))
+    const w = 0.03 + r() * 0.05, turn = -1.25 - r() * 0.4, own = 0.88 + r() * 0.24
+    add('rim', u, w, turn, mix(0.15, 0.215, i / 11) * own, 2 + (i % 3), 0.2 + 0.3 * (1 - u), own)
   }
   // Spitze: ein Fächer, der nach vorn und nach unten greift
-  add('front', 0.93, 0.08, -1.75, 0.25, 3, 0.3)
-  add('front', 1.0, 0.4, -1.15, 0.3, 4, 0.3)
-  add('front', 0.98, 0.9, -0.45, 0.31, 4, 0.3)
-  add('front', 0.88, 0.9, 0.0, 0.28, 3, 0.35)
-  add('front', 0.76, 0.86, 0.1, 0.24, 3, 0.4)
-  add('front', 0.64, 0.86, 0.12, 0.17, 2, 0.45)
-  // Dazwischen lose verteilt, mit Abstand: links oben bleibt das Papier frei
-  for (let i = 0; i < 900; i++) {
-    const u = 0.22 + 0.74 * r(), w = 0.14 + 0.72 * r()
-    if (w > 0.25 + 0.75 * ease(0.3, 0.75, u)) continue
-    const size = mix(0.12, 0.2, u) * (0.8 + 0.4 * r())
-    look(a, u, p); look(b, u, q)
-    const x = mix(p[0], q[0], w), y = mix(p[1], q[1], w)
-    if (list.some((h) => Math.hypot(h.fx - x, h.fy - y) < (h.kind === 'inner' ? 0.42 : h.kind === 'front' ? 0.33 : 0.4) * (h.size + size))) continue
-    add('inner', u, w, -0.85 - r() * 0.5, size, 2 + (r() * 2.2 | 0), 0.3 + 0.25 * w)
+  const fan = (at: number, hooks: number) => { const [u, w, turn, size, from] = FAN[at]; add('front', u, w, turn, size, hooks, from, at) }
+  for (const [at, hooks] of [[6, 3], [5, 4], [4, 4], [3, 3], [2, 3], [1, 3]]) fan(at, hooks)
+  // Dazwischen lose verteilt, mit Abstand auch über den Anfang hinweg, weil sie im Kreis nachwachsen
+  for (let i = 0; i < 1500; i++) {
+    const u = INNER + INNER_SPAN * r(), w = 0.16 + 0.68 * r(), own = 0.8 + 0.4 * r(), size = mix(0.12, 0.2, u) * own
+    if (list.some((h) => { const d = Math.abs(h.u - u); return h.kind === 'inner' && Math.hypot(Math.min(d, INNER_SPAN - d) * 1.9, (h.w - w) * 0.5) < 0.082 * (h.own + own) })) continue
+    add('inner', u, w, -0.85 - r() * 0.5, size, 2 + (r() * 2.2 | 0), 0.3 + 0.25 * w, own)
   }
   // Erst beim Brechen rollt auch der Rücken ein.
   for (let i = 0; i < 500; i++) {
@@ -371,6 +380,8 @@ const HANDS: Hand[] = (() => {
     if (list.some((h) => Math.hypot(h.fx - x, h.fy - y) < 0.55 * (h.size + size))) continue
     add('late', u, w, -0.7 - r() * 0.5, size, 2 + (r() * 2 | 0), 0.3)
   }
+  // Die eine, die hinten nachwächst
+  fan(0, 3)
   // Was weiter oben sitzt, liegt über dem Unteren wie bei Dachziegeln.
   return list.sort((m, n) => Number(m.kind === 'inner' || m.kind === 'late') - Number(n.kind === 'inner' || n.kind === 'late') || m.w - n.w)
 })()
@@ -388,9 +399,11 @@ const DOTS = (() => {
   const r = random(41)
   return Array.from({ length: 120 }, () => {
     const u = 0.12 + 0.62 * r(), big = r()
-    return { u: u + 0.12, v: 0.03 + 0.85 * r() ** 1.2, size: 0.0035 + 0.011 * big ** 4 + 0.003 * r(), a: r() * TAU, go: 0.045 + 0.035 * r() }
+    return { u: u + 0.12, v: 0.03 + 0.85 * r() ** 1.2, size: 0.0035 + 0.011 * big ** 4 + 0.003 * r(), a: r() * TAU, go: 0.075 + 0.05 * r() }
   })
 })()
+
+const FEW_DOTS = DOTS.filter((_, i) => i % 5 === 0)
 
 /**
  * Dünung im Vordergrund: sieben Höhen von links nach rechts, leer und voll. Darunter liegen Zungen in
@@ -445,7 +458,7 @@ const SPRAY = (() => {
   const r = random(23)
   return Array.from({ length: 34 }, () => {
     const a = -1.9 + 3.1 * r(), d = 0.2 + 0.2 * r() + 0.12 * r()
-    return { x: Math.cos(a) * d, y: Math.sin(a) * d * 1.05, size: 0.004 + 0.013 * r() ** 2.5, a: r() * TAU, from: 0.4 + 0.29 * r(), gone: 0.25 + 0.3 * r(), push: r(), drop: 0.7 + 0.5 * r() }
+    return { x: Math.cos(a) * d, y: Math.sin(a) * d * 1.05, size: 0.004 + 0.013 * r() ** 2.5, a: r() * TAU, from: 0.4 + 0.29 * r(), gone: 0.25 + 0.3 * r(), push: r(), drop: 0.7 + 0.5 * r(), fly: 0.3 + 0.18 * r() }
   })
 })()
 const SPLASH = (() => {
@@ -471,14 +484,27 @@ export function createWave(canvas: HTMLCanvasElement, daytime: Daytime): Wave | 
   ) as Record<keyof typeof COLORS, string>
   const poses = { in: prepare(IN), out: prepare(OUT) }
   const flat = new Float64Array(poses.in.flat[0].length)
-  const line = Object.fromEntries(KEYS.map((k) => [k, new Float64Array(2 * (STEPS + 1))])) as Record<(typeof KEYS)[number], Line>
+  const lines = () => Object.fromEntries(KEYS.map((k) => [k, new Float64Array(2 * (STEPS + 1))])) as Record<(typeof KEYS)[number], Line>
   /** Jede Hand mit ihrer Form, dazu Größe und Lage im jetzigen Bild */
-  const hands = HANDS.map((h) => ({
+  const all = HANDS.map((h) => ({
     ...h,
     shape: makeHand(h.seed, h.hooks, h.kind === 'front' ? 0.026 : 0.031, h.kind === 'front' ? 1 : h.kind === 'rim' ? 0.55 : 0),
-    now: 0, x: 0, y: 0, ca: 0, sa: 0,
+    u0: h.u, at: 0, now: 0, x: 0, y: 0, ca: 0, sa: 0,
   }))
-  type Shown = (typeof hands)[number]
+  type Shown = (typeof all)[number]
+  const big = { line: lines(), hands: all }
+  /** Die kleinen Wellen davor kommen mit weniger Händen aus, dafür mit größeren und kräftiger gezeichneten. */
+  const small = {
+    line: lines(),
+    hands: all.filter((h) => h.kind === 'front' || (h.kind === 'rim' ? h.seed % 2 : h.kind === 'inner' && h.seed % 4 === 0)).map((h) => ({
+      ...h, own: h.kind === 'front' ? h.own : h.own * 1.55, shape: makeHand(h.seed, 2 + (h.seed % 2), 0.05, h.kind === 'front' ? 1 : h.kind === 'rim' ? 0.55 : 0),
+    })),
+  }
+  /** Welche Welle gerade gezeichnet wird, und wo und wie groß sie im Fenster steht */
+  let { line, hands } = big
+  let ox = 0, oy = 0, os = 1
+  /** So viel kräftiger sind die Striche der kleinen Wellen, damit sie im Bild gleich stark wirken */
+  let bold = 1
   /** 1 = voll aufgelöst. Kommt ein Gerät nicht mit, zeichnet coarser() ab dem nächsten Bild gröber. */
   let rough = 1
   let W = 0, H = 0, K = 0, R = 0, cx = 0, cy = 0
@@ -513,7 +539,7 @@ export function createWave(canvas: HTMLCanvasElement, daytime: Daytime): Wave | 
     g.globalCompositeOperation = 'source-in'
     g.fillStyle = C.track; g.fillRect(0, 0, track.width, track.height)
   }
-  const unit = (g: CanvasRenderingContext2D) => g.setTransform(K * R, 0, 0, -K * R, K * cx, K * cy)
+  const unit = (g: CanvasRenderingContext2D) => g.setTransform(K * R * os, 0, 0, -K * R * os, K * (cx + ox * R), K * (cy - oy * R))
   const sheet = (w: number, h: number): [HTMLCanvasElement, CanvasRenderingContext2D] => {
     const s = document.createElement('canvas')
     s.width = Math.ceil(w)
@@ -799,7 +825,7 @@ export function createWave(canvas: HTMLCanvasElement, daytime: Daytime): Wave | 
       for (const k of KEYS) {
         // Alles wogt zur Spitze hin. Die hohle Seite ist von dort abwärts gezeichnet, die anderen Linien hinauf.
         const hollow = k === 'I' || k === 'G'
-        ripple(line[k], hollow ? 0.007 : 0.012, hollow ? -8 : 8)
+        ripple(line[k], hollow ? 0.012 : k === 'O' ? 0.024 : 0.016, hollow ? -9 : 9)
       }
     }
     for (let i = 0; i <= STEPS; i++) top = Math.max(top, line.O[2 * i + 1])
@@ -841,6 +867,7 @@ export function createWave(canvas: HTMLCanvasElement, daytime: Daytime): Wave | 
     drawHollow(state, open)
     drawSpray(state, open)
     drawFoam(state, open, falling)
+    drawRollers(state)
     drawSea(state, open, falling)
     drawPath(state, open)
     c.restore()
@@ -981,13 +1008,15 @@ export function createWave(canvas: HTMLCanvasElement, daytime: Daytime): Wave | 
     for (const d of SPRAY) {
       const born = phase === 0 ? ease(d.from, d.from + 0.3, open) : 1
       const f = phase === 2 ? share : 0
-      const size = d.size * born * (1 - ease(d.gone, d.gone + 0.3, f))
+      // Steht die Welle, wirft die Spitze immer neue Tropfen: hinaus, im Bogen hinab, dann der nächste.
+      const fly = wrap(seconds * d.fly + d.push, 1)
+      const size = d.size * born * (1 - ease(d.gone, d.gone + 0.3, f)) * mix(1, 1.25 * Math.sin(Math.PI * fly) ** 0.7, high)
       if (size < 0.002) continue
       const lift = (0.012 + 0.016 * high) * Math.sin(seconds * 0.8 + d.a), aside = 0.018 * high * Math.sin(seconds * 0.55 + 2 * d.a)
       // Beim Einatmen löst sie sich von der Spitze, danach gehört sie sich selbst.
       const far = phase === 0 ? open * open : 1, l = line.O
       const x0 = phase === 0 ? l[2 * STEPS] : tip[0], y0 = phase === 0 ? free : tip[1]
-      const x = x0 - 0.1 + d.x * far + aside + 0.3 * f * d.push, y = y0 + d.y * far + lift - (0.25 * f + 1.5 * f * f) * d.drop
+      const x = x0 - 0.1 + d.x * far + aside + 0.3 * f * d.push + 0.26 * high * (fly - 0.5), y = y0 + d.y * far + lift - (0.25 * f + 1.5 * f * f) * d.drop + high * (0.1 * fly - 0.3 * fly * fly + 0.04)
       const here = size * (phase === 2 ? ease(-0.6, -0.25, y) : 1)
       if (here > 0.0025) list.push(x, y, here, d.a)
     }
@@ -1008,14 +1037,17 @@ export function createWave(canvas: HTMLCanvasElement, daytime: Daytime): Wave | 
 
   function drawHollow(state: WaveState, open: number) {
     const { O, I, G } = line
-    c.fillStyle = C.deep
+    // Die kleinen Wellen sind heller, sonst gingen sie vor der großen unter.
+    c.fillStyle = bold > 1 ? C.mid : C.deep
     c.beginPath(); c.moveTo(-1.2, -1.2); along(O); along(I); c.lineTo(1.2, -1.2); c.closePath(); c.fill()
     c.save(); c.clip()
     // Streifen, die der Strömung folgen
-    c.fillStyle = C.mid
+    c.fillStyle = bold > 1 ? C.deep : C.mid
     c.beginPath()
-    for (const [k, v, w, u0, u1, drift] of BANDS) {
-      const l: Point[] = [], n = 13
+    for (const [k, v, wide, u0, u1, drift] of BANDS) {
+      // In den kleinen Wellen reichen die breiten Streifen, feine würden dort zu Gekritzel.
+      if (bold > 1 && k % 2) continue
+      const l: Point[] = [], n = 13, w = wide * (bold > 1 ? 1.25 : 1)
       for (let i = 0; i <= n; i++) {
         const u = mix(u0, u1, i / n)
         look(I, u, p); look(G, u, q)
@@ -1023,16 +1055,16 @@ export function createWave(canvas: HTMLCanvasElement, daytime: Daytime): Wave | 
         l.push([mix(p[0], q[0], d), mix(p[1], q[1], d)])
       }
       // Das Wasser strömt die hohle Seite hinauf, auch wenn die Welle steht.
-      const run = open * 0.8 + state.seconds * 0.24
+      const run = open * 0.8 + state.seconds * 0.42
       stroke(c, l, (t) => w * Math.min(1, t * 5) * Math.min(1, (1 - t) * 2.4) * (0.55 + 0.9 * noise(t * 4 + run, k)))
     }
     c.fill()
     // Spritzer auf der dunklen Fläche
     c.fillStyle = C.foam
     c.beginPath()
-    for (const d of DOTS) {
+    for (const d of bold > 1 ? FEW_DOTS : DOTS) {
       const way = (d.u - DOT_FROM) / DOT_WAY - state.seconds * d.go, f = way - Math.floor(way)
-      const u = DOT_FROM + DOT_WAY * f - 0.12 * open, size = d.size * ease(0.25, 0.8, open) * Math.min(1, 7 * f, 7 * (1 - f))
+      const u = DOT_FROM + DOT_WAY * f - 0.12 * open, size = d.size * bold * ease(0.25, 0.8, open) * Math.min(1, 7 * f, 7 * (1 - f))
       if (size < 0.0015) continue
       look(I, u, p); look(G, u, q)
       blot(mix(p[0], q[0], d.v), mix(p[1], q[1], d.v), size, d.a)
@@ -1041,7 +1073,7 @@ export function createWave(canvas: HTMLCanvasElement, daytime: Daytime): Wave | 
     c.restore()
     // Kante der hohlen Seite
     c.fillStyle = C.line
-    c.beginPath(); stroke(c, pts(I), (t) => 0.005 + 0.005 * noise(t * 9, 4)); c.fill()
+    c.beginPath(); stroke(c, pts(I), (t) => bold * (0.005 + 0.005 * noise(t * 9, 4))); c.fill()
   }
 
   /** Ein Tropfen, unregelmäßig wie mit dem Messer ausgehoben */
@@ -1054,16 +1086,38 @@ export function createWave(canvas: HTMLCanvasElement, daytime: Daytime): Wave | 
     smooth(c, o)
   }
 
+  /** Setzt eine Hand an den Platz, an den sie bis jetzt gerollt ist, und gibt ihr die Größe, die dort gilt. */
+  function roll(h: Shown, seconds: number) {
+    if (h.kind === 'late') return
+    const way = seconds * ROLL
+    if (h.kind === 'front') {
+      const at = wrap(h.own + way / 0.12, FAN_HANDS), i = Math.floor(at), t = at - i
+      const [a, b, d, e] = [FAN[Math.max(0, i - 1)], FAN[i], FAN[i + 1], FAN[Math.min(FAN_HANDS, i + 2)]]
+      const on = (k: number) => b[k] + 0.5 * t * (d[k] - a[k] + t * (2 * a[k] - 5 * b[k] + 4 * d[k] - e[k] + t * (3 * (b[k] - d[k]) + e[k] - a[k])))
+      h.at = at
+      h.u = Math.min(1, on(0)); h.w = on(1); h.turn = on(2); h.size = Math.max(0, on(3)); h.from = on(4)
+      return
+    }
+    const first = h.u0, rim = h.kind === 'rim', low = rim ? 0.1 : INNER, span = rim ? 0.84 : INNER_SPAN
+    const u = low + wrap(first - low + way, span)
+    h.u = u
+    h.size = h.own * (rim ? mix(0.15, 0.215, (u - 0.13) / 0.77) * ease(0.1, 0.2, u) * (1 - ease(0.87, 0.94, u))
+      // Links oben bleibt das Papier frei.
+      : mix(0.12, 0.2, u) * ease(0.2, 0.3, u) * (1 - ease(0.88, 0.98, u)) * ease(-0.06, 0.08, 0.25 + 0.75 * ease(0.3, 0.75, u) - h.w))
+    h.from = rim ? 0.2 + 0.3 * (1 - u) : h.from
+  }
+
   function drawFoam(state: WaveState, open: number, falling: boolean) {
     const { O, E } = line
     // Wohin die Hände greifen
     for (const h of hands) {
+      roll(h, state.seconds)
       const t = clamp((open - h.from * 0.22) / (1 - h.from * 0.22))
       const grown = falling ? ease(0.17, 0.46, open) : t * (1.6 - 0.6 * t)
       h.now = h.size * grown * (h.kind === 'late' ? (falling ? 1 - ease(0.55, 0.98, open) : 0) : 1)
       // Winzige Krallen sähen aus wie Krümel, deshalb gehen sie schneller.
       h.now *= ease(0.045, 0.1, h.now)
-      if (h.now < 0.012) continue
+      if (h.now < 0.02) continue
       const du = 0.03
       look(E, h.u, p); look(O, h.u, q); look(E, h.u - du, p2); look(O, h.u - du, q2)
       const x = mix(p[0], q[0], h.w), y = mix(p[1], q[1], h.w)
@@ -1077,10 +1131,10 @@ export function createWave(canvas: HTMLCanvasElement, daytime: Daytime): Wave | 
     // Erst die Umrisse, dann das Weiß: So bleibt nur außen eine Linie stehen.
     outline(() => true)
     c.fillStyle = C.line
-    c.beginPath(); stroke(c, pts(O), (t) => (0.007 + 0.014 * noise(t * 8, 2)) * (1 - 0.6 * ease(0.85, 1, t))); c.fill()
+    c.beginPath(); stroke(c, pts(O), (t) => bold * (0.007 + 0.014 * noise(t * 8, 2)) * (1 - 0.6 * ease(0.85, 1, t))); c.fill()
     c.fillStyle = C.foam
     c.beginPath(); c.moveTo(O[0], O[1]); along(O); along(E, STEPS, 0); c.closePath(); c.fill()
-    c.beginPath(); for (const h of [...hands].filter((h) => h.kind === 'front' && h.now >= 0.012).sort((m, n) => n.seed - m.seed)) c.lineTo(h.x - 0.25 * h.sa, h.y + 0.25 * h.ca); c.closePath(); c.fill()
+    c.beginPath(); for (const h of [...hands].filter((h) => h.kind === 'front' && h.now >= 0.02).sort((m, n) => m.at - n.at)) c.lineTo(h.x - 0.25 * h.sa, h.y + 0.25 * h.ca); c.closePath(); c.fill()
     // Der Schaum reißt auf, wenn er ausläuft: Streifen von Wasser werden darin sichtbar.
     const torn = falling ? 1 - ease(0.06, 0.5, open) : 1 - ease(0, 0.14, open)
     if (torn > 0.01) {
@@ -1110,29 +1164,31 @@ export function createWave(canvas: HTMLCanvasElement, daytime: Daytime): Wave | 
 
   function outline(wanted: (h: Shown) => boolean) {
     c.strokeStyle = C.line
-    for (const h of hands) if (h.kind === 'front' && h.now >= 0.012 && wanted(h)) {
+    for (const h of hands) if (h.kind === 'front' && h.now >= 0.02 && wanted(h)) {
       c.save(); c.transform(h.ca, h.sa, -h.sa, h.ca, h.x, h.y)
-      c.lineWidth = 0.055; c.stroke(h.shape.white)
+      c.lineWidth = 0.055 * bold; c.stroke(h.shape.white)
       c.restore()
     }
   }
 
   /** Eine Lage einer Hand malen, an ihrem Platz und in ihrer Größe */
   function lay(h: Shown, color: string, path: Path2D) {
-    c.setTransform(K * R * h.ca, -K * R * h.sa, -K * R * h.sa, -K * R * h.ca, K * (cx + h.x * R), K * (cy - h.y * R))
+    const k = K * R * os
+    c.setTransform(k * h.ca, -k * h.sa, -k * h.sa, -k * h.ca, K * (cx + (ox + h.x * os) * R), K * (cy - (oy + h.y * os) * R))
     c.fillStyle = color
     c.fill(path)
   }
 
   function drawHands(wanted: (h: Shown) => boolean) {
-    const list = hands.filter((h) => h.now >= 0.012 && wanted(h))
+    const list = hands.filter((h) => h.now >= 0.02 && wanted(h))
+    // Im Fächer liegt die obere Hand auf der unteren, und nur eine leere wechselt vom Ende an den Anfang.
+    const fan = list.filter((h) => h.kind === 'front').sort((m, n) => n.at - m.at)
     // Die Unterkante ist ein Stück: erst alles Weiß, dann alle Striche. So verdeckt keine Hand die andere.
     const rim = list.filter((h) => h.kind === 'rim')
     for (const h of rim) lay(h, C.light, h.shape.shade)
     for (const h of rim) lay(h, C.foam, h.shape.white)
     for (const h of rim) lay(h, C.line, h.shape.line)
-    for (const h of list) {
-      if (h.kind === 'rim') continue
+    for (const h of [...fan, ...list.filter((h) => h.kind === 'inner' || h.kind === 'late')]) {
       if (h.kind !== 'front') lay(h, C.light, h.shape.pool)
       lay(h, C.light, h.shape.shade)
       lay(h, C.foam, h.shape.white)
@@ -1152,6 +1208,44 @@ export function createWave(canvas: HTMLCanvasElement, daytime: Daytime): Wave | 
       const a = y[Math.max(0, k - 1)], b = y[k], d = y[k + 1], e = y[Math.min(6, k + 2)]
       return b + 0.5 * f * (d - a + f * (2 * a - 5 * b + 4 * d - e + f * (3 * (b - d) + e - a)))
     }
+  }
+
+  /**
+   * Beim Halten rollt vor der großen Welle eine kleinere nach der anderen durch: Sie hebt sich links aus dem Meer,
+   * rollt sich ein, bricht und läuft rechts aus. Gezeichnet wird sie wie die große, nur kleiner. Alle beginnen und
+   * enden im selben Halten, deshalb hängt auch hier nichts am Bild davor.
+   */
+  function drawRollers(state: WaveState) {
+    const { phase, share, length, seconds, still } = state
+    if (still || phase !== 1) return
+    const life = Math.min(3.1, length * 0.7), rest = length - life, n = Math.max(1, Math.round(rest / 1.3) + 1)
+    const sea = heights(SWELLS[0], state, 1, false)
+    for (let i = 0; i < n; i++) {
+      const f = (share * length - (n > 1 ? (rest * i) / (n - 1) : rest / 2)) / life
+      if (f <= 0 || f >= 1) continue
+      const falling = f > 0.56, open = falling ? 1 - ease(0.56, 1, f) : ease(0, 0.5, f)
+      const size = [0.36, 0.29, 0.33][i % 3], x = mix(-0.72, 0.66, f)
+      ;({ line, hands } = small)
+      os = size; bold = 2
+      ox = x
+      oy = sea(x) + 0.05 - FLOOR * size - 0.2 * size * (1 - ease(0, 0.3, open))
+      shape(open, falling)
+      for (const k of KEYS) {
+        // Allein im Meer läuft sie nach beiden Seiten aus.
+        const l = line[k]
+        for (let j = 0; j < l.length; j += 2) {
+          const x = l[j]
+          l[j + 1] = mix(-0.8 - 1.1 * ease(0.55, 1.2, Math.abs(x)), l[j + 1], ease(-1.2, -0.12, x) * (1 - ease(0.4, 1.1, x)))
+        }
+      }
+      unit(c)
+      const own = { ...state, seconds: seconds + 7 * i }
+      drawHollow(own, open)
+      drawFoam(own, open, falling)
+    }
+    ;({ line, hands } = big)
+    ox = oy = 0; os = bold = 1
+    unit(c)
   }
 
   function drawSea(state: WaveState, open: number, falling: boolean) {
