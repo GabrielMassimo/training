@@ -32,13 +32,16 @@ export function ExerciseFigure({ id, size, wide = size, animated = false, placeh
   const ref = useRef<HTMLCanvasElement>(null)
   /** Stufe in DENSITY. Sie bleibt, solange die Figur zu sehen ist. */
   const grade = useRef(0)
+  /** Was gerade zu sehen ist, falls das Bild noch einmal gebraucht wird. null = das Standbild */
+  const shown = useRef<Moment | null>(null)
   const figure = figureFor(id)
 
   // Das Standbild, noch bevor die Seite zu sehen ist
   useLayoutEffect(() => {
     const canvas = ref.current
     if (!figure || !canvas) return
-    const draw = () => paint(figure.still, canvas, figure, wide, size, grade.current)
+    const draw = () => paint(shown.current ?? figure.still, canvas, figure, wide, size, grade.current)
+    shown.current = null
     draw()
     // Braucht das Gerät Speicher, leert es Leinwände im Hintergrund. Danach wird neu gezeichnet. Safari meldet das
     // nicht, deshalb auch jedes Mal, wenn die App wieder nach vorn kommt.
@@ -74,7 +77,7 @@ export function ExerciseFigure({ id, size, wide = size, animated = false, placeh
       if (changed(moment, drawn)) {
         const begin = performance.now()
         paint(moment, canvas, figure, wide, size, grade.current)
-        drawn = moment
+        drawn = shown.current = moment
         count += 1
         spent += performance.now() - begin
         if (count === MEASURED) {
@@ -110,6 +113,7 @@ export function ExerciseFigure({ id, size, wide = size, animated = false, placeh
       stop()
       watch.disconnect()
       document.removeEventListener('visibilitychange', start)
+      shown.current = null
       paint(figure.still, canvas, figure, wide, size, grade.current)
     }
   }, [figure, animated, size, wide])

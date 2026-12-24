@@ -373,6 +373,11 @@
       animation-timeline: scroll(root block);
       animation-range: 0 480px;
     }
+
+    /* Unter dem Blatt des Workouts scrollt nicht die Startseite. Sonst stünde das Foto beim Verwerfen erst zu tief. */
+    .underlay .wn-photo-far {
+      animation: none;
+    }
   }
 }
 

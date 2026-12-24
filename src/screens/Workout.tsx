@@ -23,6 +23,9 @@ import { RestBar, useRest } from '../RestBar'
 import { WeightInput } from '../WeightInput'
 import { DrawnCheck, Glide, useRoll } from '../motion'
 
+/** Nach dem Abhaken rückt die nächste Übung an dieselbe Stelle. So lange gilt „Erledigt" dort noch nicht. */
+const DOUBLE_TAP_MS = 600
+
 interface Props {
   session: Session
   /** true = eben über „Training starten" geöffnet: die Übungen erscheinen nacheinander */
@@ -40,6 +43,8 @@ export function Workout({ session, fresh, onFinish, onDiscard }: Props) {
   // Wo das Gewicht seit mehreren Trainings gleich ist. Ändert sich während des Trainings nicht.
   const plateaus = useLiveQuery(() => loadPlateaus(session.workout), [session.workout])
   const { rest, start, shift, stop, undo } = useRest(session.id)
+  /** Wann zuletzt eine Übung abgehakt wurde */
+  const doneAt = useRef(0)
   // Ab der ersten Pause bleibt der Platz ihrer Leiste frei, siehe .wn-rest-gap.
   const paused = useRef(false)
   if (rest) paused.current = true
@@ -126,7 +131,11 @@ export function Workout({ session, fresh, onFinish, onDiscard }: Props) {
                     onSet={(set) => start(ex.id, set)}
                     onUndo={(set) => undo(ex.id, set)}
                     onCollapse={() => setPicked(null)}
-                    onDone={() => setPicked(undefined)}
+                    onDone={() => {
+                      doneAt.current = Date.now()
+                      setPicked(undefined)
+                    }}
+                    tooSoon={() => Date.now() - doneAt.current < DOUBLE_TAP_MS}
                   />
                 </div>
               </li>
@@ -285,6 +294,7 @@ function ExerciseCard({
   onUndo,
   onCollapse,
   onDone,
+  tooSoon,
 }: {
   session: Session
   exercise: Exercise
@@ -299,6 +309,8 @@ function ExerciseCard({
   onUndo: (set: number) => void
   onCollapse: () => void
   onDone: () => void
+  /** true = Eben erst wurde die Übung davor abgehakt, ein zweiter Tipp darauf gilt nicht für diese hier. */
+  tooSoon: () => boolean
 }) {
   const [editing, setEditing] = useState(false)
   const weight = entry?.weight ?? exercise.weight
@@ -337,6 +349,7 @@ function ExerciseCard({
   }
 
   const toggleDone = async () => {
+    if (!done && tooSoon()) return
     tick()
     const saved = await setDone(session, exercise, !done)
     if (!saved) {
