@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { createFigureScene, type FigureScene } from './body/figure-scene'
-import { BEHIND, FACES, MUSCLE_ORDER, WHOLE, type Face } from './body/muscles3d'
+import { AT_BACK, BEHIND, FACES, MUSCLE_ORDER, WHOLE, type Face } from './body/muscles3d'
 import { loadFigure, type Figure } from './body/stand'
 import figureUrl from './body/koerper-stand.bin?url'
 import { ease, lerp } from './body/math'
@@ -40,6 +40,17 @@ const TRAINED = 0.3
 /** Welche der beiden ruhigen Ansichten von hier aus näher liegt */
 const nearest = (around: number) => (Math.cos(((around - FRONT) * Math.PI) / 180) >= 0 ? FRONT : BEHIND)
 
+/** Womit sie beginnt: mit der Seite, auf der mehr trainiert wurde */
+function firstView(levels: Record<Muscle, number>) {
+  let front = 0
+  let back = 0
+  for (const m of MUSCLE_ORDER) {
+    if (AT_BACK.includes(m)) back += levels[m]
+    else front += levels[m]
+  }
+  return back > front ? BEHIND : FRONT
+}
+
 /** Auch der schwächste Ton soll zu sehen sein: „hat mitgeholfen" beginnt nicht bei null. */
 const washOf = (level: number) => (level > 0 ? 0.2 + 0.8 * Math.min(1, level) : 0)
 const listOf = (names: string[]) => (names.length > 1 ? `${names.slice(0, -1).join(', ')} und ${names[names.length - 1]}` : names[0])
@@ -71,7 +82,7 @@ export function BodyStage({ levels, focus, onPick, onFail, className }: Props) {
   const still = reducedMotion()
   // Alles, was sich mit jedem Bild ändert, läuft an React vorbei.
   const now = useRef({
-    view: { ...WHOLE } as Face,
+    view: { ...WHOLE, around: firstView(levels) } as Face,
     /** Nach dem Drehen mit dem Finger: Grad je Millisekunde */
     spin: 0,
     held: false,
@@ -93,8 +104,8 @@ export function BodyStage({ levels, focus, onPick, onFail, className }: Props) {
     dirty: true,
   })
   const wake = useRef<() => void>(() => {})
-  const tell = useRef({ onPick, onFail })
-  tell.current = { onPick, onFail }
+  const tell = useRef({ onPick, onFail, levels })
+  tell.current = { onPick, onFail, levels }
 
   useEffect(() => {
     const n = now.current
@@ -299,9 +310,11 @@ export function BodyStage({ levels, focus, onPick, onFail, className }: Props) {
         n.before.fill(0)
         n.soak = -250
         if (!n.region) {
-          n.way = { from: { ...WHOLE, around: FRONT - 44 }, to: { ...WHOLE }, passed: 0, all: 2100 }
-          // Auch die Uhr des Drehens beginnt vorn, sonst spränge die Figur danach.
-          n.round = n.rest = n.spin = 0
+          const around = firstView(tell.current.levels)
+          n.way = { from: { ...WHOLE, around: around - 44 }, to: { ...WHOLE, around }, passed: 0, all: 2100 }
+          // Auch die Uhr des Drehens beginnt auf dieser Seite, sonst spränge die Figur danach.
+          n.round = around === BEHIND ? HOLD_MS + TURN_MS : 0
+          n.rest = n.spin = 0
         }
       }
       element.dataset.ready = ''

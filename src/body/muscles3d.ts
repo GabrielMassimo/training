@@ -53,3 +53,6 @@ export const FACES: Record<Region, Face> = {
 /** Die ganze Figur auf ihrem Kreis, von vorn und von hinten, je etwas schräg */
 export const WHOLE: Face = { around: 16, height: 0.868, near: 1, wide: 0.96 }
 export const BEHIND = WHOLE.around + 180
+
+/** Diese Muskeln sieht man nur von hinten. Der Rest liegt vorn oder an der Seite. */
+export const AT_BACK: Muscle[] = ['rearDelt', 'triceps', 'traps', 'upperBack', 'lats', 'lowerBack', 'glutes', 'hamstrings', 'calves']

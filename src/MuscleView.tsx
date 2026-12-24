@@ -37,9 +37,11 @@ export function MuscleView({ work }: { work: MuscleWork }) {
           </div>
         )}
         <ul className="wn-muscles__list">
-          {REGIONS.map(({ id, name }) => {
+          {REGIONS.map(({ id, name, muscles }) => {
             const last = work.last.get(id)
             const recent = last !== undefined && daysSince(last, now) < MUSCLE_DAYS
+            // Die Figur zeigt auch, was nur mitgeholfen hat, dann passte „noch nie" nicht dazu.
+            const never = muscles.some((m) => work.levels[m] > 0) ? 'half mit' : 'noch nie'
             return (
               <li key={id}>
                 <button
@@ -49,7 +51,7 @@ export function MuscleView({ work }: { work: MuscleWork }) {
                 >
                   <span className="wn-name">{name}</span>
                   <span className={recent ? 'wn-detail is-recent' : 'wn-detail'}>
-                    {last === undefined ? 'noch nie' : formatDaysAgo(last, now)}
+                    {last === undefined ? never : formatDaysAgo(last, now)}
                   </span>
                 </button>
               </li>

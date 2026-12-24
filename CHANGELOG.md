@@ -31,7 +31,7 @@ Große Überarbeitung über Nacht. Der Stand davor ist unter `stand-2026-12-23` 
 
 ### Statistik: trainierte Muskeln
 
-- Oben steht jetzt eine gezeichnete 3D-Figur. Grün getuscht ist, was du in den letzten sieben Tagen trainiert hast. Daneben steht für jeden Bereich, wann er zuletzt dran war. Ein Tipp auf einen Bereich dreht die Figur dorthin, mit dem Finger kannst du sie auch selbst drehen.
+- Oben steht jetzt eine gezeichnete 3D-Figur. Grün getuscht ist, was du in den letzten sieben Tagen trainiert hast. Sie zeigt zuerst die Seite, auf der mehr passiert ist. Daneben steht für jeden Bereich, wann er zuletzt dran war. Ein Tipp auf einen Bereich dreht die Figur dorthin, mit dem Finger kannst du sie auch selbst drehen.
 - Auf der Seite einer einzelnen Übung macht eine Figur die Bewegung vor.
 - Über den Übungen steht, um wie viel Prozent deine Gewichte im Schnitt gestiegen sind.
 - Die Linien in den Diagrammen sind weicher gezeichnet, mit einem Hauch Salbeigrün darunter.
