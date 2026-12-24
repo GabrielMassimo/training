@@ -4,8 +4,7 @@
  * darf deshalb beliebig wachsen, auch wenn eine Angabe umbricht.
  *
  * Die Farben stehen in src/walnut.css (`--wn-hill-…`). Zwischen den Bereichen liegt hinten ein heller
- * Ton und vorn Sand oder Salbei. Am Fuß des Fotos ist es umgekehrt: hinten dunkel, vorn hell, damit das
- * Bild in die Seite übergeht.
+ * Ton und vorn Sand oder Salbei. Den Fuß der Terrasse zeichnet src/Terrace.tsx mit derselben Form.
  */
 
 interface Ridge {
@@ -19,8 +18,6 @@ interface Ridge {
   /** Nach so vielen Punkten ist der Ton im Dunst verschwunden. */
   deep: number
   tone: string
-  /** Farbe im Dunst, sonst die Farbe der Seite */
-  mist?: string
 }
 
 const FAR = 'var(--wn-hill-far)'
@@ -34,12 +31,6 @@ const pair = (back: [number, number], front: [number, number], tone: string): Ri
 ]
 
 const PLACES = {
-  /** Fuß des Fotos: Hier geht das Bild in die Seite über. Links tief, damit die Anzahl der Übungen Luft hat. */
-  photo: [
-    { seed: 1992, span: 2, top: 74, low: 101, deep: 40, tone: 'var(--wn-hill-near)', mist: SAND },
-    { seed: 1740, span: 2.8, top: 91, low: 110, deep: 28, tone: SAND, mist: FAR },
-    { seed: 860, span: 2.6, top: 105, low: 117, deep: 14, tone: FAR },
-  ],
   other: pair([756, 2.2], [353, 2.6], SAND),
   week: pair([340, 2.2], [808, 2.6], SAGE),
   stretch: pair([626, 3], [704, 3.4], SAGE),
@@ -51,7 +42,7 @@ const PLACES = {
 export type HillPlace = keyof typeof PLACES
 
 const WIDTH = 402
-const height = (place: HillPlace) => (place === 'photo' ? 120 : 150)
+const HIGH = 150
 
 /** Zufall mit festem Anfang: Jede Kette sieht immer gleich aus. */
 function hash(x: number, seed: number) {
@@ -78,7 +69,8 @@ function ridge(x: number, seed: number) {
   return h + 0.3 * (0.35 + h) * fine
 }
 
-function outline({ seed, span, top, low }: Ridge, bottom: number) {
+/** Der Kamm als Fläche, die bis `bottom` hinunterreicht. Ihn nutzt auch der Fuß der Terrasse (src/Terrace.tsx). */
+export function ridgeLine({ seed, span, top, low }: Pick<Ridge, 'seed' | 'span' | 'top' | 'low'>, bottom: number) {
   const xs = Array.from({ length: (WIDTH + 8) / 2 + 1 }, (_, i) => i * 2 - 4)
   const ys = xs.map((x) => -ridge(1.3 + (x / WIDTH) * span, seed))
   const min = Math.min(...ys)
@@ -91,7 +83,7 @@ function outline({ seed, span, top, low }: Ridge, bottom: number) {
 const SHAPES = Object.fromEntries(
   Object.entries(PLACES).map(([place, ridges]) => [
     place,
-    ridges.map((r) => outline(r, height(place as HillPlace) + 2)),
+    ridges.map((r) => ridgeLine(r, HIGH + 2)),
   ]),
 ) as Record<HillPlace, string[]>
 
@@ -103,11 +95,11 @@ export function Hills({ place }: { place: HillPlace }) {
   return (
     <svg
       className="wn-hills"
-      viewBox={`0 0 ${WIDTH} ${height(place)}`}
+      viewBox={`0 0 ${WIDTH} ${HIGH}`}
       preserveAspectRatio="none"
       aria-hidden="true"
     >
-      {ridges.map(({ seed, top, deep, tone, mist = CREAM }, i) => {
+      {ridges.map(({ seed, top, deep, tone }, i) => {
         const id = `hills-${place}-${i}`
         return (
           <g key={seed}>
@@ -117,7 +109,7 @@ export function Hills({ place }: { place: HillPlace }) {
               ))}
             </linearGradient>
             {/* Erst deckend der Dunst, damit die Kette dahinter nicht durchscheint, darauf der Ton */}
-            <path d={SHAPES[place][i]} style={{ fill: mist }} />
+            <path d={SHAPES[place][i]} style={{ fill: CREAM }} />
             <path d={SHAPES[place][i]} fill={`url(#${id})`} />
           </g>
         )

@@ -4,9 +4,7 @@ import { Dialog } from './Dialog'
 import { formatCount, formatDay } from './format'
 import { WEEK_GOAL } from './queries'
 import {
-  POINTS_GOAL,
   POINTS_PER_WEEK,
-  POINTS_TRAINING,
   POINTS_WEEKS_MAX,
   STREAK_MIN,
   type Streak,
@@ -93,10 +91,6 @@ export function StreakFlame({ streak, weekCount }: Props) {
               <dd>{formatCount(streak.weeks)}</dd>
             </div>
             <div>
-              <dt>Punkte</dt>
-              <dd>{formatCount(streak.points)}</dd>
-            </div>
-            <div>
               <dt>Diese Woche</dt>
               <dd>
                 {weekCount} von {WEEK_GOAL}
@@ -125,11 +119,8 @@ export function StreakFlame({ streak, weekCount }: Props) {
               Trainings.
             </li>
             <li>
-              Jedes Training bringt {POINTS_TRAINING} Punkte, dazu {POINTS_PER_WEEK} für jede Woche
-              deiner Serie (höchstens {POINTS_WEEKS_MAX}).
-            </li>
-            <li>
-              Das Wochenziel von {WEEK_GOAL} Trainings bringt {POINTS_GOAL} Punkte extra.
+              Je länger sie dauert, desto schneller wächst dein Baum: Für jede Woche bringt ein Training{' '}
+              {POINTS_PER_WEEK} Punkte mehr (höchstens {POINTS_WEEKS_MAX}).
             </li>
           </ul>
 

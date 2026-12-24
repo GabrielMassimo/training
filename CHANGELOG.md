@@ -2,6 +2,24 @@
 
 Alle spürbaren Änderungen an der App, die neuesten oben.
 
+## 2026-12-24, nachmittags
+
+Der Baum wird zum Mittelpunkt der App. Der Stand davor ist unter `stand-2026-12-24` festgehalten.
+
+### Startseite: Dein Baum am See
+
+- Oben steht jetzt dein Baum auf einer Terrasse am See, statt des Studiofotos. Morgens geht dort die Sonne auf, abends steht der Mond über dem Wasser. Im Winter liegt Schnee, im Herbst färbt sich das Ufer.
+- Das Foto der nächsten Einheit ist kleiner geworden und sitzt direkt über „Training starten".
+- Unter dem Baum steht, wie weit er ist und wie viele Punkte bis zur nächsten Stufe fehlen. Ein Tipp darauf zeigt, woher deine Punkte kommen.
+- Im Verlauf steht der Baum nicht mehr, dort beginnt es gleich mit dem Kalender.
+
+### Alles lässt den Baum wachsen
+
+- Der Baum wächst jetzt mit deinen Punkten: 10 Punkte sind ein neuer Trieb. Die meisten kommen weiter vom Training, mit einer Serie mehr.
+- Dehnen bringt 5 Punkte, eine Atemübung 3, beides höchstens einmal am Tag. Deine bisherigen Dehnrunden zählen mit.
+- Nach einer Dehnrunde und nach einer Atemübung siehst du jetzt auch zu, wie er wächst.
+- Atemübungen werden dafür ab jetzt festgehalten. Auf der Startseite steht „Heute geatmet", und die Sicherung nimmt sie mit.
+
 ## 2026-12-24
 
 Große Überarbeitung über Nacht. Der Stand davor ist unter `stand-2026-12-23` festgehalten.

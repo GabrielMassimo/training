@@ -1,7 +1,7 @@
 // Lässt den Baum nach dem Bauplan (src/tree/plan.ts) wachsen und liefert seine Form: Holz, Blätter,
-// Polster unter den Blättern und Blüten. Alles rechnet allein aus der Zahl der Trainings und Bestwerte.
-// Gleiche Zahlen geben immer den gleichen Baum. Mit jedem Training kommt ein Trieb dazu, alles
-// Vorhandene wird nur etwas länger und dicker.
+// Polster unter den Blättern und Blüten. Alles rechnet allein aus seiner Größe (Zahl der Triebe, auch
+// angebrochene: 2,5 = der dritte ist halb ausgewachsen) und der Zahl der Blüten. Gleiche Zahlen geben immer den
+// gleichen Baum. Beim Wachsen kommen Triebe dazu, alles Vorhandene wird nur etwas länger und dicker.
 //
 // Maße: Die Schale ist beim alten Baum 1 breit. 0,0,0 ist die Mitte auf dem Brett, y zeigt nach oben,
 // z zum Betrachter.
@@ -33,9 +33,15 @@ export interface Form {
   bloomTurn: Int8Array
 }
 
-export interface Tree {
-  trainings: number
-  records: number
+/** Wie weit er ist: Triebe (auch angebrochene) und Blüten */
+export interface Size {
+  shoots: number
+  blooms: number
+}
+
+export interface Tree extends Size {
+  /** So viele Triebe hatte er vor dem Wachsen. */
+  shootsBefore: number
   form: Form
   /** Derselbe Baum vor dem Wachsen: gleich viele Teile, das Neue hat noch keine Größe. */
   before: Pick<Form, 'woodSpot' | 'leafSpot' | 'padSpot' | 'bloomSpot'> | null
@@ -179,10 +185,10 @@ class Wood {
 const ORDER = Array.from({ length: LEAVES }, (_, j) => (j * 7 + 3) % LEAVES)
 
 /**
- * Rechnet die Form für einen Stand aus. `shoots` und `blooms` legen fest, wie viele Teile es gibt, `settled`
- * die wievielte Blüte die erste neue ist.
+ * Rechnet die Form für einen Stand aus. `shoots` und `blooms` legen fest, wie viele Teile es gibt, `rooted` und
+ * `settled`, wie viele Triebe und Blüten davon schon da waren: Die übrigen entfalten sich beim Wachsen.
  */
-function shape(n: number, records: number, shoots: number, blooms: number, settled = blooms): Form & Pick<Tree, 'newest' | 'newestSide' | 'bloom' | 'bloomSide' | 'top'> {
+function shape(n: number, records: number, shoots: number, blooms: number, standing = shoots - 1, settled = blooms): Form & Pick<Tree, 'newest' | 'newestSide' | 'bloom' | 'bloomSide' | 'top'> {
   const grown = (birth: number) => clamp01(n - birth + 1)
   const pot = potOf(n)
   const high = heightOf(n)
@@ -278,7 +284,7 @@ function shape(n: number, records: number, shoots: number, blooms: number, settl
     const size = Math.min(most, 0.0037 * Math.max(0.4, carried[i]) ** 0.6) * lerp(0.3, 1, g) * (g > 0 ? 1 : 0)
     const tip = Math.min(size * 0.6, 0.0042)
     ways[i] = { points, thick: size, tip }
-    wood.tube(points, 7, (t) => lerp(size, tip, t ** 0.8) * (1 + 0.45 * Math.exp(-t * 22)), i * 3.1, l.birth === shoots ? 64 : 0)
+    wood.tube(points, 7, (t) => lerp(size, tip, t ** 0.8) * (1 + 0.45 * Math.exp(-t * 22)), i * 3.1, l.birth > standing ? 64 : 0)
   })
 
   // Die Triebe mit ihren Blättern
@@ -346,7 +352,7 @@ function shape(n: number, records: number, shoots: number, blooms: number, settl
         return p
       })
       const size = Math.min(way.tip * 1.05, 0.0042) * lerp(0.5, 1, g) * (g > 0 ? 1 : 0)
-      wood.tube(points, 4, (t) => size * (1 - 0.45 * t), k, k === shoots ? 64 : 0)
+      wood.tube(points, 4, (t) => size * (1 - 0.45 * t), k, k > standing ? 64 : 0)
       along = unit(add(sub(under, from), [0, 0.02, 0]))
     }
     if (k === shoots) {
@@ -474,7 +480,7 @@ function shape(n: number, records: number, shoots: number, blooms: number, settl
       leafTurn[t + 9] = ly * l
       leafTurn[t + 10] = lz * l
       // Nur die Blätter des neuesten Triebs entfalten sich, eins nach dem anderen. Die beiden des Keims gab es schon.
-      leafTurn[t + 11] = k === shoots && !(pair && j < 2) ? (j / Math.max(3, Math.ceil(many))) * 100 + 1 : -127
+      leafTurn[t + 11] = k > standing && !(pair && j < 2) ? (j / Math.max(3, Math.ceil(many))) * 100 + 1 : -127
       leafLook[at] = young * 255
       leafLook[at + 1] = clamp01(0.25 + 0.4 * height + 0.35 * dy) * 255
       leafLook[at + 2] = lerp(0.52, 0.6, roll) * lerp(pair && j < 2 ? 1.45 : 1, 1, smooth(0, 1, n)) * 255
@@ -552,21 +558,20 @@ function trimmed(form: Form, before: Tree['before']) {
   if (before) before.leafSpot = before.leafSpot.subarray(0, to)
 }
 
-/**
- * Der Baum nach so vielen Trainings und Bestwerten. Mit `from` kommt dazu, wie er davor aussah, damit er
- * von dort aus wachsen kann.
- */
-export function growTree(trainings: number, records: number, from?: { trainings: number; records: number }): Tree {
-  const n = Math.max(0, Math.min(MOST_SHOOTS, Math.floor(trainings)))
-  const r = n === 0 ? 0 : Math.max(0, Math.min(MOST_BLOSSOMS, Math.floor(records)))
-  const { newest, newestSide, bloom, bloomSide, top, ...form } = shape(n, r, Math.max(1, n), r, from ? Math.min(r, from.records) : r)
+/** Der Baum in dieser Größe. Mit `from` kommt dazu, wie er davor aussah, damit er von dort aus wachsen kann. */
+export function growTree(size: Size, from?: Size): Tree {
+  const n = Math.max(0, Math.min(MOST_SHOOTS, size.shoots))
+  const r = n === 0 ? 0 : Math.max(0, Math.min(MOST_BLOSSOMS, Math.floor(size.blooms)))
+  const shoots = Math.max(1, Math.ceil(n))
+  const standing = from ? Math.ceil(from.shoots) : shoots - 1
+  const { newest, newestSide, bloom, bloomSide, top, ...form } = shape(n, r, shoots, r, standing, from ? Math.min(r, from.blooms) : r)
   let before: Tree['before'] = null
   let topBefore = top
   if (from) {
-    const was = shape(Math.max(0, Math.min(n, from.trainings)), Math.max(0, Math.min(r, from.records)), Math.max(1, n), r)
+    const was = shape(Math.max(0, Math.min(n, from.shoots)), Math.max(0, Math.min(r, from.blooms)), shoots, r)
     topBefore = was.top
     before = { woodSpot: was.woodSpot, leafSpot: was.leafSpot, padSpot: was.padSpot, bloomSpot: was.bloomSpot }
   }
   trimmed(form, before)
-  return { trainings: n, records: r, form, before, newest, newestSide, bloom, bloomSide, top, topBefore }
+  return { shoots: n, blooms: r, shootsBefore: from ? Math.min(n, from.shoots) : n, form, before, newest, newestSide, bloom, bloomSide, top, topBefore }
 }

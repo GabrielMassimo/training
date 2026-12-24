@@ -276,11 +276,8 @@ export async function loadMuscles(): Promise<MuscleWork> {
   return { levels: levelsOf(recent), last }
 }
 
-/**
- * Woraus der Baum wächst: ein Trieb je beendetem Training, eine Blüte je Training mit mindestens einem
- * neuen Bestwert. Wie Serie und Punkte wird das nie gespeichert.
- */
-export async function loadTree(): Promise<{ trainings: number; records: number }> {
+/** So viele Trainings hatten mindestens einen neuen Bestwert. Jedes davon ist eine Blüte am Baum. */
+export async function countRecords(): Promise<number> {
   const finished = await finishedSessions()
   const best = new Map<string, number>()
   for (const exercise of await db.exercises.toArray()) {
@@ -303,7 +300,7 @@ export async function loadTree(): Promise<{ trainings: number; records: number }
     }
     if (beaten) records++
   }
-  return { trainings: finished.length, records }
+  return records
 }
 
 /** Was heute trainiert wurde, bei mehreren Trainings das letzte. null = heute noch keines. */
@@ -315,6 +312,11 @@ export async function loadToday(): Promise<WorkoutId | null> {
 /** Wann Dehnrunden zu Ende waren, für den Kalender */
 export async function loadStretchTimes(): Promise<number[]> {
   return (await db.stretchRounds.toArray()).map((round) => round.doneAt)
+}
+
+/** Wurde heute schon eine Atemübung zu Ende gebracht? */
+export async function breathedToday(): Promise<boolean> {
+  return (await db.breathRounds.where('doneAt').aboveOrEqual(startOfDay(Date.now())).count()) > 0
 }
 
 /** Die letzte Dehnrunde. null = es wurde noch nie gedehnt. */

@@ -1,7 +1,8 @@
 import { useEffect, useRef } from 'react'
 import { clamp01, unit, type Vec } from './body/math'
+import type { Daytime } from './breathing'
 import { reducedMotion } from './motion'
-import { growTree, viewOf, type Tree } from './tree/grow'
+import { growTree, viewOf, type Size, type Tree } from './tree/grow'
 import { dice } from './tree/plan'
 import { createScene, MOST_LOOSE, type Loose, type Scene, type Season } from './tree/scene'
 import { stageName } from './tree/stages'
@@ -101,16 +102,16 @@ function flightOf(f: Falling, floor: number): Loose {
 }
 
 export interface TreeStageProps {
-  /** Beendete Trainings. Jedes ist ein Trieb. */
-  trainings: number
-  /** Neue Bestwerte bis heute. Jeder ist eine Blüte. */
-  records: number
-  /** true = Der Baum wächst vor den Augen vom vorletzten zum heutigen Stand. */
-  grow?: boolean
-  /** Kamen mit dem letzten Training Bestwerte dazu? Als Zahl: wie viele. */
-  grewRecord?: boolean | number
+  /** Wie viele Triebe er hat. 2,5 heißt: Der dritte ist halb ausgewachsen. */
+  shoots: number
+  /** Wie viele Blüten er trägt */
+  blooms: number
+  /** Sein Stand davor: Von dort wächst er vor den Augen auf den heutigen. */
+  from?: Size
   /** Pause vor dem Wachsen in Millisekunden */
   startDelay?: number
+  /** Das Licht, in dem er steht. Seine Farben dazu stehen in src/walnut.css (`.wn-ter-tree`). */
+  daytime?: Daytime
   /** Monat für die Jahreszeit, 1 bis 12. Ohne Angabe der heutige */
   month?: number
   /** Das Gerät kann den Baum nicht zeigen. */
@@ -118,23 +119,24 @@ export interface TreeStageProps {
   className?: string
 }
 
-function describe(trainings: number, records: number) {
-  if (trainings === 0) return 'Dein Baum: noch ein Keim. Mit dem ersten Training beginnt er zu wachsen.'
-  const after = trainings === 1 ? 'einem Training' : `${trainings} Trainings`
-  const bloom = records === 0 ? '' : records === 1 ? ' und einem Bestwert als Blüte' : ` und ${records} Bestwerten als Blüten`
-  return `Dein Baum: ${stageName(trainings)} nach ${after}${bloom}. Mit den Pfeiltasten drehen.`
+function describe(shoots: number, blooms: number) {
+  if (shoots === 0) return 'Dein Baum: noch ein Keim. Mit dem ersten Training beginnt er zu wachsen.'
+  const bloom = blooms === 0 ? '' : blooms === 1 ? ' mit einer Blüte' : ` mit ${blooms} Blüten`
+  return `Dein Baum: ${stageName(shoots)}${bloom}. Mit den Pfeiltasten drehen.`
 }
 
 /**
- * Der Baum, der mit jedem Training wächst: ein Bonsai in einer flachen Schale, gezeichnet wie ein
- * Holzschnitt. Jedes Training ist ein Trieb, jeder Bestwert eine Blüte. Er füllt seinen Rahmen, lässt
+ * Der Baum, der mit den Punkten wächst: ein Bonsai in einer flachen Schale, gezeichnet wie ein
+ * Holzschnitt. Er füllt seinen Rahmen, lässt
  * sich mit dem Finger drehen und wiegt sich kaum merklich im Wind.
  */
-export function TreeStage({ trainings, records, grow = false, grewRecord = false, startDelay = 0, month, onFail, className }: TreeStageProps) {
+export function TreeStage({ shoots, blooms, from, startDelay = 0, daytime = 'day', month, onFail, className }: TreeStageProps) {
   const canvas = useRef<HTMLCanvasElement>(null)
   const still = reducedMotion()
   const season = SEASONS[((month ?? new Date().getMonth() + 1) - 1 + 12) % 12]
-  const newRecords = Math.min(records, Number(grewRecord))
+  const grows = from !== undefined && !still && (from.shoots < shoots || from.blooms < blooms)
+  const newBlooms = grows ? Math.max(0, blooms - from.blooms) : 0
+  const shootsBefore = grows ? from.shoots : shoots
   // Alles, was sich mit jedem Bild ändert, läuft an React vorbei.
   const now = useRef({
     around: 0,
@@ -157,18 +159,23 @@ export function TreeStage({ trainings, records, grow = false, grewRecord = false
 
   useEffect(() => {
     const n = now.current
-    const from = grow && !still && trainings > 0 ? { trainings: trainings - 1, records: records - newRecords } : undefined
-    n.tree = growTree(trainings, records, from)
-    n.growing = from ? -startDelay : null
+    const before = grows ? { shoots: shootsBefore, blooms: blooms - newBlooms } : undefined
+    n.tree = growTree({ shoots, blooms }, before)
+    n.growing = before ? -startDelay : null
     n.dirty = true
     // `startDelay` gilt nur für den Anfang und löst selbst nichts aus.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [trainings, records, grow, newRecords, still])
+  }, [shoots, blooms, grows, shootsBefore, newBlooms])
 
   useEffect(() => {
     scene.current?.season(season)
     now.current.dirty = true
   }, [season])
+
+  useEffect(() => {
+    scene.current?.recolor()
+    now.current.dirty = true
+  }, [daytime])
 
   useEffect(() => {
     const element = canvas.current
@@ -213,7 +220,7 @@ export function TreeStage({ trainings, records, grow = false, grewRecord = false
     const letGo = (of: Tree) => {
       fallen++
       const { leafSpot, bloomSpot } = of.form
-      const petal = of.records > 0 && dice(fallen, 91) < 0.4
+      const petal = of.blooms > 0 && dice(fallen, 91) < 0.4
       const spots = petal ? bloomSpot : leafSpot
       const at = Math.floor(dice(fallen, 92) * (spots.length / 4)) * 4
       if (spots[at + 3] < 0.01) return
@@ -273,7 +280,7 @@ export function TreeStage({ trainings, records, grow = false, grewRecord = false
       // Das Wachsen
       let grown = 1
       let leaves = 1
-      let blooms = 1
+      let opened = 1
       let lean = 0
       let weight = 0
       let focus: Vec | null = null
@@ -283,24 +290,24 @@ export function TreeStage({ trainings, records, grow = false, grewRecord = false
       if (n.growing !== null) {
         n.growing += step
         const t = n.growing
-        const bloomed = newRecords > 0
+        const bloomed = newBlooms > 0
         const end = bloomed ? BLOOM[1] + 500 : LEAVES[1] + 300
         grown = stretched(t)
         // Mit dem Wachsen geht ein Hauch durch das Laub.
         breeze = 1 + 1.6 * ease(-400, 500, t) * (1 - ease(1800, end + LEAN_OUT, t))
         leaves = clamp01((t - LEAVES[0]) / (LEAVES[1] - LEAVES[0]))
-        blooms = bloomed ? clamp01((t - BLOOM[0]) / (BLOOM[1] - BLOOM[0])) : 1
+        opened = bloomed ? clamp01((t - BLOOM[0]) / (BLOOM[1] - BLOOM[0])) : 1
         lean = ease(-500, LEAN_IN - 500, t) * (1 - ease(end, end + LEAN_OUT, t))
         shine = 1 - ease(end, end + LEAN_OUT, t)
         const pull = Math.max(0, t - LEAVES[0]) / 1000
-        weight = 0.022 * viewOf(tree.trainings) * Math.sin(pull * 5.2) * Math.exp(-pull * 1.7) * Math.min(1, pull * 3)
+        weight = 0.022 * viewOf(tree.shoots) * Math.sin(pull * 5.2) * Math.exp(-pull * 1.7) * Math.min(1, pull * 3)
         focus = tree.newest
         toward = turnTo(tree.newestSide)
         if (bloomed && tree.bloom) {
           const to = ease(BLOOM[0] - 1200, BLOOM[0] + 900, t)
           toward += (turnTo(tree.bloomSide) - toward) * to
           focus = tree.newest.map((v, i) => v + (tree!.bloom![i] - v) * to) as Vec
-          if (blooms > 0.8 && !petalsOut) {
+          if (opened > 0.8 && !petalsOut) {
             petalsOut = true
             for (let i = 0; i < 7; i++)
               falling.push({
@@ -316,7 +323,7 @@ export function TreeStage({ trainings, records, grow = false, grewRecord = false
         // Der Baum steht am Anfang schon so, dass man die Stelle sieht. Danach dreht er sich nach vorn zurück.
         toward *= shine
         if (t > end + LEAN_OUT) n.growing = null
-      } else if (!still && tree.trainings >= 3) {
+      } else if (!still && tree.shoots >= 3) {
         next -= step
         if (next < 0 && falling.length < MOST_LOOSE) {
           letGo(tree)
@@ -328,14 +335,14 @@ export function TreeStage({ trainings, records, grow = false, grewRecord = false
 
       scene.current.draw({
         around: n.around + toward + SWAY * Math.sin((n.sway / SWAY_MS) * 2 * Math.PI),
-        above: 6 + 2 / (1 + tree.trainings / 14) + n.above,
+        above: 6 + 2 / (1 + tree.shoots / 14) + n.above,
         focus,
         lean,
         seconds,
         wind: still ? 0 : breeze,
         grown,
         leaves,
-        blooms,
+        blooms: opened,
         shine,
         weight,
         loose: falling.filter((f) => f.since > 0).map((f) => flightOf(f, 0.02)),
@@ -409,9 +416,9 @@ export function TreeStage({ trainings, records, grow = false, grewRecord = false
       // Baut React das Feld gleich wieder auf, muss der Baum noch einmal hinein.
       if (tree && !now.current.tree) now.current.tree = tree
     }
-    // Die neuen Bestwerte ändern sich nur zusammen mit dem Baum, den setzt der Effekt oben ein.
+    // Die neuen Blüten ändern sich nur zusammen mit dem Baum, den setzt der Effekt oben ein.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [newRecords, still])
+  }, [newBlooms, still])
 
   // Drehen: waagerecht um den Baum herum, senkrecht von flach bis schräg oben
   const drag = useRef<{ id: number; x: number; y: number; t: number; turning: boolean } | null>(null)
@@ -429,7 +436,7 @@ export function TreeStage({ trainings, records, grow = false, grewRecord = false
         ref={canvas}
         role="img"
         tabIndex={0}
-        aria-label={describe(trainings, records)}
+        aria-label={describe(shoots, blooms)}
         onPointerDown={(e) => {
           e.currentTarget.setPointerCapture(e.pointerId)
           drag.current = { id: e.pointerId, x: e.clientX, y: e.clientY, t: e.timeStamp, turning: e.pointerType !== 'touch' }

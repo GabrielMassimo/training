@@ -11,7 +11,8 @@
     "body": "node scripts/make-body.mjs",
     "poses": "node scripts/make-poses.mjs",
     "figure": "node scripts/make-figure.mjs",
-    "studio": "node scripts/make-studio.mjs"
+    "studio": "node scripts/make-studio.mjs",
+    "terrace": "node scripts/make-terrace.mjs"
   },
   "dependencies": {
     "dexie": "^4.4.7",

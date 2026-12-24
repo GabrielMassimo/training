@@ -23,18 +23,19 @@ function noteBackup(): void {
 
 /** Alle Daten der App als ein Paket, so wie sie in der Datenbank liegen. */
 async function buildBackup() {
-  const [exercises, sessions, entries, bodyWeights, vacations, stretchRounds] = await Promise.all([
+  const [exercises, sessions, entries, bodyWeights, vacations, stretchRounds, breathRounds] = await Promise.all([
     db.exercises.toArray(),
     db.sessions.toArray(),
     db.entries.toArray(),
     db.bodyWeights.toArray(),
     db.vacations.toArray(),
     db.stretchRounds.toArray(),
+    db.breathRounds.toArray(),
   ])
   return {
     app: 'training',
-    // 2 = mit Körpergewicht, 3 = mit Urlauben, 4 = mit Dehnrunden
-    version: 4,
+    // 2 = mit Körpergewicht, 3 = mit Urlauben, 4 = mit Dehnrunden, 5 = mit Atemübungen
+    version: 5,
     exportedAt: new Date().toISOString(),
     exercises,
     sessions,
@@ -42,6 +43,7 @@ async function buildBackup() {
     bodyWeights,
     vacations,
     stretchRounds,
+    breathRounds,
   }
 }
 

@@ -2,6 +2,7 @@ import {
   db,
   isActive,
   type BodyWeight,
+  type BreathRound,
   type Entry,
   type Exercise,
   type Session,
@@ -28,13 +29,14 @@ export interface Backup {
   bodyWeights: BodyWeight[]
   vacations: Vacation[]
   stretchRounds: StretchRound[]
+  breathRounds: BreathRound[]
 }
 
 /** Die Datei passt nicht. Der Text ist für den Bildschirm gedacht. */
 export class BackupError extends Error {}
 
 /** Neuere Dateien kennt diese Fassung der App nicht (siehe `version` in src/backup.ts). */
-const NEWEST = 4
+const NEWEST = 5
 
 type Row = Record<string, unknown>
 
@@ -69,6 +71,7 @@ const CHECKS: Record<keyof Omit<Backup, 'exportedAt'>, (row: Row) => boolean> = 
   bodyWeights: (r) => isNumber(r.measuredAt) && isNumber(r.weight),
   vacations: (r) => isNumber(r.startedAt) && isMoment(r.endedAt),
   stretchRounds: (r) => isNumber(r.doneAt) && isNumber(r.seconds),
+  breathRounds: (r) => isNumber(r.doneAt) && isText(r.breath),
 }
 
 const BROKEN = 'Die Datei ist beschädigt. Nimm eine andere Sicherung.'
@@ -108,6 +111,7 @@ export async function readBackup(file: Blob): Promise<Backup> {
     bodyWeights: table('bodyWeights'),
     vacations: table('vacations'),
     stretchRounds: table('stretchRounds'),
+    breathRounds: table('breathRounds'),
   }
   if (backup.exercises.length === 0) throw new BackupError(BROKEN)
   // Vor Version 4 der Datenbank hießen zwei Übungen anders (src/db.ts). Solche Dateien gibt es kaum,
@@ -163,15 +167,24 @@ function isUntouched(ex: Exercise): boolean {
  * wie es war. Gibt zurück, wie viele Trainings dazugekommen sind.
  */
 export async function applyBackup(backup: Backup): Promise<number> {
-  const tables = [db.exercises, db.sessions, db.entries, db.bodyWeights, db.vacations, db.stretchRounds]
+  const tables = [
+    db.exercises,
+    db.sessions,
+    db.entries,
+    db.bodyWeights,
+    db.vacations,
+    db.stretchRounds,
+    db.breathRounds,
+  ]
   return db.transaction('rw', tables, async () => {
-    const [exercises, sessions, entries, bodyWeights, vacations, stretchRounds] = await Promise.all([
+    const [exercises, sessions, entries, bodyWeights, vacations, stretchRounds, breathRounds] = await Promise.all([
       db.exercises.toArray(),
       db.sessions.toArray(),
       db.entries.toArray(),
       db.bodyWeights.toArray(),
       db.vacations.toArray(),
       db.stretchRounds.toArray(),
+      db.breathRounds.toArray(),
     ])
     const before = new Set(sessions.map((s) => s.id))
 
@@ -189,6 +202,7 @@ export async function applyBackup(backup: Backup): Promise<number> {
     await db.sessions.bulkPut(newer(sessions, backup.sessions))
     await db.entries.bulkPut(newer(entries, backup.entries))
     await db.stretchRounds.bulkPut(newer(stretchRounds, backup.stretchRounds))
+    await db.breathRounds.bulkPut(newer(breathRounds, backup.breathRounds))
 
     // Pro Tag gibt es höchstens ein Körpergewicht. Das zuletzt geänderte bleibt.
     const byDay = new Map<number, BodyWeight>()

@@ -9,6 +9,7 @@ import {
 } from './db'
 import type { CatalogItem } from './catalog'
 import { fixedStep, newId, roundKg, startOfDay } from './format'
+import { POINTS_BREATH, POINTS_STRETCH } from './points'
 import { MIN_ROUND_SECONDS } from './stretching'
 
 /** Wählbare Schrittweiten für Plus/Minus in kg */
@@ -210,13 +211,31 @@ export async function saveBodyWeight(weight: number): Promise<void> {
 
 /**
  * Hält eine zu Ende gebrachte Dehnrunde fest. seconds ist die wirklich gedehnte Zeit.
- * Eine Runde, in der fast alles übersprungen wurde, wird nicht gespeichert.
+ * Eine Runde, in der fast alles übersprungen wurde, wird nicht gespeichert. Gibt zurück, wie viele Punkte der
+ * Baum dafür bekommt: Es gibt sie nur für die erste Runde des Tages.
  */
-export async function saveStretchRound(seconds: number, plan: string): Promise<void> {
+export async function saveStretchRound(seconds: number, plan: string): Promise<number> {
   const whole = Math.floor(seconds)
-  if (whole < MIN_ROUND_SECONDS) return
+  if (whole < MIN_ROUND_SECONDS) return 0
   const now = Date.now()
-  await db.stretchRounds.add({ id: newId(), doneAt: now, seconds: whole, plan, updatedAt: now })
+  return db.transaction('rw', db.stretchRounds, async () => {
+    const again = await db.stretchRounds.where('doneAt').aboveOrEqual(startOfDay(now)).count()
+    await db.stretchRounds.add({ id: newId(), doneAt: now, seconds: whole, plan, updatedAt: now })
+    return again > 0 ? 0 : POINTS_STRETCH
+  })
+}
+
+/**
+ * Hält eine zu Ende gebrachte Atemübung fest, eine abgebrochene nie. Gibt wie beim Dehnen die Punkte für den
+ * Baum zurück.
+ */
+export async function saveBreathRound(breath: string): Promise<number> {
+  const now = Date.now()
+  return db.transaction('rw', db.breathRounds, async () => {
+    const again = await db.breathRounds.where('doneAt').aboveOrEqual(startOfDay(now)).count()
+    await db.breathRounds.add({ id: newId(), doneAt: now, breath, updatedAt: now })
+    return again > 0 ? 0 : POINTS_BREATH
+  })
 }
 
 export async function deleteBodyWeight(id: string): Promise<void> {

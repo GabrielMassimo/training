@@ -11,7 +11,9 @@ import { poseOf } from '../poses'
 import { stretchFigureFor } from '../stretchFigures'
 import { MIN_ROUND_SECONDS, type Step, type StretchPlan } from '../stretching'
 import { playTone, unlockTone } from '../tone'
+import { TreeBand } from '../TreeBand'
 import { useAwake } from '../useAwake'
+import { useDaytime } from '../daytime'
 
 /** prep = Zeit zum Einrichten, hold = es wird gedehnt */
 type Phase = 'prep' | 'hold'
@@ -86,6 +88,9 @@ export function Stretching({ plan, onClose }: Props) {
   const [now, setNow] = useState(() => Date.now())
   const [asking, setAsking] = useState(false)
   const [saveFailed, setSaveFailed] = useState(false)
+  // Punkte für den Baum. null = die Runde ist noch nicht gespeichert
+  const [earned, setEarned] = useState<number | null>(null)
+  const daytime = useDaytime()
   // Der gültige Stand. Jede Änderung rechnet von hier aus, nicht vom Stand auf dem Bildschirm.
   const current = useRef(run)
   const resumeAfterAsk = useRef(false)
@@ -164,7 +169,7 @@ export function Stretching({ plan, onClose }: Props) {
       onClose()
       return
     }
-    saveStretchRound(totalSeconds, plan.id).catch((error) => {
+    saveStretchRound(totalSeconds, plan.id).then(setEarned, (error) => {
       console.error(error)
       setSaveFailed(true)
     })
@@ -215,6 +220,8 @@ export function Stretching({ plan, onClose }: Props) {
           <p className="wn-sum-clock">{formatClock(total)}</p>
           <p className="wn-detail">Dehnzeit</p>
         </header>
+
+        {!saveFailed && <TreeBand daytime={daytime} gained={earned === null ? null : { points: earned, blooms: 0 }} />}
 
         <ul className="wn-values wn-st-done">
           {rows.map((row) => (

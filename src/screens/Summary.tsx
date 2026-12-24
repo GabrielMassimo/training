@@ -9,10 +9,12 @@ import {
   type SessionRow,
 } from '../queries'
 import { formatAmount, formatClock, formatCount, formatKg, formatLongDate, unitLabel } from '../format'
+import { useDaytime } from '../daytime'
+import { loadPoints } from '../points'
 import { loadStreak, type Streak } from '../streak'
 import { Flame } from '../StreakFlame'
 import { DoneMark } from '../Enso'
-import { TreeView } from '../TreeView'
+import { TreeBand } from '../TreeBand'
 import { reducedMotion, useCountUp, useRoll } from '../motion'
 
 interface Props {
@@ -32,6 +34,7 @@ export function Summary({ sessionId, onClose }: Props) {
       ...details,
       weekCount: await countWeek(details.session.startedAt),
       streak: await loadStreak(),
+      points: (await loadPoints()).total,
     }
   }, [sessionId])
 
@@ -46,12 +49,13 @@ export function Summary({ sessionId, onClose }: Props) {
 }
 
 function SummaryBody({
-  data: { session, rows, weekCount, streak },
+  data: { session, rows, weekCount, streak, points },
   onClose,
 }: {
-  data: SessionDetails & { weekCount: number; streak: Streak }
+  data: SessionDetails & { weekCount: number; streak: Streak; points: number }
   onClose: () => void
 }) {
+  const daytime = useDaytime()
   const endedAt = session.endedAt ?? session.startedAt
   const shownMs = useCountUp(endedAt - session.startedAt)
 
@@ -65,7 +69,7 @@ function SummaryBody({
 
   // Die Punkte dieses Trainings kommen im selben Moment dazu.
   const earned = streak.pointsOf.get(session.id) ?? 0
-  const shownPoints = counted === weekCount ? streak.points : streak.points - earned
+  const shownPoints = counted === weekCount ? points : points - earned
   const pointsRef = useRoll<HTMLSpanElement>(shownPoints)
 
   // Neue Bestwerte stehen oben für sich, die übrigen Übungen unten. So steht jede genau einmal da.
@@ -86,7 +90,7 @@ function SummaryBody({
         <p className="wn-detail">Trainingsdauer</p>
       </header>
 
-      <TreeView grows record={records.length > 0} />
+      <TreeBand daytime={daytime} gained={{ points: earned, blooms: records.length > 0 ? 1 : 0 }} />
 
       {records.length > 0 && (
         <section className="wn-sum-best">

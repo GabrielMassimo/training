@@ -78,7 +78,7 @@ export interface Vacation {
   updatedAt: number
 }
 
-/** Eine zu Ende gebrachte Dehnrunde. Sie zählt nicht für Serie, Punkte und Wochenziel. */
+/** Eine zu Ende gebrachte Dehnrunde. Sie zählt nicht für Serie und Wochenziel, bringt dem Baum aber Punkte. */
 export interface StretchRound {
   id: string
   /** Zeitpunkt, an dem die Runde zu Ende war */
@@ -90,6 +90,16 @@ export interface StretchRound {
   updatedAt: number
 }
 
+/** Eine zu Ende gebrachte Atemübung. Auch sie zählt nur für den Baum. */
+export interface BreathRound {
+  id: string
+  /** Zeitpunkt, an dem die Übung zu Ende war */
+  doneAt: number
+  /** Welche Übung es war (BREATHS in src/breathing.ts) */
+  breath: string
+  updatedAt: number
+}
+
 export const db = new Dexie('training') as Dexie & {
   exercises: EntityTable<Exercise, 'id'>
   sessions: EntityTable<Session, 'id'>
@@ -97,6 +107,7 @@ export const db = new Dexie('training') as Dexie & {
   bodyWeights: EntityTable<BodyWeight, 'id'>
   vacations: EntityTable<Vacation, 'id'>
   stretchRounds: EntityTable<StretchRound, 'id'>
+  breathRounds: EntityTable<BreathRound, 'id'>
 }
 
 db.version(1).stores({
@@ -240,6 +251,11 @@ db.version(5).stores({
 // Version 6: Dehnrunden als eigene Tabelle (src/stretching.ts). Getrennt von den Trainings.
 db.version(6).stores({
   stretchRounds: 'id, doneAt',
+})
+
+// Version 7: Atemübungen als eigene Tabelle (src/breathing.ts). Vorher wurden sie nicht festgehalten.
+db.version(7).stores({
+  breathRounds: 'id, doneAt',
 })
 
 // Läuft nur ein einziges Mal: wenn die Datenbank auf dem Gerät neu angelegt wird.

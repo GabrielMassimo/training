@@ -41,8 +41,7 @@
   /* Zurückgenommene Balken im Diagramm und ihre Hilfslinien */
   --wn-soft: #b9a799;
   --wn-grid: #e9ddd1;
-  /* Hügel auf der Startseite (src/Hills.tsx): am Fuß des Fotos, vorn in Sand und Salbei, hinten hell */
-  --wn-hill-near: #bcb08f;
+  /* Hügel auf der Startseite (src/Hills.tsx): vorn in Sand und Salbei, hinten hell */
   --wn-hill-sand: #ddd0b7;
   --wn-hill-sage: #d5d2b7;
   --wn-hill-far: #e9e0cd;
@@ -70,12 +69,10 @@
   /* Aquarellton der trainierten Muskeln in der Statistik, zart und satt (nur als #rrggbb) */
   --wn-wash: #c3cba9;
   --wn-wash-deep: #74895f;
-  /* Staub im Licht auf dem Studiofoto, gelesen von src/studio.ts (nur als #rrggbb) */
-  --wn-mote: #ffe2b8;
 
   /*
-   * Der Baum im Verlauf und nach dem Training. Diese Farben gibt es nur dort. src/tree/scene.ts liest sie
-   * aus, deshalb nur als #rrggbb.
+   * Der Baum. Diese Farben gibt es nur dort, morgens und nachts gelten andere (`.wn-ter-tree`). src/tree/scene.ts
+   * liest sie aus, deshalb nur als #rrggbb.
    */
   /* Laub von dunkel nach hell: die Töne eines Holzschnitts, rund um das Salbeigrün der App */
   --wn-tree-leaf-1: #394a2f;
@@ -144,6 +141,10 @@
   --wn-print-track: #e4d6c6;
   --wn-print-fiber: #fff7e6;
   --wn-print-grain: #46280f;
+  /* Himmel über der Terrasse am oberen Rand, zugleich der Ton der Statusleiste (src/StatusTone.tsx) */
+  --wn-sky-dawn: #d4b39d;
+  --wn-sky-day: #e4e0cf;
+  --wn-sky-night: #11171d;
   /* Orange und heller Kern gehören allein der Flamme der Serie. */
   --wn-fire: #ff810e;
   --wn-core: #ffd35c;
@@ -159,6 +160,112 @@
 
   /* Höhe der Leiste am unteren Rand, ohne den sicheren Bereich darunter */
   --tabbar-h: 68px;
+}
+
+/*
+ * Die Terrasse der Startseite (src/Terrace.tsx) zu den drei Tageszeiten: `--ter-…` sind Himmel, Dunst, Hügel am Fuß
+ * und der Schein von Sonne oder Mond. Der Baum darauf bekommt dasselbe Licht, deshalb hat er hier eigene Töne
+ * (nur als #rrggbb). `--wn-cream` ist dort der Dunst, in den er sich mischt.
+ */
+/* Morgens liegt alles in warmem Licht. */
+.wn-ter-part.is-dawn {
+  --ter-sky: var(--wn-sky-dawn);
+  --ter-mist-far: #fff2dc;
+  --ter-mist-lake: #ffeeda;
+  --ter-foot-back: #cdc2a4;
+  --ter-foot-back-mist: #e3d6bd;
+  --ter-foot-front: #e2d0b5;
+  --ter-glow: #fff0d0;
+}
+
+.wn-ter-tree.is-dawn {
+  --wn-tree-leaf-1: #333e22;
+  --wn-tree-leaf-2: #525f36;
+  --wn-tree-leaf-3: #7c874a;
+  --wn-tree-leaf-4: #b0b26c;
+  --wn-tree-leaf-5: #e8dc9f;
+  --wn-tree-young-1: #475a2b;
+  --wn-tree-young-2: #6f8040;
+  --wn-tree-young-3: #9ba757;
+  --wn-tree-young-4: #c9c879;
+  --wn-tree-young-5: #f1e7af;
+  --wn-tree-bark-1: #42271a;
+  --wn-tree-bark-2: #7a5139;
+  --wn-tree-bark-3: #c39a78;
+  --wn-tree-stem: #86894a;
+  --wn-tree-bloom: #f6d6c9;
+  --wn-tree-bloom-deep: #c47f6f;
+  --wn-tree-bloom-core: #ffe9b4;
+  --wn-tree-board-1: #66412a;
+  --wn-tree-board-2: #9f724f;
+  --wn-tree-moss-1: #6d6b3d;
+  --wn-tree-moss-2: #a29a5c;
+  --wn-tree-shade: #8b6c55;
+  --wn-tree-snow: #fff4e4;
+  --wn-tree-frost: #dfc6b1;
+  --wn-cream: #f9e6cc;
+}
+
+/* Tagsüber gelten die Farben des Baums von oben. */
+.wn-ter-part.is-day {
+  --ter-sky: var(--wn-sky-day);
+  --ter-mist-far: #fcf6ea;
+  --ter-mist-lake: #fdf8ee;
+  --ter-foot-back: #cdcdb0;
+  --ter-foot-back-mist: #e2dec8;
+  --ter-foot-front: #ddd0b7;
+  --ter-glow: #fffbf0;
+}
+
+.wn-ter-tree.is-day {
+  --wn-tree-shade: #978469;
+}
+
+/* Nachts ist alles kühler und dunkler, der Mond steht über dem See. */
+.wn-ter-part.is-night {
+  --ter-sky: var(--wn-sky-night);
+  --ter-mist-far: #7f8c88;
+  --ter-mist-lake: #8b9791;
+  --ter-foot-back: #5e6b5c;
+  --ter-foot-back-mist: #8f9781;
+  --ter-foot-front: #c9c2aa;
+  --ter-glow: #d6dbc8;
+}
+
+.wn-ter-tree.is-night {
+  --wn-tree-leaf-1: #223127;
+  --wn-tree-leaf-2: #435640;
+  --wn-tree-leaf-3: #6f8466;
+  --wn-tree-leaf-4: #a9b58c;
+  --wn-tree-leaf-5: #dcddb0;
+  --wn-tree-young-1: #334a33;
+  --wn-tree-young-2: #5d7850;
+  --wn-tree-young-3: #8ea374;
+  --wn-tree-young-4: #c0cb99;
+  --wn-tree-young-5: #e8e9c0;
+  --wn-tree-copper-1: #6a3f28;
+  --wn-tree-copper-2: #a06c46;
+  --wn-tree-copper-3: #cfa276;
+  --wn-tree-bark-1: #2a1f1a;
+  --wn-tree-bark-2: #665245;
+  --wn-tree-bark-3: #a89887;
+  --wn-tree-stem: #8a9b70;
+  --wn-tree-pot-1: #1a110d;
+  --wn-tree-pot-2: #3f2b20;
+  --wn-tree-pot-3: #7a6250;
+  --wn-tree-board-1: #3b2b20;
+  --wn-tree-board-2: #6c5542;
+  --wn-tree-moss-1: #3a4b3c;
+  --wn-tree-moss-2: #6c7c5e;
+  --wn-tree-soil: #2a211c;
+  --wn-tree-line: #130e0c;
+  --wn-tree-shade: #161c1c;
+  --wn-tree-snow: #cfd6cf;
+  --wn-tree-frost: #8a9795;
+  --wn-tree-bloom: #e0bfb4;
+  --wn-tree-bloom-deep: #a06e65;
+  --wn-tree-bloom-core: #f0dfb2;
+  --wn-cream: #8d9a92;
 }
 
 /* Grundlagen: jeder Bildschirm und jedes Detailfenster ist ein Element mit der Klasse .wn */
@@ -234,150 +341,194 @@
 }
 
 /*
- * Statusleiste des iPhones: Der Bereich mit Uhrzeit und Akku übernimmt die Farbe der App.
- * Solange oben das Foto der Startseite steht, soll er so dunkel sein wie dessen oberer Rand.
- * Je nach iOS-Version kommt die Farbe aus `theme-color` oder von einem festen Element am
- * oberen Rand. Dieser Streifen ist das feste Element. Er malt nichts (`background-clip: text`
- * ohne Text) und nimmt keine Tipps an, seine Farbe ist nur die Angabe für das iPhone.
- * `theme-color` setzt src/StatusTone.tsx auf dieselbe Farbe.
+ * Statusleiste des iPhones: Der Bereich mit Uhrzeit und Akku übernimmt die Farbe der App. Steht oben ein Bild
+ * (Terrasse der Startseite, Atemübung nachts), soll er dessen Ton haben. Je nach iOS-Version kommt die Farbe aus
+ * `theme-color` oder von einem festen Element am oberen Rand. Dieser Streifen ist das feste Element. Er malt
+ * nichts (`background-clip: text` ohne Text) und nimmt keine Tipps an, seine Farbe ist nur die Angabe für das
+ * iPhone. Farbe und `theme-color` setzt src/StatusTone.tsx.
  */
-.status-dark {
+.status-tone {
   position: fixed;
   z-index: 4;
   top: 0;
   left: 0;
   right: 0;
   height: 12px;
-  background-color: rgb(var(--wn-shade));
   -webkit-background-clip: text;
   background-clip: text;
   pointer-events: none;
 }
 
-/* Bildkopf: Foto bis an die Ränder, oben Datum und Flamme, unten der Name der Einheit */
-
-.wn .wn-hero {
+/*
+ * Bildkopf: die Terrasse am See mit dem Baum, oben Datum und Flamme, unten die Stufe des Baums. Der Fuß reicht
+ * ein Stück in die Seite hinein, dort laufen seine Hügel aus.
+ */
+.wn-hero {
   isolation: isolate;
   position: relative;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  gap: 48px;
+  z-index: 0;
+  height: calc(clamp(360px, 55.7svh, 460px) + var(--wn-top));
+  color: var(--wn-ink);
+}
+
+.wn-hero.is-night {
   color: var(--wn-ivory);
-  min-height: 365px;
-  min-height: calc(clamp(256px, min(calc(100cqi + var(--wn-top)), 49svh), 470px) + 6px);
-  /* Unten liegen 40 px Hügel auf dem Foto (src/Hills.tsx). */
-  padding: calc(12px + var(--wn-top)) calc(var(--wn-gap) + 4px) 39px;
-  /* Fällt das Foto aus, steht der Text auf Espresso. */
-  background: var(--wn-espresso);
+}
+
+.wn-hero .wn-head {
+  position: absolute;
+  inset: 0 0 auto;
+  padding: calc(12px + var(--wn-top)) calc(var(--wn-gap) + 4px) 0;
+}
+
+/* Stufe des Baums und was bis zur nächsten fehlt. Ein Tipp erklärt, wie er wächst. */
+.wn .wn-hero__stage {
+  position: absolute;
+  inset: auto 0 9px;
+  width: max-content;
+  max-width: 100%;
+  margin-inline: auto;
+  flex-direction: column;
+  justify-content: center;
+  gap: 1px;
+  padding-inline: 14px;
+  text-align: center;
+}
+
+.wn-hero__stage b {
+  font-family: var(--wn-serif);
+  font-size: 1.62rem;
+  font-weight: 700;
+  line-height: 1.1;
 }
 
 /*
- * Dunkler Verlauf oben und unten, damit die helle Schrift auf dem Foto lesbar bleibt. Der untere Teil ist
- * vom unteren Rand gemessen: Dort steht der Name der Einheit, gleich wie hoch das Foto ist.
+ * Die Terrasse (src/Terrace.tsx) füllt ihren Rahmen. Alle Maße gelten vom unteren Rand aus: Ist das Feld
+ * niedriger, fehlt oben ein Stück Himmel.
  */
-.wn-hero::after {
-  content: '';
+.wn-ter,
+.wn-ter-part,
+.wn-ter-view {
   position: absolute;
   inset: 0;
+}
+
+.wn-ter {
   z-index: -1;
-  pointer-events: none;
-  background: linear-gradient(
-    180deg,
-    rgb(var(--wn-shade) / 0.75),
-    rgb(var(--wn-shade) / 0.45) 18%,
-    transparent 38%,
-    transparent calc(100% - 216px),
-    rgb(var(--wn-shade) / 0.66) calc(100% - 114px),
-    rgb(var(--wn-shade) / 0.8)
-  );
 }
 
-/*
- * Das Studiofoto (src/StudioPhoto.tsx): zuunterst das Bild, darüber dasselbe Bild in Bewegung. Die
- * Abläufe stehen in styles.css.
- */
-.wn-hero > .wn-photo {
-  position: absolute;
-  inset: 0;
-  z-index: -2;
+.wn-ter-view {
   overflow: hidden;
+  background: var(--ter-sky);
+}
+
+.wn-ter-part {
   pointer-events: none;
 }
 
-.wn-photo-far,
-.wn-photo-in,
-.wn-photo img,
-.wn-photo canvas {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-}
-
-/* Der Ausschnitt steht auch in src/studio.ts (FOCUS), beide müssen gleich sein. */
-.wn-photo img {
-  object-fit: cover;
-  object-position: 50% 52%;
-}
-
-/* Dasselbe Bild in Bewegung. Es erscheint erst, wenn das erste Bild gezeichnet ist. */
-.wn-photo canvas {
-  display: block;
-  opacity: 0;
-}
-
-.wn-photo.is-alive canvas {
-  opacity: 1;
-  transition: opacity 0.5s linear;
-}
-
-/* Wechselt bei offener App die Tageszeit, blendet das neue Licht über das alte. Die Dauer steht auch in StudioPhoto.tsx. */
-.wn-photo.is-next:not(.is-here) {
-  opacity: 0;
-}
-
-.wn-photo.is-next.is-here {
+.wn-ter-part.is-next {
   animation: fade-in 1.6s ease-in-out backwards;
 }
 
-/* Beim ersten Öffnen: Das Bild setzt sich, und das Licht wandert vom Fenster in den Raum. */
-.wn-photo.is-arriving:not(.is-here) .wn-photo-in {
-  opacity: 0;
-}
-
-.wn-photo.is-arriving.is-here .wn-photo-in {
-  animation: photo-settle 1.3s cubic-bezier(0.2, 0.65, 0.2, 1) backwards;
-}
-
-.wn-photo-shade {
+.wn-ter img,
+.wn-ter svg,
+.wn-ter-mist,
+.wn-ter-grain {
   position: absolute;
-  inset: 0 auto 0 0;
-  width: 260%;
-  background: linear-gradient(105deg, transparent, rgb(var(--wn-shade) / 0.55) 42%);
-  transform: translateX(100%);
+  display: block;
 }
 
-.is-here > .wn-photo-shade {
-  animation: photo-light 1.5s cubic-bezier(0.4, 0.05, 0.35, 1) backwards;
+/* Auf breiteren und schmaleren Geräten wird das Bild beschnitten, nicht gestreckt: Sonne und Mond bleiben rund. */
+.wn-ter-far,
+.wn-ter-layer {
+  left: 0;
+  bottom: 112px;
+  width: 100%;
+  height: max(340px, 100% - 112px);
+  overflow: visible;
 }
 
-/*
- * Tiefe beim Scrollen: Das Foto bleibt etwas zurück, die Hügel davor nicht. Das macht der Browser allein,
- * ohne Code. Kennt er es nicht, scrollt das Foto wie bisher mit. Beim Überziehen nach oben steht es still.
- */
+.wn-ter-far {
+  object-fit: cover;
+  object-position: 50% 100%;
+}
+
+.wn-ter-stone {
+  left: 0;
+  bottom: 0;
+  width: 100%;
+  height: 166px;
+}
+
+/* Der Dunst ist nur eine Maske, die Farbe kommt von hier. Bewegt wird er mit transform. */
+.wn-ter-mist {
+  left: -30%;
+  width: 160%;
+  -webkit-mask: url('./images/terrasse/dunst.webp') center / 100% 100% no-repeat;
+  mask: url('./images/terrasse/dunst.webp') center / 100% 100% no-repeat;
+}
+
+.wn-ter-mist.is-far {
+  bottom: 194px;
+  height: 62px;
+  background: var(--ter-mist-far);
+  opacity: 0.55;
+}
+
+.wn-ter-mist.is-lake {
+  bottom: 156px;
+  height: 46px;
+  background: var(--ter-mist-lake);
+  opacity: 0.5;
+}
+
+.wn-ter-grain {
+  inset: 0;
+  background: url('./images/terrasse/korn.png') 0 0 / 96px 96px;
+  -webkit-mask: linear-gradient(#000 calc(100% - 72px), transparent calc(100% - 12px));
+  mask: linear-gradient(#000 calc(100% - 72px), transparent calc(100% - 12px));
+}
+
+.wn-ter-foot {
+  left: 0;
+  bottom: -52px;
+  width: 100%;
+  height: 92px;
+}
+
+.wn-ter-foot .is-back {
+  fill: var(--ter-foot-back-mist);
+}
+
+.wn-ter-foot .is-front {
+  fill: var(--wn-cream);
+}
+
+.wn-ter-foot .is-back stop {
+  stop-color: var(--ter-foot-back);
+}
+
+.wn-ter-foot .is-front stop {
+  stop-color: var(--ter-foot-front);
+}
+
+/* Das Feld des Baums. Die Unterkante seines Bretts liegt bei rund 0,9 der Höhe, das trifft die Brüstung. */
+.wn-ter-tree {
+  position: absolute;
+  inset: calc(30px + var(--wn-top)) 0 50px;
+}
+
 @media (prefers-reduced-motion: no-preference) {
-  @supports (animation-timeline: scroll()) {
-    .wn-photo-far {
-      animation: photo-lag linear both;
-      animation-timeline: scroll(root block);
-      animation-range: 0 480px;
-    }
+  .wn-ter-star {
+    animation: star-glint 7s ease-in-out infinite alternate;
+  }
 
-    /* Unter dem Blatt des Workouts scrollt nicht die Startseite. Sonst stünde das Foto beim Verwerfen erst zu tief. */
-    .underlay .wn-photo-far {
-      animation: none;
-    }
+  .wn-ter-mist.is-far {
+    animation: mist-drift 95s ease-in-out infinite alternate;
+  }
+
+  .wn-ter-mist.is-lake {
+    animation: mist-drift 70s ease-in-out -30s infinite alternate-reverse;
   }
 }
 
@@ -424,23 +575,6 @@
   fill: var(--wn-core);
 }
 
-.wn-hero h1 {
-  font-family: var(--wn-serif);
-  font-size: 3.65rem;
-  font-weight: 400;
-  line-height: 0.99;
-  font-size: clamp(2.6rem, 15.2cqi, 4.35rem);
-  letter-spacing: -0.025em;
-  margin-left: -0.035em;
-  overflow-wrap: anywhere;
-  -webkit-text-stroke: 0.008em;
-}
-
-.wn-sub {
-  font-size: 1.19rem;
-  margin: 3px 0 0 2px;
-}
-
 .wn-main {
   flex: 1;
   display: flex;
@@ -464,13 +598,6 @@
   line-height: 1.12;
   letter-spacing: -0.016em;
   text-align: center;
-}
-
-/* Auf der Startseite steht rechts in der Hauptaktion ein Pfeil. */
-.wn .wn-primary--arrow {
-  justify-content: space-between;
-  padding-left: 22px;
-  text-align: left;
 }
 
 .wn .wn-primary:focus-visible {
@@ -687,7 +814,64 @@
  */
 .wn-home .wn-main {
   isolation: isolate;
-  padding-top: 8px;
+  padding-top: 14px;
+}
+
+/* Die nächste Einheit: Foto mit Name, darunter die Hauptaktion. Beides ist eine einzige Schaltfläche. */
+.wn .wn-next {
+  position: relative;
+  display: block;
+  width: 100%;
+  overflow: hidden;
+  border-radius: var(--wn-radius);
+  /* Fällt das Foto aus, steht der Text auf Espresso. */
+  background: var(--wn-espresso);
+  color: var(--wn-ivory);
+}
+
+.wn-next img {
+  position: absolute;
+  inset: 0 0 auto;
+  width: 100%;
+  height: 110px;
+  object-fit: cover;
+  object-position: 50% 62%;
+}
+
+.wn-next__name {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  align-content: flex-end;
+  justify-content: space-between;
+  column-gap: 12px;
+  min-height: 110px;
+  padding: 0 16px 9px;
+  background: linear-gradient(transparent 20%, rgb(var(--wn-shade) / 0.72));
+}
+
+.wn-next__name b {
+  font-family: var(--wn-serif);
+  font-size: clamp(1.8rem, 9.4cqi, 2.4rem);
+  font-weight: 400;
+  line-height: 1;
+  letter-spacing: -0.02em;
+}
+
+.wn-next__go {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 48px;
+  padding: 7px 18px 8px;
+  background: var(--wn-espresso);
+  font-family: var(--wn-serif);
+  font-size: 1.56rem;
+  font-weight: 700;
+  line-height: 1.12;
+  letter-spacing: -0.016em;
 }
 
 .wn-hills {
@@ -698,21 +882,6 @@
   width: calc(100% + 2 * var(--wn-gap));
   height: 150px;
   pointer-events: none;
-}
-
-.wn-hero .wn-hills {
-  /* vor Foto und Verlauf, aber hinter der Schrift */
-  z-index: 0;
-  top: auto;
-  bottom: -1px;
-  left: 0;
-  width: 100%;
-  height: 120px;
-}
-
-.wn-hero > div {
-  position: relative;
-  z-index: 1;
 }
 
 .wn-home .wn-other,
@@ -1505,29 +1674,29 @@ html:has(.wn-dialog[open]) {
   gap: 6px;
 }
 
-/* Der Baum im Verlauf und in der Zusammenfassung. Er reicht bis an beide Ränder der Seite. */
-.wn-grown {
-  margin-bottom: 26px;
-  text-align: center;
-}
-
-.wn-grown__stage {
+/*
+ * Der Baum auf seiner Terrasse nach einem Training, einer Dehnrunde oder einer Atemübung (src/TreeBand.tsx). Er
+ * reicht bis an beide Ränder, oben löst sich der Himmel in der Farbe der Seite auf.
+ */
+.wn-band {
+  isolation: isolate;
   position: relative;
-  height: 286px;
-  margin: 0 calc(var(--wn-gap) * -1);
+  height: 430px;
+  margin: 0 calc(var(--wn-gap) * -1) 34px;
 }
 
-.wn-grown h2 {
-  min-height: 1.2em;
-  font-family: var(--wn-serif);
-  font-size: 1.45rem;
-  font-weight: 700;
-  line-height: 1.2;
+.wn-band::before {
+  content: '';
+  position: absolute;
+  z-index: 0;
+  inset: 0 0 auto;
+  height: 96px;
+  background: linear-gradient(var(--wn-cream), transparent);
+  pointer-events: none;
 }
 
-.wn-grown .wn-detail {
-  min-height: 1.35em;
-  text-wrap: balance;
+.wn-band.is-night {
+  color: var(--wn-ivory);
 }
 
 /* Füllt seinen Rahmen. Der Rahmen gibt die Höhe vor. */
@@ -3011,7 +3180,7 @@ html:has(.wn-rest) {
 
 /*
  * Atemübungen in der Nacht (18 bis 5 Uhr, `daytimeAt` in src/breathing.ts), egal welche: dunkles
- * Braun, damit der Bildschirm im Bett nicht blendet. Es ist derselbe Ton wie in der Statusleiste (`.status-dark`). Nur hier weicht die App vom hellen Design ab.
+ * Braun, damit der Bildschirm im Bett nicht blendet. Es ist derselbe Ton wie in der Statusleiste (`NIGHT_TONE`). Nur hier weicht die App vom hellen Design ab.
  */
 .wn.is-night {
   --wn-cream: rgb(var(--wn-shade));
@@ -3479,7 +3648,7 @@ body:has(.wn.is-night) {
     right: 14px;
   }
 
-  .wn-grown__stage {
+  .wn-band {
     margin-inline: -14px;
   }
 

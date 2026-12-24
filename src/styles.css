@@ -216,26 +216,19 @@ button {
   }
 }
 
-/* Das Studiofoto: bleibt beim Scrollen etwas zurück, setzt sich beim ersten Öffnen, und das Licht kommt herein */
-@keyframes photo-lag {
-  to {
-    transform: translateY(88px);
+/* Die Terrasse der Startseite: Sterne funkeln, der Dunst zieht langsam hin und her. */
+@keyframes star-glint {
+  from {
+    opacity: 0.2;
   }
 }
 
-@keyframes photo-settle {
+@keyframes mist-drift {
   from {
-    transform: scale(1.04);
-    opacity: 0.72;
-  }
-}
-
-@keyframes photo-light {
-  from {
-    transform: translateX(-34%);
+    transform: translateX(-8%);
   }
   to {
-    transform: translateX(41%);
+    transform: translateX(8%);
   }
 }
 

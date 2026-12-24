@@ -3,8 +3,11 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { db, isActive, WORKOUT_NAMES, type WorkoutId } from '../db'
 import { BackupRow } from '../BackupRow'
 import { formatHeadDate, formatMinutes, formatShortDate, isoDay, startOfWeek } from '../format'
+import { useDaytime } from '../daytime'
+import { loadPoints } from '../points'
 import { WEEK_GOAL } from '../queries'
 import { loadStreak } from '../streak'
+import { photoOf } from '../studio-photos'
 import { BodyWeightRow } from '../BodyWeightRow'
 import { BreathRow } from '../BreathRow'
 import { Hills } from '../Hills'
@@ -14,13 +17,13 @@ import { Breathing } from './Breathing'
 import { StretchPlans } from './StretchPlans'
 import { StretchRow } from '../StretchRow'
 import { StreakFlame, streakNote } from '../StreakFlame'
-import { DarkStatus } from '../StatusTone'
+import { StatusTone } from '../StatusTone'
 import { DrawnCheck } from '../motion'
-import { StudioPhoto } from '../StudioPhoto'
-import { photoOf, useDaytime } from '../studio-photos'
+import { TreeInfo } from '../TreeInfo'
+import { TreeView } from '../TreeView'
 
-/** So hoch liegen die hellen Hügel unten auf dem Foto */
-const HILLS_ON_PHOTO = 40
+/** So hoch liegen die Hügel am Fuß der Terrasse */
+const HILLS_HIGH = 40
 
 const countText = (n: number) => (n === 1 ? '1 Übung' : `${n} Übungen`)
 
@@ -53,16 +56,17 @@ export function Home({
   // Mit einer neuen Woche wird neu gerechnet, auch wenn sich an den Daten nichts geändert hat.
   const week = startOfWeek(Date.now())
   const streak = useLiveQuery(() => loadStreak(), [week])
-  // Morgens, tagsüber und abends hat das Studio ein anderes Licht.
+  const points = useLiveQuery(() => loadPoints(), [])
+  // Morgens, tagsüber und abends liegt die Terrasse in einem anderen Licht, das Studio auf den Fotos auch.
   const daytime = useDaytime()
 
-  // Solange das Foto am oberen Rand steht, ist auch der Bereich mit Uhrzeit und Akku dunkel.
+  // Solange die Terrasse am oberen Rand steht, hat auch der Bereich mit Uhrzeit und Akku den Ton ihres Himmels.
   const [hero, setHero] = useState<HTMLElement | null>(null)
-  const [photoOnTop, setPhotoOnTop] = useState(true)
+  const [skyOnTop, setSkyOnTop] = useState(true)
   useEffect(() => {
-    // Ausgeblendet hat das Foto keinen Platz auf dem Bildschirm, dann gibt es nichts zu messen.
+    // Ausgeblendet hat sie keinen Platz auf dem Bildschirm, dann gibt es nichts zu messen.
     if (!hero || page) return
-    const check = () => setPhotoOnTop(hero.getBoundingClientRect().bottom > HILLS_ON_PHOTO)
+    const check = () => setSkyOnTop(hero.getBoundingClientRect().bottom > HILLS_HIGH)
     check()
     window.addEventListener('scroll', check, { passive: true })
     return () => window.removeEventListener('scroll', check)
@@ -78,7 +82,7 @@ export function Home({
       <StretchPlans onBack={back} onStart={onStretch} />
     ) : null
 
-  if (!sessions || !counts || !streak) return <>{chooser}</>
+  if (!sessions || !counts || !streak || !points) return <>{chooser}</>
 
   const now = Date.now()
   const finished = sessions.filter((s) => s.endedAt !== null)
@@ -91,40 +95,44 @@ export function Home({
     <>
       {chooser}
       <main className="wn wn-home" hidden={page !== null}>
-        {photoOnTop && !page && <DarkStatus />}
-        <header className="wn-hero" ref={setHero}>
-          {/* Das Foto ist nur Stimmung. Alle Angaben stehen als Text darüber. */}
-          <StudioPhoto workout={next} daytime={daytime} arrive />
-          <Hills place="photo" />
+        {skyOnTop && !page && <StatusTone color={`var(--wn-sky-${daytime})`} />}
+        <header className={`wn-hero is-${daytime}`} ref={setHero}>
+          <TreeView daytime={daytime} />
           <div className="wn-head">
             <time dateTime={isoDay(now)}>{formatHeadDate(now)}</time>
             <StreakFlame streak={streak} weekCount={thisWeek} />
           </div>
-          <div>
-            <h1>{WORKOUT_NAMES[next]}</h1>
-            <p className="wn-sub">{countText(counts[next])}</p>
-          </div>
+          <TreeInfo points={points} />
         </header>
 
         <div className="wn-main">
           <button
             type="button"
-            className="wn-primary wn-primary--arrow"
+            className="wn-next"
             onClick={() => onStart(next)}
             disabled={counts[next] === 0}
+            aria-label={`${WORKOUT_NAMES[next]}, ${countText(counts[next])}: Training starten`}
           >
-            Training starten
-            <svg
-              width="25"
-              height="22"
-              viewBox="0 0 25 22"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.5"
-              aria-hidden="true"
-            >
-              <path d="M1 11h22m-8-8 8 8-8 8" />
-            </svg>
+            {/* Das Foto ist nur Stimmung. Alle Angaben stehen als Text darüber. */}
+            <img src={photoOf(next, daytime)} alt="" />
+            <span className="wn-next__name">
+              <b>{WORKOUT_NAMES[next]}</b>
+              <span>{countText(counts[next])}</span>
+            </span>
+            <span className="wn-next__go">
+              Training starten
+              <svg
+                width="25"
+                height="22"
+                viewBox="0 0 25 22"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.5"
+                aria-hidden="true"
+              >
+                <path d="M1 11h22m-8-8 8 8-8 8" />
+              </svg>
+            </span>
           </button>
 
           <button

@@ -1,44 +1,48 @@
 import { lazy, Suspense, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
+import type { Daytime } from './breathing'
 import { Guard } from './Guard'
-import { loadTree } from './queries'
-import { nextStage, stageName } from './tree/stages'
+import { loadTree, POINTS_PER_SHOOT } from './points'
+import { Terrace } from './Terrace'
 
 // Der Baum in 3D lädt erst, wenn er gebraucht wird.
 const TreeStage = lazy(() => import('./TreeStage').then((m) => ({ default: m.TreeStage })))
 
-const trainingsText = (n: number) => (n === 1 ? '1 Training' : `${n} Trainings`)
+/** So lange steht der Baum erst still, bevor er wächst: Man soll sehen, wie er vorher war. */
+const GROW_DELAY_MS = 1100
 
-/**
- * Der Baum, der mit jedem Training wächst. Im Verlauf steht er still da, nach einem Training (`grows`)
- * treibt er vor den Augen einen neuen Zweig, bei einem neuen Bestwert (`record`) dazu eine Blüte.
- */
-export function TreeView({ grows = false, record = false }: { grows?: boolean; record?: boolean }) {
+interface Props {
+  daytime: Daytime
+  /** So viele Punkte und Blüten kamen gerade dazu: Der Baum wächst vor den Augen. */
+  gained?: { points: number; blooms: number }
+}
+
+/** Der Baum auf seiner Terrasse. Er füllt seinen Rahmen und lässt sich drehen. */
+export function TreeView({ daytime, gained }: Props) {
   const tree = useLiveQuery(loadTree, [])
   const [failed, setFailed] = useState(false)
-  if (failed) return null
-  const next = tree ? nextStage(tree.trainings) : null
 
   return (
-    <section className="wn-grown" aria-label="Dein Baum">
-      <div className="wn-grown__stage">
-        {tree && (
-          <Guard onFail={() => setFailed(true)}>
-            <Suspense fallback={null}>
-              <TreeStage
-                trainings={tree.trainings}
-                records={tree.records}
-                grow={grows}
-                grewRecord={record}
-                startDelay={grows ? 1100 : 0}
-                onFail={() => setFailed(true)}
-              />
-            </Suspense>
-          </Guard>
-        )}
-      </div>
-      <h2>{tree && stageName(tree.trainings)}</h2>
-      <p className="wn-detail">{next && `Noch ${trainingsText(next.missing)} bis ${next.upTo}`}</p>
-    </section>
+    <Terrace daytime={daytime}>
+      {tree && !failed && (
+        <Guard onFail={() => setFailed(true)}>
+          <Suspense fallback={null}>
+            <TreeStage
+              shoots={tree.points / POINTS_PER_SHOOT}
+              blooms={tree.blooms}
+              from={
+                gained && {
+                  shoots: Math.max(0, tree.points - gained.points) / POINTS_PER_SHOOT,
+                  blooms: Math.max(0, tree.blooms - gained.blooms),
+                }
+              }
+              startDelay={GROW_DELAY_MS}
+              daytime={daytime}
+              onFail={() => setFailed(true)}
+            />
+          </Suspense>
+        </Guard>
+      )}
+    </Terrace>
   )
 }

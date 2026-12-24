@@ -22,10 +22,12 @@ import {
   type Daytime,
 } from '../breathing'
 import { formatDecimal } from '../format'
+import { saveBreathRound } from '../actions'
 import { DoneMark } from '../Enso'
 import { reducedMotion } from '../motion'
-import { DarkStatus } from '../StatusTone'
+import { NIGHT_TONE, StatusTone } from '../StatusTone'
 import { unlockTone } from '../tone'
+import { TreeBand } from '../TreeBand'
 import { useAwake } from '../useAwake'
 import { SEA_SWITCH, switchOn, TONES_SWITCH, useBreathSound } from '../useBreathSound'
 import { createWave, type Wave } from '../wave'
@@ -148,9 +150,12 @@ function Switch({
   )
 }
 
-/** Eine Atemübung mit Abschluss. Sie wird nicht gespeichert. */
+/** Eine Atemübung mit Abschluss. Festgehalten wird sie, sobald sie zu Ende ist. */
 export function BreathRound({ breath, onClose }: { breath: Breath; onClose: () => void }) {
   const [done, setDone] = useState(false)
+  // Punkte für den Baum. null = noch nicht gespeichert
+  const [earned, setEarned] = useState<number | null>(null)
+  const [saveFailed, setSaveFailed] = useState(false)
   // Gilt für die ganze Übung: Sie wird nicht mittendrin dunkel.
   const [daytime, setDaytime] = useState(() => daytimeAt(Date.now()))
   const [tones, toggleTones] = useSwitch(TONES_SWITCH)
@@ -161,6 +166,8 @@ export function BreathRound({ breath, onClose }: { breath: Breath; onClose: () =
     unlockTone()
     setDaytime(daytimeAt(Date.now()))
     setDone(false)
+    setEarned(null)
+    setSaveFailed(false)
   }
 
   const dark = daytime === 'night'
@@ -169,7 +176,7 @@ export function BreathRound({ breath, onClose }: { breath: Breath; onClose: () =
   if (!done) {
     return (
       <main className={`wn wn-stretch wn-breath${night}`}>
-        {dark && <DarkStatus />}
+        {dark && <StatusTone color={NIGHT_TONE} />}
         <Round
           breath={breath}
           daytime={daytime}
@@ -178,6 +185,10 @@ export function BreathRound({ breath, onClose }: { breath: Breath; onClose: () =
           onDone={() => {
             sound.finish()
             setDone(true)
+            saveBreathRound(breath.id).then(setEarned, (error) => {
+              console.error(error)
+              setSaveFailed(true)
+            })
           }}
         >
           <Switch name="Meer" label="Meeresrauschen" on={sea} onToggle={toggleSea} />
@@ -192,7 +203,7 @@ export function BreathRound({ breath, onClose }: { breath: Breath; onClose: () =
 
   return (
     <main className={`wn wn-summary wn-br-done${night}`}>
-      {dark && <DarkStatus />}
+      {dark && <StatusTone color={NIGHT_TONE} />}
       <header className="wn-sum-head">
         <DoneMark />
         <p className="wn-detail">{breath.name}</p>
@@ -201,6 +212,15 @@ export function BreathRound({ breath, onClose }: { breath: Breath; onClose: () =
           {breath.rounds} Runden · {shortClock(breathSeconds(breath))} Minuten
         </p>
       </header>
+
+      {saveFailed ? (
+        <p className="wn-error" role="alert">
+          Die Übung konnte nicht gespeichert werden.
+        </p>
+      ) : (
+        <TreeBand daytime={daytime} gained={earned === null ? null : { points: earned, blooms: 0 }} />
+      )}
+
       <button type="button" className="wn-primary" onClick={onClose}>
         Fertig
       </button>

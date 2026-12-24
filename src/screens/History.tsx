@@ -5,7 +5,6 @@ import { WORKOUT_NAMES } from '../db'
 import { deleteSession } from '../actions'
 import { Calendar } from '../Calendar'
 import { Dialog } from '../Dialog'
-import { TreeView } from '../TreeView'
 import { loadHistory, loadSession, loadStretchTimes, type HistoryItem } from '../queries'
 import {
   formatAmount,
@@ -69,8 +68,6 @@ function SessionList({
         </p>
         <h1 className="wn-title">Verlauf</h1>
       </header>
-
-      <TreeView />
 
       {items.length === 0 && (
         <section className="wn-empty">

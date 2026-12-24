@@ -11,7 +11,7 @@ interface Props {
 
 /**
  * Zeile „Dehnen" auf dem Startbildschirm: zeigt, ob heute schon gedehnt wurde, und öffnet
- * die Auswahl der Runden. Das Dehnen ist getrennt vom Training und zählt nicht für Serie und Wochenziel.
+ * die Auswahl der Runden. Das Dehnen zählt nicht für Serie und Wochenziel, nur für den Baum.
  */
 export function StretchRow({ onOpen }: Props) {
   // undefined = wird noch geladen, null = noch nie gedehnt

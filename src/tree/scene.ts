@@ -58,6 +58,8 @@ export interface Scene {
   /** Setzt einen anderen Baum ein */
   plant: (tree: Tree) => void
   season: (season: Season) => void
+  /** Liest die Farben neu, wenn sich die Tageszeit geändert hat. */
+  recolor: () => void
   draw: (view: View) => void
   /** Zeichnet ab jetzt gröber, für Geräte, die sonst nicht mitkommen. false = gröber geht es nicht */
   coarser: () => boolean
@@ -451,10 +453,10 @@ uniform float uSnow;
 float drift(vec2 p) {
   vec2 q = p / vec2(0.47, 0.3);
   float t = length(q);
-  return 0.62 * dot(q, vec2(0.86, -0.4)) + 0.5 * t * t * t + (soft(p * 7.0 + 31.0) - 0.5) * 0.36 + (soft(p * 19.0 + 5.0) - 0.5) * 0.1;
+  return 1.02 * t + 0.1 * dot(q, vec2(0.86, -0.4)) + (soft(p * 6.0 + 31.0) - 0.5) * 0.62 + (soft(p * 17.0 + 5.0) - 0.5) * 0.14;
 }
 /** Ab hier liegt welcher. */
-float snowline() { return 0.68 - 0.18 * uSnow; }
+float snowline() { return 0.86 - 0.34 * uSnow; }
 `
 
 const VESSEL_VERTEX = /* glsl */ `${HEAD}
@@ -871,10 +873,11 @@ export async function createScene(canvas: HTMLCanvasElement, wanted = () => true
   gl.drawBuffers([gl.NONE])
 
   // Farben aus dem Design
+  const read = () => {
   const style = getComputedStyle(canvas)
   const tone = (name: string) => rgb(style.getPropertyValue(name))
   const tones = (name: string, count: number) => Array.from({ length: count }, (_, i) => tone(`--wn-tree-${name}-${i + 1}`))
-  const colors = {
+  return {
     paper: tone('--wn-cream'),
     ink: tone('--wn-tree-line'),
     snow: tone('--wn-tree-snow'),
@@ -894,6 +897,8 @@ export async function createScene(canvas: HTMLCanvasElement, wanted = () => true
     shade: tone('--wn-tree-shade'),
     hills: [tone('--wn-hill-far'), tone('--wn-hill-sage')],
   }
+  }
+  let colors = read()
 
   let now: { tree: Tree; n: number; from: number } | null = null
   let season: Season = { snow: 0, fresh: 0, copper: 0 }
@@ -920,10 +925,13 @@ export async function createScene(canvas: HTMLCanvasElement, wanted = () => true
       fill(gl.ARRAY_BUFFER, bloomData.from, before?.bloomSpot ?? form.bloomSpot)
       fill(gl.ARRAY_BUFFER, bloomData.spot, form.bloomSpot)
       fill(gl.ARRAY_BUFFER, bloomData.turn, form.bloomTurn)
-      now = { tree, n: tree.trainings, from: before ? Math.max(0, tree.trainings - 1) : tree.trainings }
+      now = { tree, n: tree.shoots, from: tree.shootsBefore }
     },
     season(next) {
       season = next
+    },
+    recolor() {
+      colors = read()
     },
     coarser() {
       if (grade === RATIOS.length - 1) return false
@@ -958,10 +966,10 @@ export async function createScene(canvas: HTMLCanvasElement, wanted = () => true
       const along = Math.sin(a) ** 2
       const low = -BOARD.high * potSize
       // Junge Pflanzen sind niedrig. Sie rücken höher ins Bild, damit nicht alles am unteren Rand steht.
-      const middleAt = 0.402 - 0.122 * Math.exp(-n / 3.2) - 0.026 * along
+      const middleAt = 0.402 - 0.026 * along
       const top = now.tree.topBefore + (now.tree.top - now.tree.topBefore) * view.grown
       const tall =
-        Math.max(viewOf(n), (top - low) / (middleAt + 0.45), (BOARD.wide * 2 * potSize + 0.06) / shape, (viewOf(n) * 1.24) / shape) * (1 + 0.06 * along)
+        Math.max(viewOf(n), (top - low) / (middleAt + 0.45), (BOARD.wide * 2 * potSize + 0.06) / shape, (viewOf(n) * (1.24 + 0.09 * clamp01((n - 150) / 500))) / shape) * (1 + 0.06 * along)
       const close = view.focus ? view.lean : 0
       const rest: Vec = [0, low + tall * middleAt, 0]
       // Eine junge Pflanze ist ohnehin groß im Bild. An den alten Baum rückt die Kamera etwas heran, er bleibt aber ganz zu sehen.
@@ -1066,7 +1074,6 @@ export async function createScene(canvas: HTMLCanvasElement, wanted = () => true
       gl.uniform1f(hills.at('uTall'), h)
       gl.uniform1f(hills.at('uDrift'), -a * 1.1)
       gl.uniform3fv(hills.at('uHill'), colors.hills.flat())
-      gl.drawArrays(gl.TRIANGLES, 0, 3)
       share(table, camera)
       gl.uniform1f(table.at('uLow'), -BOARD.high)
       gl.uniform2f(table.at('uBoardSize'), BOARD.wide, BOARD.deep)
