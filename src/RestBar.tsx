@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { X } from 'lucide-react'
 import { Enso } from './Enso'
 import { DrawnCheck } from './motion'
-import { playTone, releaseTone, unlockTone } from './tone'
+import { playTone, releaseTone, soundContext, unlockTone } from './tone'
 import { useAwake } from './useAwake'
 
 /*
@@ -132,28 +132,31 @@ export function RestBar({ rest, onShift, onStop }: Props) {
 
   useEffect(() => {
     let rang = false
+    let woken = 0
     const tick = () => {
       const now = Date.now()
       const share = Math.min(1, (now - rest.startedAt) / (rest.endsAt - rest.startedAt))
       if (ring.current) ring.current.style.strokeDashoffset = String(1 - share)
       setLeft(Math.max(0, Math.ceil((rest.endsAt - now) / 1000)))
-      if (now < rest.endsAt) return
+      if (now < rest.endsAt) {
+        // Hat das iPhone den Ton angehalten (andere App, Sperre, Anruf), wird er geweckt, notfalls mehrmals.
+        if (!document.hidden && now - woken > 1000 && !soundContext()) {
+          woken = now
+          unlockTone()
+        }
+        return
+      }
       // Wer erst später zurückkommt, braucht keinen Ton mehr.
       if (!rang && now - rest.endsAt < 1500 && document.visibilityState === 'visible') playTone('rest')
       rang = true
       if (now - rest.endsAt > OVER_MS) stop.current()
     }
-    // Wer während der Pause in einer anderen App war, bekommt den Ton am Ende trotzdem.
-    const back = () => {
-      if (!document.hidden && Date.now() < rest.endsAt) unlockTone()
-      tick()
-    }
     tick()
     const id = window.setInterval(tick, 100)
-    document.addEventListener('visibilitychange', back)
+    document.addEventListener('visibilitychange', tick)
     return () => {
       window.clearInterval(id)
-      document.removeEventListener('visibilitychange', back)
+      document.removeEventListener('visibilitychange', tick)
     }
   }, [rest.startedAt, rest.endsAt])
 

@@ -3489,6 +3489,10 @@ body:has(.wn.is-night) {
     margin-left: -14px;
   }
 
+  .wn-xrow .wn-name {
+    font-size: 1.2rem;
+  }
+
   .wn-muscles__list .wn-name {
     font-size: 1.1rem;
   }

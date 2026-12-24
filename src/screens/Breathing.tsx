@@ -416,6 +416,7 @@ function Round({
   const resume = () => {
     // Der Tipp macht auch den Ton wieder bereit, falls er unterbrochen war.
     unlockTone()
+    wave.current?.refresh()
     time.current = { startedAt: Date.now(), spent: time.current.spent }
     setRunning(true)
   }

@@ -44,13 +44,17 @@ export function ExerciseFigure({ id, size, wide = size, animated = false, placeh
     shown.current = null
     draw()
     // Braucht das Gerät Speicher, leert es Leinwände im Hintergrund. Danach wird neu gezeichnet. Safari meldet das
-    // nicht, deshalb auch jedes Mal, wenn die App wieder nach vorn kommt.
+    // nicht, deshalb auch jedes Mal, wenn die App wieder nach vorn kommt, und zwar kurz danach: Manchmal erfährt die
+    // Seite erst dann, dass etwas fehlt.
+    let timer = 0
     const back = () => {
-      if (!document.hidden) draw()
+      window.clearTimeout(timer)
+      if (!document.hidden) timer = window.setTimeout(draw, 300)
     }
     canvas.addEventListener('contextrestored', draw)
     document.addEventListener('visibilitychange', back)
     return () => {
+      window.clearTimeout(timer)
       canvas.removeEventListener('contextrestored', draw)
       document.removeEventListener('visibilitychange', back)
     }
