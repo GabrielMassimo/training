@@ -2,6 +2,10 @@
 
 Alle spürbaren Änderungen an der App, die neuesten oben.
 
+## 2026-12-25
+
+- Startseite: Das Zeichen neben „Atmen" ist neu gezeichnet. Der Mensch sitzt jetzt von vorn im Schneidersitz, und in seiner Brust leuchtet die Lunge. Die grünen Schwaden vor dem Mund sind weg.
+
 ## 2026-12-24, abends
 
 - Atmen: „Beenden" fragt jetzt kurz nach, weil es die Punkte für den Baum nur für eine ganze Übung gibt. Solange die Frage offen ist, hält die Übung an, danach geht sie an derselben Stelle weiter. Vor dem ersten Atemzug schließt sie wie bisher gleich.
